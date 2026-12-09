@@ -1,0 +1,1290 @@
+{
+  "version": 2,
+  "source": "shadowing-source.md",
+  "title": "Is Investing in Stocks Gambling? 投资股票是赌博吗？",
+  "subtitle": "中英对照演讲稿｜约 10 分钟｜与 13 页 PPT 逐页对应",
+  "generatedAt": "2026-11-24T13:47:27.121Z",
+  "meta": {
+    "wpm": 112,
+    "estimatedSeconds": 532,
+    "estimatedMinutes": 9,
+    "alignment": "dp-length-glossary"
+  },
+  "counts": {
+    "sections": 13,
+    "sentences": 124,
+    "words": 985,
+    "estimatedMinutes": 9
+  },
+  "sections": [
+    {
+      "id": "sec-1",
+      "title": "Slide 1｜封面",
+      "time": "0:00–0:15",
+      "sentences": [
+        {
+          "id": "sec-1-s1",
+          "en": "Good morning, everyone.",
+          "zh": "大家早上好。",
+          "cues": [],
+          "notes": [],
+          "words": 3,
+          "estimatedSeconds": 2
+        },
+        {
+          "id": "sec-1-s2",
+          "en": "Today I want to ask a question: Is investing in stocks gambling?",
+          "zh": "今天我想问一个问题：投资股票是赌博吗？",
+          "cues": [],
+          "notes": [],
+          "words": 12,
+          "estimatedSeconds": 6
+        },
+        {
+          "id": "sec-1-s3",
+          "en": "In other words, is the stock market just a big casino?",
+          "zh": "换句话说，股票市场只是一个大赌场吗？",
+          "cues": [],
+          "notes": [],
+          "words": 11,
+          "estimatedSeconds": 6
+        }
+      ]
+    },
+    {
+      "id": "sec-2",
+      "title": "Slide 2｜举手互动",
+      "time": "0:15–1:30",
+      "sentences": [
+        {
+          "id": "sec-2-s1",
+          "en": "Before I start, let me do a quick show of hands. Please raise your hand if you think investing in stocks is basically gambling.",
+          "zh": "认为投资股票基本上就是赌博的同学，请举手。",
+          "cues": [
+            "自己先举手示范",
+            "停顿，扫视全场"
+          ],
+          "notes": [],
+          "words": 24,
+          "estimatedSeconds": 13
+        },
+        {
+          "id": "sec-2-s2",
+          "en": "Thank you.",
+          "zh": "谢谢。",
+          "cues": [],
+          "notes": [],
+          "words": 2,
+          "estimatedSeconds": 1
+        },
+        {
+          "id": "sec-2-s3",
+          "en": "Now raise your hand if you see it as a serious way to build wealth.",
+          "zh": "现在，认为它是一种正经的财富增值方式的同学，请举手。",
+          "cues": [
+            "停顿"
+          ],
+          "notes": [],
+          "words": 15,
+          "estimatedSeconds": 8
+        },
+        {
+          "id": "sec-2-s4",
+          "en": "Interesting.",
+          "zh": "很有意思。",
+          "cues": [],
+          "notes": [],
+          "words": 1,
+          "estimatedSeconds": 1
+        },
+        {
+          "id": "sec-2-s5",
+          "en": "I will not give you my answer yet.",
+          "zh": "我暂时不告诉大家我的答案。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-2-s6",
+          "en": "After this talk, you can decide for yourself.",
+          "zh": "听完这次汇报，你们可以自己判断。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        }
+      ]
+    },
+    {
+      "id": "sec-3",
+      "title": "Slide 3｜自白：我的收益图 + 梗图",
+      "time": "1:30–2:20",
+      "sentences": [
+        {
+          "id": "sec-3-s1",
+          "en": "First, let me be honest.",
+          "zh": "首先，坦诚地说。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-3-s2",
+          "en": "Here is my own account.",
+          "zh": "这是我自己的账户。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-3-s3",
+          "en": "So far in 2026, I am down 7.57 percent.",
+          "zh": "2026 年以来，我亏了 7.57%。",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-3-s4",
+          "en": "Here is something interesting about trading apps in our country.",
+          "zh": "我们国家的交易软件有个有趣的地方。",
+          "cues": [],
+          "notes": [],
+          "words": 10,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-3-s5",
+          "en": "You can even flip the colours in settings.",
+          "zh": "颜色还能在设置里切换。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-3-s6",
+          "en": "Red is a lucky color in our country.",
+          "zh": "在我们国家，红色是幸运的颜色。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-3-s7",
+          "en": "So this green number is bad news for me.",
+          "zh": "所以这个绿色数字对我来说是坏消息。",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-3-s8",
+          "en": "But I still beat the Shanghai Composite by 3.39 percentage points.",
+          "zh": "但我仍然跑赢了上证综指 3.39 个百分点。",
+          "cues": [],
+          "notes": [],
+          "words": 11,
+          "estimatedSeconds": 6
+        },
+        {
+          "id": "sec-3-s9",
+          "en": "I lost money, but I still \"won\" in one way.",
+          "zh": "我亏了钱，但从某种意义上说，我还是“赢了”。",
+          "cues": [],
+          "notes": [],
+          "words": 10,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-3-s10",
+          "en": "So, am I an investor or a gambler?",
+          "zh": "那么，我是投资者还是赌徒？",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        }
+      ]
+    },
+    {
+      "id": "sec-4",
+      "title": "Slide 4｜证据一：七亏两平一赚",
+      "time": "2:20–3:05",
+      "sentences": [
+        {
+          "id": "sec-4-s1",
+          "en": "Now let us look at the casino side.",
+          "zh": "现在我们来看支持“赌场论”的一面。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-4-s2",
+          "en": "There is a famous saying among retail investors in our country.",
+          "zh": "国内散户中有一句流传很广的话。",
+          "cues": [],
+          "notes": [],
+          "words": 11,
+          "estimatedSeconds": 6
+        },
+        {
+          "id": "sec-4-s3",
+          "en": "Imagine ten people in the market.",
+          "zh": "想象市场里有十个人。",
+          "cues": [],
+          "notes": [],
+          "words": 6,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-4-s4",
+          "en": "Seven lose money.",
+          "zh": "七个人亏钱，两个人保本，只有一个人赚钱。",
+          "cues": [],
+          "notes": [],
+          "words": 3,
+          "estimatedSeconds": 2
+        },
+        {
+          "id": "sec-4-s5",
+          "en": "Two break even.",
+          "zh": "七个人亏钱，两个人保本，只有一个人赚钱。",
+          "cues": [],
+          "notes": [],
+          "words": 3,
+          "estimatedSeconds": 2,
+          "zhShared": true
+        },
+        {
+          "id": "sec-4-s6",
+          "en": "Only one makes money.",
+          "zh": "七个人亏钱，两个人保本，只有一个人赚钱。",
+          "cues": [],
+          "notes": [],
+          "words": 4,
+          "estimatedSeconds": 2,
+          "zhShared": true
+        },
+        {
+          "id": "sec-4-s7",
+          "en": "The saying itself is only a saying.",
+          "zh": "这句话本身只是一句民间说法，但账户数据指向同一个方向：2025 年，A 股个人投资者账户里只有大约五分之一全年盈利，大多数人都亏了钱。",
+          "cues": [],
+          "notes": [],
+          "words": 7,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-4-s8",
+          "en": "But the account data points the same way.",
+          "zh": "这句话本身只是一句民间说法，但账户数据指向同一个方向：2025 年，A 股个人投资者账户里只有大约五分之一全年盈利，大多数人都亏了钱。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4,
+          "zhShared": true
+        },
+        {
+          "id": "sec-4-s9",
+          "en": "In 2025, only about one in five individual A-share accounts finished the year in profit.",
+          "zh": "这句话本身只是一句民间说法，但账户数据指向同一个方向：2025 年，A 股个人投资者账户里只有大约五分之一全年盈利，大多数人都亏了钱。",
+          "cues": [],
+          "notes": [],
+          "words": 15,
+          "estimatedSeconds": 8,
+          "zhShared": true
+        },
+        {
+          "id": "sec-4-s10",
+          "en": "Most people lost money.",
+          "zh": "这句话本身只是一句民间说法，但账户数据指向同一个方向：2025 年，A 股个人投资者账户里只有大约五分之一全年盈利，大多数人都亏了钱。",
+          "cues": [],
+          "notes": [],
+          "words": 4,
+          "estimatedSeconds": 2,
+          "zhShared": true
+        },
+        {
+          "id": "sec-4-s11",
+          "en": "For them, the market really does feel like a casino.",
+          "zh": "对他们来说，市场确实像一个赌场。",
+          "cues": [],
+          "notes": [],
+          "words": 10,
+          "estimatedSeconds": 5
+        }
+      ]
+    },
+    {
+      "id": "sec-5",
+      "title": "Slide 5｜证据二：赌徒式行为",
+      "time": "3:05–3:50",
+      "sentences": [
+        {
+          "id": "sec-5-s1",
+          "en": "Some investor behavior also looks like gambling. You check your phone every five minutes.",
+          "zh": "你每五分钟看一次手机。",
+          "cues": [
+            "指左侧循环图"
+          ],
+          "notes": [],
+          "words": 14,
+          "estimatedSeconds": 8
+        },
+        {
+          "id": "sec-5-s2",
+          "en": "Your heart beats faster when the price jumps.",
+          "zh": "价格一跳，你的心跳就加快。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-5-s3",
+          "en": "After a loss, you want to trade again.",
+          "zh": "亏损之后，你想再交易一次。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-5-s4",
+          "en": "You tell yourself, \"Just one more trade.",
+          "zh": "你告诉自己：“再来一次，我就能把亏的钱全赢回来。",
+          "cues": [],
+          "notes": [],
+          "words": 7,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-5-s5",
+          "en": "I will win it all back.\"",
+          "zh": "你告诉自己：“再来一次，我就能把亏的钱全赢回来。",
+          "cues": [],
+          "notes": [],
+          "words": 6,
+          "estimatedSeconds": 3,
+          "zhShared": true
+        },
+        {
+          "id": "sec-5-s6",
+          "en": "You feel excited.",
+          "zh": "你感到兴奋。",
+          "cues": [],
+          "notes": [],
+          "words": 3,
+          "estimatedSeconds": 2
+        },
+        {
+          "id": "sec-5-s7",
+          "en": "You lose.",
+          "zh": "你亏了钱。",
+          "cues": [],
+          "notes": [],
+          "words": 2,
+          "estimatedSeconds": 1
+        },
+        {
+          "id": "sec-5-s8",
+          "en": "Then you chase the loss.",
+          "zh": "接着你想把亏的钱赢回来。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-5-s9",
+          "en": "Gambling creates the same loop.",
+          "zh": "赌博也制造同样的循环。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3
+        }
+      ]
+    },
+    {
+      "id": "sec-6",
+      "title": "Slide 6｜证据三：杠杆",
+      "time": "3:50–5:05",
+      "sentences": [
+        {
+          "id": "sec-6-s1",
+          "en": "Now let us talk about leverage, the thing that feels most like gambling and has made many people go bankrupt.",
+          "zh": "现在我们来谈谈杠杆，这个最像赌博的东西，也让很多人破产。",
+          "cues": [],
+          "notes": [],
+          "words": 20,
+          "estimatedSeconds": 11
+        },
+        {
+          "id": "sec-6-s2",
+          "en": "Without leverage, the math is simple.",
+          "zh": "没有杠杆时，计算很简单。",
+          "cues": [],
+          "notes": [],
+          "words": 6,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-6-s3",
+          "en": "You invest 100 yuan.",
+          "zh": "你投资 100 元。",
+          "cues": [],
+          "notes": [],
+          "words": 4,
+          "estimatedSeconds": 2
+        },
+        {
+          "id": "sec-6-s4",
+          "en": "The stock falls by half.",
+          "zh": "股票下跌一半后，你还有 50 元。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-6-s5",
+          "en": "You still have 50 yuan.",
+          "zh": "股票下跌一半后，你还有 50 元。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3,
+          "zhShared": true
+        },
+        {
+          "id": "sec-6-s6",
+          "en": "You lose half, but not everything.",
+          "zh": "你亏了一半，但不是全部。",
+          "cues": [],
+          "notes": [
+            "可砍"
+          ],
+          "words": 6,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-6-s7",
+          "en": "With two times the leverage, the result is very different.",
+          "zh": "使用两倍杠杆时，结果就完全不同了。",
+          "cues": [],
+          "notes": [],
+          "words": 10,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-6-s8",
+          "en": "You invest your 100 yuan plus 100 yuan borrowed. The stock falls by 50 percent.",
+          "zh": "你把自己的 100 元和借来的 100 元一起投进去。",
+          "cues": [
+            "指右图"
+          ],
+          "notes": [],
+          "words": 15,
+          "estimatedSeconds": 8
+        },
+        {
+          "id": "sec-6-s9",
+          "en": "Your 200 yuan becomes 100 yuan.",
+          "zh": "你的 200 元变成 100 元。",
+          "cues": [],
+          "notes": [],
+          "words": 6,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-6-s10",
+          "en": "Repay the loan, and you have zero.",
+          "zh": "还清借款后，你就归零了。",
+          "cues": [],
+          "notes": [
+            "可砍"
+          ],
+          "words": 7,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-6-s11",
+          "en": "It gets scarier with three-times leverage.",
+          "zh": "三倍杠杆更加可怕。",
+          "cues": [],
+          "notes": [],
+          "words": 6,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-6-s12",
+          "en": "You invest 300 yuan, but only 100 yuan is yours.",
+          "zh": "你一共投资 300 元，但其中只有 100 元是你自己的。",
+          "cues": [],
+          "notes": [],
+          "words": 10,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-6-s13",
+          "en": "A fall of one third wipes out your own money.",
+          "zh": "股票下跌三分之一，你的本金就会全部亏光。",
+          "cues": [],
+          "notes": [],
+          "words": 10,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-6-s14",
+          "en": "That is 33 and a third percent.",
+          "zh": "股票下跌三分之一，你的本金就会全部亏光。",
+          "cues": [],
+          "notes": [],
+          "words": 7,
+          "estimatedSeconds": 4,
+          "zhShared": true
+        },
+        {
+          "id": "sec-6-s15",
+          "en": "Higher leverage means a smaller fall can destroy everything.",
+          "zh": "杠杆越高，一次足以让你归零的下跌就越小。",
+          "cues": [],
+          "notes": [
+            "可砍"
+          ],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-6-s16",
+          "en": "In real life, margin interest and margin calls make it worse.",
+          "zh": "现实生活中，融资利息和追加保证金会让情况更糟。",
+          "cues": [],
+          "notes": [],
+          "words": 11,
+          "estimatedSeconds": 6
+        },
+        {
+          "id": "sec-6-s17",
+          "en": "The market is not automatically a casino.",
+          "zh": "市场本身并不自动等于赌场，但杠杆可以让它变得像赌场。",
+          "cues": [],
+          "notes": [],
+          "words": 7,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-6-s18",
+          "en": "But leverage can make it feel like one.",
+          "zh": "市场本身并不自动等于赌场，但杠杆可以让它变得像赌场。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4,
+          "zhShared": true
+        }
+      ]
+    },
+    {
+      "id": "sec-7",
+      "title": "Slide 7｜证据四：A 杀",
+      "time": "5:05–5:55",
+      "sentences": [
+        {
+          "id": "sec-7-s1",
+          "en": "In our country, people use a slang term for a fast rise and crash: \"A-kill.\"",
+          "zh": "在我们国家，人们用“Ａ杀”来形容快速上涨后又迅速崩盘的情况。",
+          "cues": [],
+          "notes": [],
+          "words": 15,
+          "estimatedSeconds": 8
+        },
+        {
+          "id": "sec-7-s2",
+          "en": "Look at this chart of the Shanghai Composite. It covers 2014 to 2016.",
+          "zh": "看这张上证综指走势图，它涵盖了 2014 到 2016 年。",
+          "cues": [
+            "指图"
+          ],
+          "notes": [],
+          "words": 13,
+          "estimatedSeconds": 7
+        },
+        {
+          "id": "sec-7-s3",
+          "en": "The index more than doubled in about one year.",
+          "zh": "指数在一年左右的时间里上涨了一倍多。",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-7-s4",
+          "en": "It passed 5,000 points in June 2015.",
+          "zh": "2015 年 6 月，它突破了 5000 点，随后开始崩盘。",
+          "cues": [],
+          "notes": [],
+          "words": 7,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-7-s5",
+          "en": "Then it crashed.",
+          "zh": "短短七个半月，指数就跌去了将近一半。",
+          "cues": [],
+          "notes": [],
+          "words": 3,
+          "estimatedSeconds": 2
+        },
+        {
+          "id": "sec-7-s6",
+          "en": "In about seven and a half months, it lost almost half of its value.",
+          "zh": "短短七个半月，指数就跌去了将近一半。",
+          "cues": [],
+          "notes": [],
+          "words": 14,
+          "estimatedSeconds": 8,
+          "zhShared": true
+        },
+        {
+          "id": "sec-7-s7",
+          "en": "The line looks like the letter A.",
+          "zh": "这条曲线看起来像字母 A。",
+          "cues": [],
+          "notes": [],
+          "words": 7,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-7-s8",
+          "en": "Many people bought near the top.",
+          "zh": "许多人在接近顶部时买入，随后遭受严重损失。",
+          "cues": [],
+          "notes": [],
+          "words": 6,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-7-s9",
+          "en": "They suffered heavy losses.",
+          "zh": "许多人在接近顶部时买入，随后遭受严重损失。",
+          "cues": [],
+          "notes": [],
+          "words": 4,
+          "estimatedSeconds": 2,
+          "zhShared": true
+        },
+        {
+          "id": "sec-7-s10",
+          "en": "Some also used leverage.",
+          "zh": "有些人还使用了杠杆，损失因此更加惨重。",
+          "cues": [],
+          "notes": [],
+          "words": 4,
+          "estimatedSeconds": 2
+        },
+        {
+          "id": "sec-7-s11",
+          "en": "Their losses became even worse.",
+          "zh": "有些人还使用了杠杆，损失因此更加惨重。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3,
+          "zhShared": true
+        },
+        {
+          "id": "sec-7-s12",
+          "en": "That is why this period feels like a casino story to many investors.",
+          "zh": "这就是为什么在许多投资者眼中，这段经历就像一个赌场故事。",
+          "cues": [],
+          "notes": [],
+          "words": 13,
+          "estimatedSeconds": 7
+        }
+      ]
+    },
+    {
+      "id": "sec-8",
+      "title": "Slide 8｜转折：巴菲特",
+      "time": "5:55–6:15",
+      "sentences": [
+        {
+          "id": "sec-8-s1",
+          "en": "But wait.",
+          "zh": "但是，等一下。",
+          "cues": [],
+          "notes": [],
+          "words": 2,
+          "estimatedSeconds": 1
+        },
+        {
+          "id": "sec-8-s2",
+          "en": "If the stock market is like a casino, how has Warren Buffett earned about 20 percent a year for about 60 years?",
+          "zh": "如果股票市场像赌场，为什么沃伦·巴菲特能在约 60 年里保持约 20% 的年化收益？",
+          "cues": [],
+          "notes": [],
+          "words": 22,
+          "estimatedSeconds": 12
+        },
+        {
+          "id": "sec-8-s3",
+          "en": "He cannot be lucky all the time.",
+          "zh": "背后一定还有其他原因。",
+          "cues": [],
+          "notes": [],
+          "words": 7,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-8-s4",
+          "en": "Something else must be happening. So let us look at the other side.",
+          "zh": "所以，我们来看看另一面。",
+          "cues": [
+            "停两秒"
+          ],
+          "notes": [],
+          "words": 13,
+          "estimatedSeconds": 7
+        }
+      ]
+    },
+    {
+      "id": "sec-9",
+      "title": "Slide 9｜三大区别",
+      "time": "6:15–7:10",
+      "sentences": [
+        {
+          "id": "sec-9-s1",
+          "en": "There are three important differences.",
+          "zh": "赌场和股票市场有三个重要区别。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-9-s2",
+          "en": "First, the game is different.",
+          "zh": "第一，游戏不同。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-9-s3",
+          "en": "A casino is designed to make money for the house.",
+          "zh": "赌场的设计目的之一是为庄家赚钱。",
+          "cues": [],
+          "notes": [],
+          "words": 10,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-9-s4",
+          "en": "In the stock market, companies can create real value.",
+          "zh": "在股票市场中，企业可以创造真实的价值，投资者可以分享这些价值。",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-9-s5",
+          "en": "Investors can share in that value.",
+          "zh": "在股票市场中，企业可以创造真实的价值，投资者可以分享这些价值。",
+          "cues": [],
+          "notes": [
+            "可砍"
+          ],
+          "words": 6,
+          "estimatedSeconds": 3,
+          "zhShared": true
+        },
+        {
+          "id": "sec-9-s6",
+          "en": "Second, the odds are different.",
+          "zh": "第二，概率不同。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-9-s7",
+          "en": "In roulette, the house edge never changes.",
+          "zh": "轮盘赌的庄家优势始终不变。",
+          "cues": [],
+          "notes": [],
+          "words": 7,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-9-s8",
+          "en": "In investing, your choices matter.",
+          "zh": "在投资中，你的选择很重要。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-9-s9",
+          "en": "Research, diversification, and patience can improve your chances.",
+          "zh": "研究、分散投资和耐心可以提高你的胜率。",
+          "cues": [],
+          "notes": [
+            "可砍"
+          ],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-9-s10",
+          "en": "Third, time works differently.",
+          "zh": "第三，时间的作用不同。",
+          "cues": [],
+          "notes": [],
+          "words": 4,
+          "estimatedSeconds": 2
+        },
+        {
+          "id": "sec-9-s11",
+          "en": "In a casino, more time usually means more losses.",
+          "zh": "在赌场里，玩得越久，通常亏得越多。",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-9-s12",
+          "en": "For a diversified long-term investor, time can help.",
+          "zh": "对于进行分散配置的长期投资者来说，时间可能带来帮助，但收益从来没有保证。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-9-s13",
+          "en": "But returns are never guaranteed.",
+          "zh": "对于进行分散配置的长期投资者来说，时间可能带来帮助，但收益从来没有保证。",
+          "cues": [],
+          "notes": [
+            "可砍"
+          ],
+          "words": 5,
+          "estimatedSeconds": 3,
+          "zhShared": true
+        },
+        {
+          "id": "sec-9-s14",
+          "en": "Remember this: In a casino, time is your enemy.",
+          "zh": "记住这句话：在赌场里，时间是你的敌人；在长期投资的语境中，时间可能成为你的朋友。",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-9-s15",
+          "en": "In long-term investing, time can be your friend.",
+          "zh": "记住这句话：在赌场里，时间是你的敌人；在长期投资的语境中，时间可能成为你的朋友。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4,
+          "zhShared": true
+        }
+      ]
+    },
+    {
+      "id": "sec-10",
+      "title": "Slide 10｜标普 500 百年图",
+      "time": "7:10–7:45",
+      "sentences": [
+        {
+          "id": "sec-10-s1",
+          "en": "Here is the S&P 500 over about one century.",
+          "zh": "这是标普 500 约一百年的走势。",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-10-s2",
+          "en": "It shows the overall performance of America's stock market. Crashes, wars, bubbles — and still the long-term line goes up.",
+          "zh": "崩盘、战争、泡沫——可长期曲线仍然向上。",
+          "cues": [
+            "指图"
+          ],
+          "notes": [],
+          "words": 20,
+          "estimatedSeconds": 11
+        },
+        {
+          "id": "sec-10-s3",
+          "en": "It compounded at about 10 percent a year.",
+          "zh": "它的年化回报大约为 10%。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-10-s4",
+          "en": "The price index alone grew about 6.4 percent.",
+          "zh": "如果只算价格指数，只有约 6.4%。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-10-s5",
+          "en": "Past returns do not guarantee future returns.",
+          "zh": "过去的回报并不能保证未来的回报。",
+          "cues": [],
+          "notes": [],
+          "words": 7,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-10-s6",
+          "en": "But no casino has a long-term record like this.",
+          "zh": "但没有哪家赌场有这样的长期记录。",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        }
+      ]
+    },
+    {
+      "id": "sec-11",
+      "title": "Slide 11｜提高胜率的方法",
+      "time": "7:45–8:20",
+      "sentences": [
+        {
+          "id": "sec-11-s1",
+          "en": "If you plan to invest in stocks, what can you do?",
+          "zh": "如果你打算炒股，你可以怎么做？",
+          "cues": [],
+          "notes": [],
+          "words": 11,
+          "estimatedSeconds": 6
+        },
+        {
+          "id": "sec-11-s2",
+          "en": "Three simple habits can help.",
+          "zh": "三个简单的习惯会有帮助。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-11-s3",
+          "en": "First, do your research.",
+          "zh": "第一，做好研究。",
+          "cues": [],
+          "notes": [],
+          "words": 4,
+          "estimatedSeconds": 2
+        },
+        {
+          "id": "sec-11-s4",
+          "en": "Know what you own.",
+          "zh": "知道你买的是什么，也知道它为什么可能赚钱。",
+          "cues": [],
+          "notes": [],
+          "words": 4,
+          "estimatedSeconds": 2
+        },
+        {
+          "id": "sec-11-s5",
+          "en": "Know why it may make money.",
+          "zh": "知道你买的是什么，也知道它为什么可能赚钱。",
+          "cues": [],
+          "notes": [
+            "可砍"
+          ],
+          "words": 6,
+          "estimatedSeconds": 3,
+          "zhShared": true
+        },
+        {
+          "id": "sec-11-s6",
+          "en": "Second, diversify.",
+          "zh": "第二，分散投资。",
+          "cues": [],
+          "notes": [],
+          "words": 2,
+          "estimatedSeconds": 1
+        },
+        {
+          "id": "sec-11-s7",
+          "en": "Do not put all your money into one stock.",
+          "zh": "不要把所有的钱都放进一只股票。",
+          "cues": [],
+          "notes": [
+            "可砍"
+          ],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-11-s8",
+          "en": "Third, be patient.",
+          "zh": "第三，保持耐心。",
+          "cues": [],
+          "notes": [],
+          "words": 3,
+          "estimatedSeconds": 2
+        },
+        {
+          "id": "sec-11-s9",
+          "en": "Give your investments time to grow.",
+          "zh": "给你的投资一些成长的时间。",
+          "cues": [],
+          "notes": [
+            "可砍"
+          ],
+          "words": 6,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-11-s10",
+          "en": "These habits cannot remove all risk.",
+          "zh": "这些习惯无法消除所有风险，但可以避免你进行盲目的下注。",
+          "cues": [],
+          "notes": [],
+          "words": 6,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-11-s11",
+          "en": "But they can stop you from making a blind bet.",
+          "zh": "这些习惯无法消除所有风险，但可以避免你进行盲目的下注。",
+          "cues": [],
+          "notes": [],
+          "words": 10,
+          "estimatedSeconds": 5,
+          "zhShared": true
+        }
+      ]
+    },
+    {
+      "id": "sec-12",
+      "title": "Slide 12｜我的答案",
+      "time": "8:20–9:10",
+      "sentences": [
+        {
+          "id": "sec-12-s1",
+          "en": "So, is the stock market a casino?",
+          "zh": "那么，股票市场是赌场吗？",
+          "cues": [],
+          "notes": [],
+          "words": 7,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-12-s2",
+          "en": "My answer is no.",
+          "zh": "我的答案是否定的。",
+          "cues": [],
+          "notes": [],
+          "words": 4,
+          "estimatedSeconds": 2
+        },
+        {
+          "id": "sec-12-s3",
+          "en": "The market itself is not a casino. But you can use it like one.",
+          "zh": "市场本身不是赌场。",
+          "cues": [],
+          "notes": [
+            "必留"
+          ],
+          "words": 14,
+          "estimatedSeconds": 8
+        },
+        {
+          "id": "sec-12-s4",
+          "en": "Benjamin Graham, Buffett's teacher, drew a clear line.",
+          "zh": "本杰明·格雷厄姆——巴菲特的老师——划了一条清楚的界线：投资意味着充分分析、本金安全和适当回报，缺一不可，缺了就是投机。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-12-s5",
+          "en": "Investment means thorough analysis, safety of principal, and an adequate return.",
+          "zh": "本杰明·格雷厄姆——巴菲特的老师——划了一条清楚的界线：投资意味着充分分析、本金安全和适当回报，缺一不可，缺了就是投机。",
+          "cues": [],
+          "notes": [],
+          "words": 11,
+          "estimatedSeconds": 6,
+          "zhShared": true
+        },
+        {
+          "id": "sec-12-s6",
+          "en": "Without them, he called it speculation.",
+          "zh": "本杰明·格雷厄姆——巴菲特的老师——划了一条清楚的界线：投资意味着充分分析、本金安全和适当回报，缺一不可，缺了就是投机。",
+          "cues": [],
+          "notes": [],
+          "words": 6,
+          "estimatedSeconds": 3,
+          "zhShared": true
+        },
+        {
+          "id": "sec-12-s7",
+          "en": "The same stock can be used in different ways.",
+          "zh": "同一只股票可以有不同的用法。",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-12-s8",
+          "en": "Did you study the business, or follow the crowd?",
+          "zh": "你是研究过这家公司，还是只是跟风？",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-12-s9",
+          "en": "Will you hold it for years, or five minutes?",
+          "zh": "你打算持有多年，还是只持有五分钟？",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-12-s10",
+          "en": "Good investing is often boring.",
+          "zh": "好的投资往往很枯燥。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-12-s11",
+          "en": "Excitement is the casino's product.",
+          "zh": "刺激正是赌场出售的产品。",
+          "cues": [],
+          "notes": [
+            "必留"
+          ],
+          "words": 5,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-12-s12",
+          "en": "So maybe the casino is not in the market.",
+          "zh": "所以，也许赌场不在市场里，而在我们的心里。",
+          "cues": [],
+          "notes": [],
+          "words": 9,
+          "estimatedSeconds": 5
+        },
+        {
+          "id": "sec-12-s13",
+          "en": "It is in our minds.",
+          "zh": "所以，也许赌场不在市场里，而在我们的心里。",
+          "cues": [],
+          "notes": [],
+          "words": 5,
+          "estimatedSeconds": 3,
+          "zhShared": true
+        }
+      ]
+    },
+    {
+      "id": "sec-13",
+      "title": "Slide 13｜首尾呼应 + 祝福收尾",
+      "time": "9:10–10:00",
+      "sentences": [
+        {
+          "id": "sec-13-s1",
+          "en": "At the beginning, I asked you to raise your hands. Now let me ask again: Is investing in stocks gambling?",
+          "zh": "现在让我再问一次：投资股票是赌博吗？",
+          "cues": [
+            "再次举手，停顿数秒，扫视全场，然后放下手"
+          ],
+          "notes": [],
+          "words": 20,
+          "estimatedSeconds": 11
+        },
+        {
+          "id": "sec-13-s2",
+          "en": "Maybe your answer is now, \"It depends on who is playing.\"",
+          "zh": "也许你们现在的答案是：“这取决于谁在玩。",
+          "cues": [],
+          "notes": [],
+          "words": 11,
+          "estimatedSeconds": 6
+        },
+        {
+          "id": "sec-13-s3",
+          "en": "Some of you may already invest.",
+          "zh": "你们当中有些人可能已经在投资，有些人可能十年后才开始。",
+          "cues": [],
+          "notes": [],
+          "words": 6,
+          "estimatedSeconds": 3
+        },
+        {
+          "id": "sec-13-s4",
+          "en": "Some may start ten years from now.",
+          "zh": "你们当中有些人可能已经在投资，有些人可能十年后才开始。",
+          "cues": [],
+          "notes": [],
+          "words": 7,
+          "estimatedSeconds": 4,
+          "zhShared": true
+        },
+        {
+          "id": "sec-13-s5",
+          "en": "Either way, good luck to all of you.",
+          "zh": "无论如何，祝大家好运。",
+          "cues": [],
+          "notes": [],
+          "words": 8,
+          "estimatedSeconds": 4
+        },
+        {
+          "id": "sec-13-s6",
+          "en": "Thank you!",
+          "zh": "谢谢大家！",
+          "cues": [],
+          "notes": [
+            "必留"
+          ],
+          "words": 2,
+          "estimatedSeconds": 1
+        }
+      ]
+    }
+  ]
+}

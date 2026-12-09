@@ -1,0 +1,11 @@
+# Dependencies
+node_modules/
+
+# Generated / downloaded assets — recreate with `node scripts/build-*.mjs`
+data/listening-audio/
+data/.cache/
+
+# Local runtime state / logs
+data/state.json
+*.log
+.DS_Store

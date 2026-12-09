@@ -1,0 +1,1001 @@
+{
+  "version": 2,
+  "source": "google-translate-tts",
+  "sourceUrl": "https://translate.googleapis.com/translate_tts",
+  "generatedAt": "2026-11-24T13:49:58.627Z",
+  "count": 124,
+  "units": {
+    "sec-1-s1": {
+      "parts": [
+        "sh-sec-1-s1-p1.mp3"
+      ],
+      "charsTotal": 23,
+      "textHash": "e14afffae8a0a88f",
+      "generatedAt": "2026-11-24T13:48:49.925Z"
+    },
+    "sec-1-s2": {
+      "parts": [
+        "sh-sec-1-s2-p1.mp3"
+      ],
+      "charsTotal": 64,
+      "textHash": "f23735634f906c9d",
+      "generatedAt": "2026-11-24T13:48:50.342Z"
+    },
+    "sec-1-s3": {
+      "parts": [
+        "sh-sec-1-s3-p1.mp3"
+      ],
+      "charsTotal": 54,
+      "textHash": "75988972671d3ad4",
+      "generatedAt": "2026-11-24T13:48:50.769Z"
+    },
+    "sec-2-s1": {
+      "parts": [
+        "sh-sec-2-s1-p1.mp3"
+      ],
+      "charsTotal": 127,
+      "textHash": "7a0b2e6b79b430c2",
+      "generatedAt": "2026-11-24T13:48:51.318Z"
+    },
+    "sec-2-s2": {
+      "parts": [
+        "sh-sec-2-s2-p1.mp3"
+      ],
+      "charsTotal": 10,
+      "textHash": "174534c6b3882921",
+      "generatedAt": "2026-11-24T13:48:51.693Z"
+    },
+    "sec-2-s3": {
+      "parts": [
+        "sh-sec-2-s3-p1.mp3"
+      ],
+      "charsTotal": 67,
+      "textHash": "59a51fe4104576e6",
+      "generatedAt": "2026-11-24T13:48:52.185Z"
+    },
+    "sec-2-s4": {
+      "parts": [
+        "sh-sec-2-s4-p1.mp3"
+      ],
+      "charsTotal": 12,
+      "textHash": "7c5f3c731eb864fb",
+      "generatedAt": "2026-11-24T13:48:52.517Z"
+    },
+    "sec-2-s5": {
+      "parts": [
+        "sh-sec-2-s5-p1.mp3"
+      ],
+      "charsTotal": 34,
+      "textHash": "c4485ec7308e7578",
+      "generatedAt": "2026-11-24T13:48:52.945Z"
+    },
+    "sec-2-s6": {
+      "parts": [
+        "sh-sec-2-s6-p1.mp3"
+      ],
+      "charsTotal": 45,
+      "textHash": "6804d4d9fb4a2150",
+      "generatedAt": "2026-11-24T13:48:53.383Z"
+    },
+    "sec-3-s1": {
+      "parts": [
+        "sh-sec-3-s1-p1.mp3"
+      ],
+      "charsTotal": 24,
+      "textHash": "b85dc63622fafa2c",
+      "generatedAt": "2026-11-24T13:48:53.786Z"
+    },
+    "sec-3-s2": {
+      "parts": [
+        "sh-sec-3-s2-p1.mp3"
+      ],
+      "charsTotal": 23,
+      "textHash": "96eebacc4f887470",
+      "generatedAt": "2026-11-24T13:48:54.171Z"
+    },
+    "sec-3-s3": {
+      "parts": [
+        "sh-sec-3-s3-p1.mp3"
+      ],
+      "charsTotal": 39,
+      "textHash": "d9df99caca83aa64",
+      "generatedAt": "2026-11-24T13:48:54.539Z"
+    },
+    "sec-3-s4": {
+      "parts": [
+        "sh-sec-3-s4-p1.mp3"
+      ],
+      "charsTotal": 64,
+      "textHash": "0b3757ddc17ae58d",
+      "generatedAt": "2026-11-24T13:48:54.901Z"
+    },
+    "sec-3-s5": {
+      "parts": [
+        "sh-sec-3-s5-p1.mp3"
+      ],
+      "charsTotal": 42,
+      "textHash": "b43aa819bf893b4c",
+      "generatedAt": "2026-11-24T13:48:55.259Z"
+    },
+    "sec-3-s6": {
+      "parts": [
+        "sh-sec-3-s6-p1.mp3"
+      ],
+      "charsTotal": 36,
+      "textHash": "09e53fa2ee52864c",
+      "generatedAt": "2026-11-24T13:48:55.603Z"
+    },
+    "sec-3-s7": {
+      "parts": [
+        "sh-sec-3-s7-p1.mp3"
+      ],
+      "charsTotal": 40,
+      "textHash": "33b37667fab8f2fb",
+      "generatedAt": "2026-11-24T13:48:55.935Z"
+    },
+    "sec-3-s8": {
+      "parts": [
+        "sh-sec-3-s8-p1.mp3"
+      ],
+      "charsTotal": 66,
+      "textHash": "737f3df9533638f4",
+      "generatedAt": "2026-11-24T13:48:56.333Z"
+    },
+    "sec-3-s9": {
+      "parts": [
+        "sh-sec-3-s9-p1.mp3"
+      ],
+      "charsTotal": 43,
+      "textHash": "0acc6ebfda075cc1",
+      "generatedAt": "2026-11-24T13:48:56.786Z"
+    },
+    "sec-3-s10": {
+      "parts": [
+        "sh-sec-3-s10-p1.mp3"
+      ],
+      "charsTotal": 34,
+      "textHash": "207c2a23085ee534",
+      "generatedAt": "2026-11-24T13:48:57.128Z"
+    },
+    "sec-4-s1": {
+      "parts": [
+        "sh-sec-4-s1-p1.mp3"
+      ],
+      "charsTotal": 35,
+      "textHash": "2ccfbd5b5b409ca0",
+      "generatedAt": "2026-11-24T13:48:57.477Z"
+    },
+    "sec-4-s2": {
+      "parts": [
+        "sh-sec-4-s2-p1.mp3"
+      ],
+      "charsTotal": 63,
+      "textHash": "2536fb772d98ee7f",
+      "generatedAt": "2026-11-24T13:48:57.860Z"
+    },
+    "sec-4-s3": {
+      "parts": [
+        "sh-sec-4-s3-p1.mp3"
+      ],
+      "charsTotal": 33,
+      "textHash": "0f2af4cd64a384da",
+      "generatedAt": "2026-11-24T13:48:58.320Z"
+    },
+    "sec-4-s4": {
+      "parts": [
+        "sh-sec-4-s4-p1.mp3"
+      ],
+      "charsTotal": 17,
+      "textHash": "27206968cfaa1c96",
+      "generatedAt": "2026-11-24T13:48:58.670Z"
+    },
+    "sec-4-s5": {
+      "parts": [
+        "sh-sec-4-s5-p1.mp3"
+      ],
+      "charsTotal": 15,
+      "textHash": "9b5ea36befd3781f",
+      "generatedAt": "2026-11-24T13:48:58.997Z"
+    },
+    "sec-4-s6": {
+      "parts": [
+        "sh-sec-4-s6-p1.mp3"
+      ],
+      "charsTotal": 21,
+      "textHash": "18a3f7890f545783",
+      "generatedAt": "2026-11-24T13:48:59.333Z"
+    },
+    "sec-4-s7": {
+      "parts": [
+        "sh-sec-4-s7-p1.mp3"
+      ],
+      "charsTotal": 35,
+      "textHash": "133ac287f44e52a9",
+      "generatedAt": "2026-11-24T13:48:59.703Z"
+    },
+    "sec-4-s8": {
+      "parts": [
+        "sh-sec-4-s8-p1.mp3"
+      ],
+      "charsTotal": 41,
+      "textHash": "9c247657d56c290f",
+      "generatedAt": "2026-11-24T13:49:00.078Z"
+    },
+    "sec-4-s9": {
+      "parts": [
+        "sh-sec-4-s9-p1.mp3"
+      ],
+      "charsTotal": 88,
+      "textHash": "a28b5dec780680e1",
+      "generatedAt": "2026-11-24T13:49:00.747Z"
+    },
+    "sec-4-s10": {
+      "parts": [
+        "sh-sec-4-s10-p1.mp3"
+      ],
+      "charsTotal": 23,
+      "textHash": "3e030e3aa7ae4f49",
+      "generatedAt": "2026-11-24T13:49:01.083Z"
+    },
+    "sec-4-s11": {
+      "parts": [
+        "sh-sec-4-s11-p1.mp3"
+      ],
+      "charsTotal": 52,
+      "textHash": "0afc879981f4a4bd",
+      "generatedAt": "2026-11-24T13:49:01.493Z"
+    },
+    "sec-5-s1": {
+      "parts": [
+        "sh-sec-5-s1-p1.mp3"
+      ],
+      "charsTotal": 89,
+      "textHash": "9da16d2c16dfec31",
+      "generatedAt": "2026-11-24T13:49:01.893Z"
+    },
+    "sec-5-s2": {
+      "parts": [
+        "sh-sec-5-s2-p1.mp3"
+      ],
+      "charsTotal": 45,
+      "textHash": "6a0eeed1d2e84142",
+      "generatedAt": "2026-11-24T13:49:02.258Z"
+    },
+    "sec-5-s3": {
+      "parts": [
+        "sh-sec-5-s3-p1.mp3"
+      ],
+      "charsTotal": 38,
+      "textHash": "5478261d030a5f7a",
+      "generatedAt": "2026-11-24T13:49:02.622Z"
+    },
+    "sec-5-s4": {
+      "parts": [
+        "sh-sec-5-s4-p1.mp3"
+      ],
+      "charsTotal": 40,
+      "textHash": "660030dc224abe2d",
+      "generatedAt": "2026-11-24T13:49:03.390Z"
+    },
+    "sec-5-s5": {
+      "parts": [
+        "sh-sec-5-s5-p1.mp3"
+      ],
+      "charsTotal": 24,
+      "textHash": "54f40b19fbf98d78",
+      "generatedAt": "2026-11-24T13:49:03.706Z"
+    },
+    "sec-5-s6": {
+      "parts": [
+        "sh-sec-5-s6-p1.mp3"
+      ],
+      "charsTotal": 17,
+      "textHash": "7cd0bfd48f05c654",
+      "generatedAt": "2026-11-24T13:49:04.048Z"
+    },
+    "sec-5-s7": {
+      "parts": [
+        "sh-sec-5-s7-p1.mp3"
+      ],
+      "charsTotal": 9,
+      "textHash": "b18ba26703747559",
+      "generatedAt": "2026-11-24T13:49:04.357Z"
+    },
+    "sec-5-s8": {
+      "parts": [
+        "sh-sec-5-s8-p1.mp3"
+      ],
+      "charsTotal": 24,
+      "textHash": "e00648fc5801cb01",
+      "generatedAt": "2026-11-24T13:49:04.718Z"
+    },
+    "sec-5-s9": {
+      "parts": [
+        "sh-sec-5-s9-p1.mp3"
+      ],
+      "charsTotal": 31,
+      "textHash": "5c5b114293b91c61",
+      "generatedAt": "2026-11-24T13:49:05.053Z"
+    },
+    "sec-6-s1": {
+      "parts": [
+        "sh-sec-6-s1-p1.mp3"
+      ],
+      "charsTotal": 109,
+      "textHash": "4e1fde4840a625df",
+      "generatedAt": "2026-11-24T13:49:05.507Z"
+    },
+    "sec-6-s2": {
+      "parts": [
+        "sh-sec-6-s2-p1.mp3"
+      ],
+      "charsTotal": 37,
+      "textHash": "f83799d8f95a48f4",
+      "generatedAt": "2026-11-24T13:49:05.851Z"
+    },
+    "sec-6-s3": {
+      "parts": [
+        "sh-sec-6-s3-p1.mp3"
+      ],
+      "charsTotal": 20,
+      "textHash": "938f302da77c4f0e",
+      "generatedAt": "2026-11-24T13:49:06.208Z"
+    },
+    "sec-6-s4": {
+      "parts": [
+        "sh-sec-6-s4-p1.mp3"
+      ],
+      "charsTotal": 24,
+      "textHash": "b80ad8de0129742d",
+      "generatedAt": "2026-11-24T13:49:06.584Z"
+    },
+    "sec-6-s5": {
+      "parts": [
+        "sh-sec-6-s5-p1.mp3"
+      ],
+      "charsTotal": 23,
+      "textHash": "5f464ddb65314a4e",
+      "generatedAt": "2026-11-24T13:49:06.944Z"
+    },
+    "sec-6-s6": {
+      "parts": [
+        "sh-sec-6-s6-p1.mp3"
+      ],
+      "charsTotal": 34,
+      "textHash": "825054b41c99f3c2",
+      "generatedAt": "2026-11-24T13:49:07.301Z"
+    },
+    "sec-6-s7": {
+      "parts": [
+        "sh-sec-6-s7-p1.mp3"
+      ],
+      "charsTotal": 58,
+      "textHash": "c1e26345f1589101",
+      "generatedAt": "2026-11-24T13:49:07.684Z"
+    },
+    "sec-6-s8": {
+      "parts": [
+        "sh-sec-6-s8-p1.mp3"
+      ],
+      "charsTotal": 79,
+      "textHash": "860c8460441ad93c",
+      "generatedAt": "2026-11-24T13:49:08.100Z"
+    },
+    "sec-6-s9": {
+      "parts": [
+        "sh-sec-6-s9-p1.mp3"
+      ],
+      "charsTotal": 31,
+      "textHash": "9a2ceff1d640e675",
+      "generatedAt": "2026-11-24T13:49:08.449Z"
+    },
+    "sec-6-s10": {
+      "parts": [
+        "sh-sec-6-s10-p1.mp3"
+      ],
+      "charsTotal": 34,
+      "textHash": "486de62b287f2e52",
+      "generatedAt": "2026-11-24T13:49:08.788Z"
+    },
+    "sec-6-s11": {
+      "parts": [
+        "sh-sec-6-s11-p1.mp3"
+      ],
+      "charsTotal": 42,
+      "textHash": "1c700005ed915330",
+      "generatedAt": "2026-11-24T13:49:09.131Z"
+    },
+    "sec-6-s12": {
+      "parts": [
+        "sh-sec-6-s12-p1.mp3"
+      ],
+      "charsTotal": 48,
+      "textHash": "fc6d4486df2305eb",
+      "generatedAt": "2026-11-24T13:49:09.606Z"
+    },
+    "sec-6-s13": {
+      "parts": [
+        "sh-sec-6-s13-p1.mp3"
+      ],
+      "charsTotal": 45,
+      "textHash": "6195eed0712b0e18",
+      "generatedAt": "2026-11-24T13:49:09.993Z"
+    },
+    "sec-6-s14": {
+      "parts": [
+        "sh-sec-6-s14-p1.mp3"
+      ],
+      "charsTotal": 31,
+      "textHash": "f69d56220b9cd94b",
+      "generatedAt": "2026-11-24T13:49:10.349Z"
+    },
+    "sec-6-s15": {
+      "parts": [
+        "sh-sec-6-s15-p1.mp3"
+      ],
+      "charsTotal": 60,
+      "textHash": "638a5ba2558275b4",
+      "generatedAt": "2026-11-24T13:49:10.751Z"
+    },
+    "sec-6-s16": {
+      "parts": [
+        "sh-sec-6-s16-p1.mp3"
+      ],
+      "charsTotal": 61,
+      "textHash": "0fc68af0092b0b2a",
+      "generatedAt": "2026-11-24T13:49:11.194Z"
+    },
+    "sec-6-s17": {
+      "parts": [
+        "sh-sec-6-s17-p1.mp3"
+      ],
+      "charsTotal": 41,
+      "textHash": "e09fac757818f1dd",
+      "generatedAt": "2026-11-24T13:49:11.837Z"
+    },
+    "sec-6-s18": {
+      "parts": [
+        "sh-sec-6-s18-p1.mp3"
+      ],
+      "charsTotal": 39,
+      "textHash": "ecb3a942e8512147",
+      "generatedAt": "2026-11-24T13:49:12.196Z"
+    },
+    "sec-7-s1": {
+      "parts": [
+        "sh-sec-7-s1-p1.mp3"
+      ],
+      "charsTotal": 76,
+      "textHash": "99276d34ce645604",
+      "generatedAt": "2026-11-24T13:49:12.643Z"
+    },
+    "sec-7-s2": {
+      "parts": [
+        "sh-sec-7-s2-p1.mp3"
+      ],
+      "charsTotal": 69,
+      "textHash": "17d9058b8018c249",
+      "generatedAt": "2026-11-24T13:49:13.068Z"
+    },
+    "sec-7-s3": {
+      "parts": [
+        "sh-sec-7-s3-p1.mp3"
+      ],
+      "charsTotal": 46,
+      "textHash": "7614c9a2c420d577",
+      "generatedAt": "2026-11-24T13:49:13.598Z"
+    },
+    "sec-7-s4": {
+      "parts": [
+        "sh-sec-7-s4-p1.mp3"
+      ],
+      "charsTotal": 36,
+      "textHash": "1b41a094168d97c8",
+      "generatedAt": "2026-11-24T13:49:13.964Z"
+    },
+    "sec-7-s5": {
+      "parts": [
+        "sh-sec-7-s5-p1.mp3"
+      ],
+      "charsTotal": 16,
+      "textHash": "0f04e19956aa780b",
+      "generatedAt": "2026-11-24T13:49:14.310Z"
+    },
+    "sec-7-s6": {
+      "parts": [
+        "sh-sec-7-s6-p1.mp3"
+      ],
+      "charsTotal": 67,
+      "textHash": "5a5dd7904c69e71c",
+      "generatedAt": "2026-11-24T13:49:14.699Z"
+    },
+    "sec-7-s7": {
+      "parts": [
+        "sh-sec-7-s7-p1.mp3"
+      ],
+      "charsTotal": 33,
+      "textHash": "6a036861961399ef",
+      "generatedAt": "2026-11-24T13:49:15.088Z"
+    },
+    "sec-7-s8": {
+      "parts": [
+        "sh-sec-7-s8-p1.mp3"
+      ],
+      "charsTotal": 32,
+      "textHash": "d33fa2e67b563c2e",
+      "generatedAt": "2026-11-24T13:49:15.531Z"
+    },
+    "sec-7-s9": {
+      "parts": [
+        "sh-sec-7-s9-p1.mp3"
+      ],
+      "charsTotal": 27,
+      "textHash": "fcc93f2b4289e79f",
+      "generatedAt": "2026-11-24T13:49:16.008Z"
+    },
+    "sec-7-s10": {
+      "parts": [
+        "sh-sec-7-s10-p1.mp3"
+      ],
+      "charsTotal": 24,
+      "textHash": "49d6010c5d01702d",
+      "generatedAt": "2026-11-24T13:49:16.344Z"
+    },
+    "sec-7-s11": {
+      "parts": [
+        "sh-sec-7-s11-p1.mp3"
+      ],
+      "charsTotal": 31,
+      "textHash": "3f10d1a5dee07d50",
+      "generatedAt": "2026-11-24T13:49:16.683Z"
+    },
+    "sec-7-s12": {
+      "parts": [
+        "sh-sec-7-s12-p1.mp3"
+      ],
+      "charsTotal": 68,
+      "textHash": "2f7bbd01fbb7e889",
+      "generatedAt": "2026-11-24T13:49:17.164Z"
+    },
+    "sec-8-s1": {
+      "parts": [
+        "sh-sec-8-s1-p1.mp3"
+      ],
+      "charsTotal": 9,
+      "textHash": "a831aee62a769379",
+      "generatedAt": "2026-11-24T13:49:17.514Z"
+    },
+    "sec-8-s2": {
+      "parts": [
+        "sh-sec-8-s2-p1.mp3"
+      ],
+      "charsTotal": 111,
+      "textHash": "4a4a1eb4ca7af9c3",
+      "generatedAt": "2026-11-24T13:49:18.054Z"
+    },
+    "sec-8-s3": {
+      "parts": [
+        "sh-sec-8-s3-p1.mp3"
+      ],
+      "charsTotal": 32,
+      "textHash": "3ddf5a76a5a03660",
+      "generatedAt": "2026-11-24T13:49:18.412Z"
+    },
+    "sec-8-s4": {
+      "parts": [
+        "sh-sec-8-s4-p1.mp3"
+      ],
+      "charsTotal": 67,
+      "textHash": "8fdf5e5233375d6d",
+      "generatedAt": "2026-11-24T13:49:18.825Z"
+    },
+    "sec-9-s1": {
+      "parts": [
+        "sh-sec-9-s1-p1.mp3"
+      ],
+      "charsTotal": 38,
+      "textHash": "a2ceee0a35445ee5",
+      "generatedAt": "2026-11-24T13:49:19.209Z"
+    },
+    "sec-9-s2": {
+      "parts": [
+        "sh-sec-9-s2-p1.mp3"
+      ],
+      "charsTotal": 29,
+      "textHash": "ed4ddcc6864eca23",
+      "generatedAt": "2026-11-24T13:49:19.583Z"
+    },
+    "sec-9-s3": {
+      "parts": [
+        "sh-sec-9-s3-p1.mp3"
+      ],
+      "charsTotal": 49,
+      "textHash": "08f0201e52052e62",
+      "generatedAt": "2026-11-24T13:49:19.989Z"
+    },
+    "sec-9-s4": {
+      "parts": [
+        "sh-sec-9-s4-p1.mp3"
+      ],
+      "charsTotal": 53,
+      "textHash": "d831b83542adee9a",
+      "generatedAt": "2026-11-24T13:49:20.361Z"
+    },
+    "sec-9-s5": {
+      "parts": [
+        "sh-sec-9-s5-p1.mp3"
+      ],
+      "charsTotal": 34,
+      "textHash": "5fc0ae90c00eb1cb",
+      "generatedAt": "2026-11-24T13:49:20.772Z"
+    },
+    "sec-9-s6": {
+      "parts": [
+        "sh-sec-9-s6-p1.mp3"
+      ],
+      "charsTotal": 31,
+      "textHash": "e56fc0a18c609193",
+      "generatedAt": "2026-11-24T13:49:21.122Z"
+    },
+    "sec-9-s7": {
+      "parts": [
+        "sh-sec-9-s7-p1.mp3"
+      ],
+      "charsTotal": 42,
+      "textHash": "b5c4d67ebfc4cbc6",
+      "generatedAt": "2026-11-24T13:49:21.492Z"
+    },
+    "sec-9-s8": {
+      "parts": [
+        "sh-sec-9-s8-p1.mp3"
+      ],
+      "charsTotal": 34,
+      "textHash": "e07a54da3b35f4c4",
+      "generatedAt": "2026-11-24T13:49:21.827Z"
+    },
+    "sec-9-s9": {
+      "parts": [
+        "sh-sec-9-s9-p1.mp3"
+      ],
+      "charsTotal": 65,
+      "textHash": "088f5d8f3361053b",
+      "generatedAt": "2026-11-24T13:49:22.199Z"
+    },
+    "sec-9-s10": {
+      "parts": [
+        "sh-sec-9-s10-p1.mp3"
+      ],
+      "charsTotal": 30,
+      "textHash": "9f0adc020a860dc2",
+      "generatedAt": "2026-11-24T13:49:22.572Z"
+    },
+    "sec-9-s11": {
+      "parts": [
+        "sh-sec-9-s11-p1.mp3"
+      ],
+      "charsTotal": 49,
+      "textHash": "41738a4ad5e36b0e",
+      "generatedAt": "2026-11-24T13:49:22.924Z"
+    },
+    "sec-9-s12": {
+      "parts": [
+        "sh-sec-9-s12-p1.mp3"
+      ],
+      "charsTotal": 52,
+      "textHash": "a91121b7598580b5",
+      "generatedAt": "2026-11-24T13:49:23.290Z"
+    },
+    "sec-9-s13": {
+      "parts": [
+        "sh-sec-9-s13-p1.mp3"
+      ],
+      "charsTotal": 33,
+      "textHash": "df17a0f129c98827",
+      "generatedAt": "2026-11-24T13:49:24.550Z"
+    },
+    "sec-9-s14": {
+      "parts": [
+        "sh-sec-9-s14-p1.mp3"
+      ],
+      "charsTotal": 47,
+      "textHash": "f36eef93b45084d7",
+      "generatedAt": "2026-11-24T13:49:24.917Z"
+    },
+    "sec-9-s15": {
+      "parts": [
+        "sh-sec-9-s15-p1.mp3"
+      ],
+      "charsTotal": 48,
+      "textHash": "cd239766e0f00401",
+      "generatedAt": "2026-11-24T13:49:25.298Z"
+    },
+    "sec-10-s1": {
+      "parts": [
+        "sh-sec-10-s1-p1.mp3"
+      ],
+      "charsTotal": 43,
+      "textHash": "bd345989441cb5d8",
+      "generatedAt": "2026-11-24T13:49:25.651Z"
+    },
+    "sec-10-s2": {
+      "parts": [
+        "sh-sec-10-s2-p1.mp3"
+      ],
+      "charsTotal": 122,
+      "textHash": "f6836a17e71b28a4",
+      "generatedAt": "2026-11-24T13:49:26.166Z"
+    },
+    "sec-10-s3": {
+      "parts": [
+        "sh-sec-10-s3-p1.mp3"
+      ],
+      "charsTotal": 41,
+      "textHash": "039f20ac5b6db594",
+      "generatedAt": "2026-11-24T13:49:26.534Z"
+    },
+    "sec-10-s4": {
+      "parts": [
+        "sh-sec-10-s4-p1.mp3"
+      ],
+      "charsTotal": 45,
+      "textHash": "828cbb458bdff32a",
+      "generatedAt": "2026-11-24T13:49:26.959Z"
+    },
+    "sec-10-s5": {
+      "parts": [
+        "sh-sec-10-s5-p1.mp3"
+      ],
+      "charsTotal": 45,
+      "textHash": "ae2d425584af822e",
+      "generatedAt": "2026-11-24T13:49:27.323Z"
+    },
+    "sec-10-s6": {
+      "parts": [
+        "sh-sec-10-s6-p1.mp3"
+      ],
+      "charsTotal": 47,
+      "textHash": "410fc82b34ba0e73",
+      "generatedAt": "2026-11-24T13:49:27.681Z"
+    },
+    "sec-11-s1": {
+      "parts": [
+        "sh-sec-11-s1-p1.mp3"
+      ],
+      "charsTotal": 49,
+      "textHash": "e7152a4f055ab0c9",
+      "generatedAt": "2026-11-24T13:49:28.067Z"
+    },
+    "sec-11-s2": {
+      "parts": [
+        "sh-sec-11-s2-p1.mp3"
+      ],
+      "charsTotal": 29,
+      "textHash": "313043873067010e",
+      "generatedAt": "2026-11-24T13:49:28.467Z"
+    },
+    "sec-11-s3": {
+      "parts": [
+        "sh-sec-11-s3-p1.mp3"
+      ],
+      "charsTotal": 24,
+      "textHash": "890742de9374810e",
+      "generatedAt": "2026-11-24T13:49:28.792Z"
+    },
+    "sec-11-s4": {
+      "parts": [
+        "sh-sec-11-s4-p1.mp3"
+      ],
+      "charsTotal": 18,
+      "textHash": "edfd63834320c36a",
+      "generatedAt": "2026-11-24T13:49:29.127Z"
+    },
+    "sec-11-s5": {
+      "parts": [
+        "sh-sec-11-s5-p1.mp3"
+      ],
+      "charsTotal": 27,
+      "textHash": "93bff7061dfed908",
+      "generatedAt": "2026-11-24T13:49:29.462Z"
+    },
+    "sec-11-s6": {
+      "parts": [
+        "sh-sec-11-s6-p1.mp3"
+      ],
+      "charsTotal": 18,
+      "textHash": "c221324dd12a5a70",
+      "generatedAt": "2026-11-24T13:49:29.782Z"
+    },
+    "sec-11-s7": {
+      "parts": [
+        "sh-sec-11-s7-p1.mp3"
+      ],
+      "charsTotal": 41,
+      "textHash": "daef6eec5463e08f",
+      "generatedAt": "2026-11-24T13:49:30.129Z"
+    },
+    "sec-11-s8": {
+      "parts": [
+        "sh-sec-11-s8-p1.mp3"
+      ],
+      "charsTotal": 18,
+      "textHash": "6d5b95e73579882e",
+      "generatedAt": "2026-11-24T13:49:30.482Z"
+    },
+    "sec-11-s9": {
+      "parts": [
+        "sh-sec-11-s9-p1.mp3"
+      ],
+      "charsTotal": 35,
+      "textHash": "bed698d90f39bd33",
+      "generatedAt": "2026-11-24T13:49:30.808Z"
+    },
+    "sec-11-s10": {
+      "parts": [
+        "sh-sec-11-s10-p1.mp3"
+      ],
+      "charsTotal": 36,
+      "textHash": "bc0930e2335f3f8b",
+      "generatedAt": "2026-11-24T13:49:31.184Z"
+    },
+    "sec-11-s11": {
+      "parts": [
+        "sh-sec-11-s11-p1.mp3"
+      ],
+      "charsTotal": 46,
+      "textHash": "141d71b45f66fd4f",
+      "generatedAt": "2026-11-24T13:49:31.540Z"
+    },
+    "sec-12-s1": {
+      "parts": [
+        "sh-sec-12-s1-p1.mp3"
+      ],
+      "charsTotal": 33,
+      "textHash": "5a6711ddfe317f2f",
+      "generatedAt": "2026-11-24T13:49:31.890Z"
+    },
+    "sec-12-s2": {
+      "parts": [
+        "sh-sec-12-s2-p1.mp3"
+      ],
+      "charsTotal": 16,
+      "textHash": "cf1c6443b16e5c64",
+      "generatedAt": "2026-11-24T13:49:32.261Z"
+    },
+    "sec-12-s3": {
+      "parts": [
+        "sh-sec-12-s3-p1.mp3"
+      ],
+      "charsTotal": 63,
+      "textHash": "e5a2fbb1b1e94add",
+      "generatedAt": "2026-11-24T13:49:32.686Z"
+    },
+    "sec-12-s4": {
+      "parts": [
+        "sh-sec-12-s4-p1.mp3"
+      ],
+      "charsTotal": 54,
+      "textHash": "3e4009fd742c3f3f",
+      "generatedAt": "2026-11-24T13:49:33.088Z"
+    },
+    "sec-12-s5": {
+      "parts": [
+        "sh-sec-12-s5-p1.mp3"
+      ],
+      "charsTotal": 80,
+      "textHash": "fa3e1868d55c17ab",
+      "generatedAt": "2026-11-24T13:49:33.582Z"
+    },
+    "sec-12-s6": {
+      "parts": [
+        "sh-sec-12-s6-p1.mp3"
+      ],
+      "charsTotal": 39,
+      "textHash": "8384819b184b15a2",
+      "generatedAt": "2026-11-24T13:49:33.987Z"
+    },
+    "sec-12-s7": {
+      "parts": [
+        "sh-sec-12-s7-p1.mp3"
+      ],
+      "charsTotal": 45,
+      "textHash": "a4b670685f0b7163",
+      "generatedAt": "2026-11-24T13:49:34.379Z"
+    },
+    "sec-12-s8": {
+      "parts": [
+        "sh-sec-12-s8-p1.mp3"
+      ],
+      "charsTotal": 48,
+      "textHash": "1bba88b0d5197541",
+      "generatedAt": "2026-11-24T13:49:34.738Z"
+    },
+    "sec-12-s9": {
+      "parts": [
+        "sh-sec-12-s9-p1.mp3"
+      ],
+      "charsTotal": 44,
+      "textHash": "fa62d17304cccdf7",
+      "generatedAt": "2026-11-24T13:49:35.083Z"
+    },
+    "sec-12-s10": {
+      "parts": [
+        "sh-sec-12-s10-p1.mp3"
+      ],
+      "charsTotal": 31,
+      "textHash": "6b94c0493655f2b3",
+      "generatedAt": "2026-11-24T13:49:35.422Z"
+    },
+    "sec-12-s11": {
+      "parts": [
+        "sh-sec-12-s11-p1.mp3"
+      ],
+      "charsTotal": 35,
+      "textHash": "600997bbe65dc963",
+      "generatedAt": "2026-11-24T13:49:36.275Z"
+    },
+    "sec-12-s12": {
+      "parts": [
+        "sh-sec-12-s12-p1.mp3"
+      ],
+      "charsTotal": 41,
+      "textHash": "1079199ff79f8f03",
+      "generatedAt": "2026-11-24T13:49:36.643Z"
+    },
+    "sec-12-s13": {
+      "parts": [
+        "sh-sec-12-s13-p1.mp3"
+      ],
+      "charsTotal": 19,
+      "textHash": "37a076c666454544",
+      "generatedAt": "2026-11-24T13:49:36.995Z"
+    },
+    "sec-13-s1": {
+      "parts": [
+        "sh-sec-13-s1-p1.mp3"
+      ],
+      "charsTotal": 105,
+      "textHash": "2a3db4ce0fff070b",
+      "generatedAt": "2026-11-24T13:49:37.406Z"
+    },
+    "sec-13-s2": {
+      "parts": [
+        "sh-sec-13-s2-p1.mp3"
+      ],
+      "charsTotal": 57,
+      "textHash": "318272d04b18deb6",
+      "generatedAt": "2026-11-24T13:49:37.786Z"
+    },
+    "sec-13-s3": {
+      "parts": [
+        "sh-sec-13-s3-p1.mp3"
+      ],
+      "charsTotal": 31,
+      "textHash": "d375f687741410dc",
+      "generatedAt": "2026-11-24T13:49:38.130Z"
+    },
+    "sec-13-s4": {
+      "parts": [
+        "sh-sec-13-s4-p1.mp3"
+      ],
+      "charsTotal": 34,
+      "textHash": "1acd037fdcf67be8",
+      "generatedAt": "2026-11-24T13:49:38.728Z"
+    },
+    "sec-13-s5": {
+      "parts": [
+        "sh-sec-13-s5-p1.mp3"
+      ],
+      "charsTotal": 36,
+      "textHash": "4138399144c085ac",
+      "generatedAt": "2026-11-24T13:49:39.107Z"
+    },
+    "sec-13-s6": {
+      "parts": [
+        "sh-sec-13-s6-p1.mp3"
+      ],
+      "charsTotal": 10,
+      "textHash": "184eb63a906e3136",
+      "generatedAt": "2026-11-24T13:49:39.421Z"
+    }
+  }
+}

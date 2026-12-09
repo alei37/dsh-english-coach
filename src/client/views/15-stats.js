@@ -1,0 +1,562 @@
+// ===== 学习统计 / Learning statistics =====
+// Reads the exported STATE (/data/export) and turns it into motivating charts:
+// 30-day trends, vocabulary distribution, per-skill practice totals, a 12-week
+// heatmap and a table of the last two weeks. Everything is local data.
+
+CSS_CHUNKS.push(`
+.ec-stats-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ec-stats-kpi { min-width: 0; }
+.ec-stats-block { display: flex; flex-direction: column; gap: 10px; }
+.ec-stats-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 12px; color: var(--ec-text-2); }
+.ec-stats-legend-dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+.ec-stats-bar-wrap { position: relative; width: 100%; max-width: 860px; }
+.ec-stats-bar-wrap svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ec-stats-summary { display: flex; flex-wrap: wrap; gap: 8px 22px; padding-top: 4px; font-size: 12.5px; color: var(--ec-text-2); }
+.ec-stats-summary b { color: var(--ec-text); font-variant-numeric: tabular-nums; font-weight: 650; }
+.ec-stats-vocab-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--ec-surface-2); }
+.ec-stats-vocab-seg { height: 100%; min-width: 0; }
+.ec-stats-vocab-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+.ec-stats-vocab-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--ec-text-2); }
+.ec-stats-vocab-row b { color: var(--ec-text); font-variant-numeric: tabular-nums; font-weight: 650; }
+.ec-stats-skill-row { display: grid; grid-template-columns: 22px minmax(64px, 96px) minmax(0, 1fr) 78px; align-items: center; gap: 10px; padding: 7px 0; }
+.ec-stats-skill-row + .ec-stats-skill-row { border-top: 1px solid var(--ec-border); }
+.ec-stats-skill-icon { width: 22px; height: 22px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: var(--ec-brand-soft); color: var(--ec-brand); }
+.ec-stats-skill-name { font-size: 13px; color: var(--ec-text); font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ec-stats-skill-meta { font-size: 11.5px; color: var(--ec-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ec-stats-skill-value { text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ec-text); font-weight: 600; }
+.ec-stats-heat { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; flex: 1 1 300px; width: 100%; max-width: 470px; min-width: 200px; }
+.ec-stats-heat-cell { aspect-ratio: 1; border-radius: 3px; background: var(--ec-surface-2); }
+.ec-stats-heat-cell[data-level="1"] { background: color-mix(in srgb, var(--ec-brand) 22%, var(--ec-surface-2)); }
+.ec-stats-heat-cell[data-level="2"] { background: color-mix(in srgb, var(--ec-brand) 48%, var(--ec-surface-2)); }
+.ec-stats-heat-cell[data-level="3"] { background: color-mix(in srgb, var(--ec-brand) 74%, var(--ec-surface-2)); }
+.ec-stats-heat-cell[data-level="4"] { background: var(--ec-brand); }
+.ec-stats-heat-wrap { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.ec-stats-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ec-stats-table th { text-align: right; font-weight: 550; color: var(--ec-text-3); padding: 6px 8px; border-bottom: 1px solid var(--ec-border); white-space: nowrap; font-size: 11.5px; }
+.ec-stats-table th:first-child, .ec-stats-table td:first-child { text-align: left; }
+.ec-stats-table td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--ec-border); font-variant-numeric: tabular-nums; color: var(--ec-text-2); }
+.ec-stats-table tr:last-child td { border-bottom: 0; }
+.ec-stats-table td b { color: var(--ec-text); font-weight: 600; }
+.ec-stats-empty-mini { font-size: 12.5px; color: var(--ec-text-3); padding: 14px 0 4px; }
+@media (max-width: 760px) {
+  .ec-stats-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ec-stats-vocab-rows { grid-template-columns: 1fr; }
+  .ec-stats-skill-row { grid-template-columns: 22px minmax(56px, 76px) minmax(0, 1fr) 64px; }
+}
+`);
+
+/** Parse `YYYY-MM-DD` into a local Date (no timezone surprises). */
+function StatsParseDay(key) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Oldest → newest list of `count` day keys ending at `endKey`. */
+function StatsDayRange(endKey, count) {
+  const end = StatsParseDay(endKey) || new Date();
+  const keys = [];
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    const day = new Date(end.getFullYear(), end.getMonth(), end.getDate() - offset);
+    keys.push(ymd(day));
+  }
+  return keys;
+}
+
+function StatsNum(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+/** Sum every recorded day. */
+function StatsTotals(days) {
+  let reviews = 0;
+  let newWords = 0;
+  let minutes = 0;
+  let activeDays = 0;
+  for (const day of Object.values(days || {})) {
+    if (!day || typeof day !== 'object') continue;
+    const dayReviews = StatsNum(day.reviews);
+    const dayNew = StatsNum(day.newWords);
+    const dayMinutes = StatsNum(day.minutes);
+    reviews += dayReviews;
+    newWords += dayNew;
+    minutes += dayMinutes;
+    if (dayReviews + dayNew + dayMinutes > 0) activeDays += 1;
+  }
+  return { reviews, newWords, minutes, activeDays };
+}
+
+/** Count vocabulary states from the exported notebook (authoritative). */
+function StatsVocab(words) {
+  const counts = { newCount: 0, learningCount: 0, reviewingCount: 0, totalWords: 0 };
+  if (!words || typeof words !== 'object') return counts;
+  for (const card of Object.values(words)) {
+    if (!card || typeof card !== 'object') continue;
+    counts.totalWords += 1;
+    const state = card.srs && typeof card.srs === 'object' ? card.srs.state : 'new';
+    if (state === 'review') counts.reviewingCount += 1;
+    else if (state === 'learning') counts.learningCount += 1;
+    else counts.newCount += 1;
+  }
+  return counts;
+}
+
+/** One row per skill: attempts, best accuracy/score. */
+function StatsSkillRows(practice) {
+  const groups = practice && typeof practice === 'object' ? practice : {};
+  const specs = [
+    { id: 'listening', icon: 'headphones', label: L('听力', 'Listening') },
+    { id: 'reading', icon: 'reading', label: L('阅读', 'Reading') },
+  ];
+  return specs.map((spec) => {
+    const group = groups[spec.id] && typeof groups[spec.id] === 'object' ? groups[spec.id] : {};
+    let attempts = 0;
+    let best = 0;
+    let bestLabel = '—';
+    for (const entry of Object.values(group)) {
+      if (!entry || typeof entry !== 'object') continue;
+      attempts += StatsNum(entry.attempts);
+      if (spec.id === 'reading' || spec.id === 'listening') {
+        const total = StatsNum(entry.total);
+        const correct = StatsNum(entry.bestCorrect);
+        if (total > 0) {
+          const percent = percentOf(correct, total);
+          if (percent > best) {
+            best = percent;
+            bestLabel = `${Math.round(percent)}%`;
+          }
+        }
+      } else if (spec.id === 'writing' || spec.id === 'translation') {
+        const score = entry.lastScore;
+        if (typeof score === 'number' && Number.isFinite(score)) {
+          const percent = clampNumber((score / 15) * 100, 0, 100);
+          if (percent > best) {
+            best = percent;
+            bestLabel = `${roundHalf(score)}/15`;
+          }
+        }
+      } else if (spec.id === 'speaking') {
+        best = Math.min(100, attempts * 20);
+        bestLabel = L(`${attempts} 次练习`, `${attempts} tries`);
+      }
+    }
+    if (spec.id === 'speaking') bestLabel = L(`${attempts} 次`, `${attempts} tries`);
+    return { ...spec, attempts, best: clampNumber(Math.round(best), 0, 100), bestLabel };
+  });
+}
+
+/** Stacked bar chart: reviews (soft) + new words (solid), one bar per day. */
+function StatsBars({ dates, days, height }) {
+  const chartHeight = height || 170;
+  const width = 640;
+  const padBottom = 20;
+  const values = dates.map((date) => {
+    const day = days[date] && typeof days[date] === 'object' ? days[date] : {};
+    return { date, reviews: StatsNum(day.reviews), newWords: StatsNum(day.newWords) };
+  });
+  const max = Math.max(1, ...values.map((item) => item.reviews + item.newWords));
+  const slot = width / Math.max(values.length, 1);
+  const barWidth = Math.max(Math.min(slot - 3, 18), 1);
+  const showEvery = values.length > 40 ? 10 : values.length > 14 ? 5 : 1;
+  return h('div', { className: 'ec-stats-bar-wrap' },
+    h('svg', { viewBox: `0 0 ${width} ${chartHeight}`, role: 'img', 'aria-label': L('每日学习趋势', 'Daily study trend') },
+      values.map((item, index) => {
+        const reviewH = ((chartHeight - padBottom) * item.reviews) / max;
+        const newH = ((chartHeight - padBottom) * item.newWords) / max;
+        const x = index * slot + (slot - barWidth) / 2;
+        return h('g', { key: item.date },
+          h('rect', {
+            x,
+            y: chartHeight - padBottom - reviewH,
+            width: barWidth,
+            height: Math.max(reviewH, item.reviews > 0 ? 1.5 : 0),
+            rx: 1.5,
+            fill: 'var(--ec-brand)',
+            opacity: 0.32,
+          }),
+          h('rect', {
+            x,
+            y: chartHeight - padBottom - reviewH - newH,
+            width: barWidth,
+            height: Math.max(newH, item.newWords > 0 ? 1.5 : 0),
+            rx: 1.5,
+            fill: 'var(--ec-brand)',
+          }),
+          h('title', null, `${item.date} · ${L('复习', 'reviews')} ${item.reviews} · ${L('新词', 'new')} ${item.newWords}`),
+          index % showEvery === 0 && values.length > 1
+            ? h('text', {
+              x: index * slot + slot / 2,
+              y: chartHeight - 4,
+              textAnchor: 'middle',
+              fontSize: 8,
+              fill: 'var(--ec-text-3)',
+            }, item.date.slice(5))
+            : null,
+        );
+      }),
+    ),
+  );
+}
+
+/** 84-day heatmap (12 columns × 7 rows). */
+function StatsHeat({ days, dates }) {
+  const counts = dates.map((date) => {
+    const day = days[date] && typeof days[date] === 'object' ? days[date] : {};
+    return StatsNum(day.reviews) + StatsNum(day.newWords) + (StatsNum(day.minutes) > 0 ? 1 : 0);
+  });
+  const max = Math.max(1, ...counts);
+  const levelOf = (count) => {
+    if (count <= 0) return 0;
+    const ratio = count / max;
+    if (ratio >= 0.7) return 4;
+    if (ratio >= 0.4) return 3;
+    if (ratio >= 0.18) return 2;
+    return 1;
+  };
+  return h('div', { className: 'ec-stats-heat-wrap' },
+    h('div', { className: 'ec-stats-heat', title: L('最近 12 周学习热力图', 'Last 12 weeks') },
+      counts.map((count, index) => h('div', {
+        key: dates[index],
+        className: 'ec-stats-heat-cell',
+        'data-level': String(levelOf(count)),
+        title: `${dates[index]} · ${count}`,
+      })),
+    ),
+    h('div', { className: 'ec-stats-legend' },
+      h('span', null, L('学习强度', 'Intensity')),
+      [0, 1, 2, 3, 4].map((level) => h('span', { key: level, style: { display: 'inline-flex', alignItems: 'center', gap: 4 } },
+        h('span', { className: 'ec-stats-heat-cell', 'data-level': String(level), style: { width: 10, height: 10, display: 'inline-block' } }),
+        h('span', { className: 'ec-muted', style: { fontSize: 11 } }, level === 0 ? '0' : String(level)),
+      )),
+    ),
+  );
+}
+
+
+const STATS_REAL_READING_KEY = 'real-reading-history';
+const STATS_REAL_LISTENING_KEY = 'real-paper-history';
+
+function StatsSectionMaxScores() {
+  const out = {};
+  const data = typeof REAL_READING_DATA === 'object' && REAL_READING_DATA ? REAL_READING_DATA : null;
+  if (!data || !Array.isArray(data.papers)) return out;
+  data.papers.forEach((paper) => {
+    (paper.sections || []).forEach((section) => {
+      const weight = section.kind === 'cloze' ? 3.55 : section.kind === 'matching' ? 7.1 : 14.2;
+      const count = section.kind === 'cloze'
+        ? (section.qnums || []).length
+        : section.kind === 'matching'
+          ? (section.statements || []).length
+          : (section.questions || []).length;
+      out[section.id] = weight * Math.max(1, count);
+    });
+  });
+  return out;
+}
+
+function StatsRealReading() {
+  try {
+    const history = readLocal(STATS_REAL_READING_KEY, null);
+    if (!history || typeof history !== 'object') return { done: 0, attempts: 0, avgPct: null };
+    const maxScores = StatsSectionMaxScores();
+    const entries = Object.keys(history).map((key) => ({ id: key, item: history[key] })).filter((entry) => entry.item && Number(entry.item.attempts) > 0);
+    const attempts = entries.reduce((sum, entry) => sum + (Number(entry.item.attempts) || 0), 0);
+    const percents = entries.map((entry) => {
+      const maxScore = Number(maxScores[entry.id]) || 0;
+      if (maxScore <= 0) return null;
+      return clampNumber((Number(entry.item.best) || 0) / maxScore * 100, 0, 100);
+    }).filter((value) => value !== null);
+    const avgPct = percents.length ? percents.reduce((left, right) => left + right, 0) / percents.length : null;
+    return { done: entries.length, attempts, avgPct };
+  } catch (error) {
+    return { done: 0, attempts: 0, avgPct: null };
+  }
+}
+
+function StatsRealListening() {
+  try {
+    const history = readLocal(STATS_REAL_LISTENING_KEY, null);
+    if (!history || typeof history !== 'object') return { done: 0, best: null };
+    const entries = Object.keys(history).map((key) => history[key]).filter((item) => item && Number(item.total) > 0);
+    const bests = entries.map((item) => Number(item.score) || 0);
+    return { done: entries.length, best: bests.length ? bests.reduce((left, right) => (right > left ? right : left), 0) : null };
+  } catch (error) {
+    return { done: 0, best: null };
+  }
+}
+
+function StatsRealNumber(value) {
+  if (value === null || value === undefined) return '—';
+  const rounded = Math.round(Number(value) * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+/** Skill rows from the real-paper records saved in this browser. */
+function StatsLocalSkillRows(realReading, realListening) {
+  return [
+    {
+      id: 'listening',
+      icon: 'headphones',
+      label: L('听力', 'Listening'),
+      attempts: realListening.done,
+      best: realListening.best === null ? 0 : clampNumber(Math.round(realListening.best / 248.5 * 100), 0, 100),
+      bestLabel: realListening.best === null ? '—' : `${StatsRealNumber(realListening.best)}/248.5`,
+    },
+    {
+      id: 'reading',
+      icon: 'reading',
+      label: L('阅读', 'Reading'),
+      attempts: realReading.done,
+      best: realReading.avgPct === null ? 0 : Math.round(realReading.avgPct),
+      bestLabel: realReading.avgPct === null ? '—' : `${Math.round(realReading.avgPct)}%`,
+    },
+  ];
+}
+
+/** Count real-paper attempts per local day for the daily table. */
+function StatsLocalDaily() {
+  const out = {};
+  const bump = (timestamp) => {
+    const key = ymd(new Date(Number(timestamp) || 0));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+    out[key] = out[key] || { listening: 0, reading: 0 };
+  };
+  try {
+    const listening = readLocal(STATS_REAL_LISTENING_KEY, null) || {};
+    Object.keys(listening).forEach((key) => {
+      const at = Number(listening[key] && listening[key].at) || 0;
+      if (!at) return;
+      const day = ymd(new Date(at));
+      out[day] = out[day] || { listening: 0, reading: 0 };
+      out[day].listening += 1;
+    });
+    const reading = readLocal(STATS_REAL_READING_KEY, null) || {};
+    Object.keys(reading).forEach((key) => {
+      const at = Number(reading[key] && (reading[key].lastAt || reading[key].at)) || 0;
+      if (!at) return;
+      const day = ymd(new Date(at));
+      out[day] = out[day] || { listening: 0, reading: 0 };
+      out[day].reading += 1;
+    });
+  } catch (error) {
+    return out;
+  }
+  return out;
+}
+
+// Keep the last successful snapshot so switching tabs re-renders instantly
+// instead of flashing a full-page loading state on every visit.
+let StatsViewCache = null;
+
+function StatsView(props) {
+  const { api, stats: bootStats, go, L } = props;
+  const [range, setRange] = React.useState(30);
+  const now = useNow(60000, true);
+  const request = useAsync(() => api.get('/data/export'), []);
+  if (request.data) StatsViewCache = request.data;
+  const cached = request.data || StatsViewCache;
+  const loading = request.loading && !cached;
+  const error = request.error && !cached ? request.error : null;
+  const payload = cached || {};
+  const state = payload;
+  const days = state && state.days && typeof state.days === 'object' ? state.days : {};
+  const words = state && state.words && typeof state.words === 'object' ? state.words : {};
+  const todayKey = ymd(now || new Date());
+  const rangeDates = StatsDayRange(todayKey, range);
+  const rangeDays = {};
+  for (const date of rangeDates) rangeDays[date] = days[date];
+  const totals = StatsTotals(days);
+  const rangeTotals = StatsTotals(rangeDays);
+  const heatDates = StatsDayRange(todayKey, 84);
+  const vocab = StatsVocab(words);
+  const realReading = StatsRealReading();
+  const realListening = StatsRealListening();
+  const skillRows = StatsLocalSkillRows(realReading, realListening);
+  const localDaily = StatsLocalDaily();
+  const accuracy7d = bootStats && Number.isFinite(Number(bootStats.accuracy7d))
+    ? Math.round(clampNumber(Number(bootStats.accuracy7d), 0, 1) * 100)
+    : null;
+  const detailDates = StatsDayRange(todayKey, 14).reverse();
+  const isTotallyEmpty = totals.activeDays === 0 && realReading.done === 0 && realListening.done === 0;
+  const vocabTotal = Math.max(1, vocab.totalWords);
+  const segments = [
+    { key: 'new', label: L('未开始', 'New'), value: vocab.newCount, color: 'var(--ec-brand)', opacity: 0.28 },
+    { key: 'learning', label: L('学习中', 'Learning'), value: vocab.learningCount, color: 'var(--ec-brand)', opacity: 0.55 },
+    { key: 'review', label: L('复习中', 'Reviewing'), value: vocab.reviewingCount, color: 'var(--ec-brand)', opacity: 0.88 },
+  ];
+
+  if (loading) return h(Loading, { label: L('正在汇总学习数据…', 'Crunching your study data…'), rows: 5 });
+  if (error) return h(ErrorNotice, { error, onRetry: request.reload });
+
+  if (isTotallyEmpty) {
+    return h(Card, {
+      title: L('还没有学习数据', 'No study data yet'),
+      subtitle: L('完成第一次复习或一套真题练习后，这里会展示趋势、正确率和掌握情况。', 'Finish a review session or a mock exam and your trends will appear here.'),
+    },
+      h(Empty, {
+        icon: 'chart',
+        title: L('数据统计从第一天开始', 'Stats start on day one'),
+        desc: L('今天先过一遍到期单词，统计页就会亮起来。', 'Review your due words today and this page lights up.'),
+        action: h(Btn, { variant: 'primary', icon: 'bolt', onClick: () => go('vocabulary') }, L('开始学习', 'Start')),
+      }),
+    );
+  }
+
+  return h('div', { className: 'ec-stats-block' },
+    h('div', { className: 'ec-row-between' },
+      h(SectionHead, {
+        title: L('学习统计', 'Learning stats'),
+        desc: L('基于本地学习记录汇总，每天都会自动更新 · 越练越有动力', 'Aggregated from your local study log, updated automatically.'),
+        first: true,
+      }),
+      h('div', { className: 'ec-row' },
+        h(Btn, {
+          size: 'sm',
+          icon: 'refresh',
+          onClick: () => {
+            request.reload();
+            if (typeof props.reload === 'function') props.reload();
+          },
+        }, L('刷新', 'Refresh')),
+        h(Btn, { size: 'sm', variant: 'primary', icon: 'bolt', onClick: () => go('vocabulary') }, L('继续学习', 'Keep learning')),
+      ),
+    ),
+
+    h(Card, { title: L('学习总览', 'Study overview'), subtitle: L('从开始使用至今累计', 'All-time totals') },
+      h('div', { className: 'ec-stats-kpis' },
+        h(Stat, { value: String(totals.activeDays), label: L('学习天数', 'Study days'), hint: L('有学习记录的天数', 'days with activity'), tone: 'brand' }),
+        h(Stat, { value: `${Math.round(totals.minutes)}`, label: L('累计分钟', 'Minutes'), hint: L('有效学习时长', 'focused time'), tone: 'ok' }),
+        h(Stat, { value: String(totals.reviews), label: L('累计复习', 'Reviews'), hint: L('单词复习次数', 'word reviews'), tone: 'brand' }),
+        h(Stat, { value: String(totals.newWords), label: L('累计新词', 'New words'), hint: L('新学单词数', 'words learned') }),
+        h(Stat, {
+          value: accuracy7d === null ? '—' : `${accuracy7d}%`,
+          label: L('近 7 天正确率', '7-day accuracy'),
+          hint: L('复习四档评分综合', 'from your ratings'),
+          tone: accuracy7d === null ? 'brand' : accuracy7d >= 80 ? 'ok' : accuracy7d >= 60 ? 'warn' : 'bad',
+        }),
+      ),
+    ),
+
+    h(Card, {
+      title: L('学习趋势', 'Study trend'),
+      subtitle: L(`最近 ${range} 天的复习量与新词量`, `Reviews and new words over the last ${range} days`),
+      right: h(Segmented, {
+        options: [7, 30, 90].map((value) => ({ value: String(value), label: L(`${value} 天`, `${value}d`) })),
+        value: String(range),
+        onChange: (next) => setRange(Number(next) || 30),
+        size: 'sm',
+      }),
+    },
+      h(StatsBars, { dates: rangeDates, days }),
+      h('div', { className: 'ec-stats-legend' },
+        h('span', null, h('span', { className: 'ec-stats-legend-dot', style: { background: 'var(--ec-brand)', opacity: 0.32 } }), L('复习', 'Reviews')),
+        h('span', null, h('span', { className: 'ec-stats-legend-dot', style: { background: 'var(--ec-brand)' } }), L('新词', 'New words')),
+      ),
+      h('div', { className: 'ec-stats-summary' },
+        h('span', null, L('复习 ', 'Reviews '), h('b', null, String(rangeTotals.reviews)), L(' 次', '')),
+        h('span', null, L('新词 ', 'New '), h('b', null, String(rangeTotals.newWords)), L(' 个', '')),
+        h('span', null, L('学习 ', 'Studied '), h('b', null, String(Math.round(rangeTotals.minutes))), L(' 分钟', ' min')),
+        h('span', null, L('活跃 ', 'Active '), h('b', null, String(rangeTotals.activeDays)), L(' 天', ' days')),
+      ),
+    ),
+
+    h('div', { className: 'ec-grid-2' },
+      h(Card, { title: L('词汇掌握', 'Vocabulary'), subtitle: L(`生词本共 ${vocab.totalWords} 个词`, `${vocab.totalWords} words in your notebook`) },
+        h('div', { className: 'ec-stats-vocab-bar' },
+          segments.map((segment) => h('div', {
+            key: segment.key,
+            className: 'ec-stats-vocab-seg',
+            title: `${segment.label} ${segment.value}`,
+            style: {
+              width: `${(segment.value / vocabTotal) * 100}%`,
+              background: segment.color,
+              opacity: segment.opacity,
+            },
+          })),
+        ),
+        h('div', { className: 'ec-stats-vocab-rows', style: { marginTop: 12 } },
+          segments.map((segment) => h('div', { key: segment.key, className: 'ec-stats-vocab-row' },
+            h('span', null,
+              h('span', { className: 'ec-stats-legend-dot', style: { background: segment.color, opacity: segment.opacity } }),
+              segment.label,
+            ),
+            h('b', null, String(segment.value)),
+          )),
+          h('div', { className: 'ec-stats-vocab-row' },
+            h('span', null, L('今日新词', 'New today')),
+            h('b', null, String(bootStats && bootStats.today ? StatsNum(bootStats.today.newWords) : 0)),
+          ),
+          h('div', { className: 'ec-stats-vocab-row' },
+            h('span', null, L('今日复习', 'Reviews today')),
+            h('b', null, String(bootStats && bootStats.today ? StatsNum(bootStats.today.reviews) : 0)),
+          ),
+        ),
+      ),
+
+      h(Card, { title: L('技能练习', 'Skill practice'), subtitle: L('基于本机真题记录', 'From your real-paper records') },
+        skillRows.length ? h('div', null, skillRows.map((row) => h('div', { key: row.id, className: 'ec-stats-skill-row' },
+          h('span', { className: 'ec-stats-skill-icon' }, h(Icon, { name: row.icon, size: 13 })),
+          h('div', { style: { minWidth: 0 } },
+            h('div', { className: 'ec-stats-skill-name' }, row.label),
+            h('div', { className: 'ec-stats-skill-meta' }, L(`${row.attempts} 次练习`, `${row.attempts} attempts`)),
+          ),
+          h('div', { style: { minWidth: 0 } }, h(ProgressBar, { value: row.best, total: 100, tone: row.best >= 80 ? 'ok' : row.best >= 60 ? 'warn' : 'brand' })),
+          h('div', { className: 'ec-stats-skill-value' }, row.attempts ? row.bestLabel : '—'),
+        ))) : h('div', { className: 'ec-stats-empty-mini' }, L('还没有真题练习记录。', 'No past-paper practice yet.')),
+      ),
+    ),
+
+    h(Card, { title: L('真题训练', 'Real exam practice'), subtitle: L('历年真题练习记录（只存本机）', 'Real papers — records stored locally') },
+      (function () {
+        const reading = realReading;
+        const listening = realListening;
+        return h('div', null,
+          h('div', { className: 'ec-stats-vocab-row' },
+            h('span', null, L('真题阅读', 'Real reading')),
+            h('b', null, `${reading.done} ${L('项', 'sections')} · ${L('平均正确率', 'avg accuracy')} ${reading.avgPct === null ? '—' : `${Math.round(reading.avgPct)}%`}`),
+          ),
+          h('div', { className: 'ec-stats-vocab-row' },
+            h('span', null, L('真题听力', 'Real listening')),
+            h('b', null, `${listening.done} ${L('套', 'papers')} · ${L('最高', 'best')} ${StatsRealNumber(listening.best)} / 248.5`),
+          ),
+          h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 6 } },
+            L('真题阅读/听力成绩保存在本机浏览器，统计页在此汇总。', 'Real-paper scores live in this browser; totals are shown here.')),
+        );
+      })(),
+    ),
+
+
+    h(Card, { title: L('学习热力图', 'Study heatmap'), subtitle: L('最近 12 周，颜色越深学习越活跃', 'Last 12 weeks — darker means busier') },
+      h(StatsHeat, { days, dates: heatDates }),
+    ),
+
+    h(Card, { title: L('每日明细', 'Daily breakdown'), subtitle: L('最近 14 天', 'Last 14 days') },
+      h('div', { style: { overflowX: 'auto' } },
+        h('table', { className: 'ec-stats-table' },
+          h('thead', null, h('tr', null,
+            h('th', null, L('日期', 'Date')),
+            h('th', null, L('复习', 'Reviews')),
+            h('th', null, L('新词', 'New')),
+            h('th', null, L('听力', 'Listening')),
+            h('th', null, L('阅读', 'Reading')),
+            h('th', null, L('分钟', 'Minutes')),
+          )),
+          h('tbody', null, detailDates.map((date) => {
+            const day = days[date] && typeof days[date] === 'object' ? days[date] : {};
+            const empty = StatsNum(day.reviews) + StatsNum(day.newWords) + StatsNum(day.minutes) === 0;
+            return h('tr', { key: date },
+              h('td', { style: empty ? { color: 'var(--ec-text-3)' } : null }, fmtDate(date, false)),
+              h('td', null, h('b', null, String(StatsNum(day.reviews)))),
+              h('td', null, h('b', null, String(StatsNum(day.newWords)))),
+              h('td', null, String(StatsNum(day.listening) + (localDaily[date] ? localDaily[date].listening : 0))),
+              h('td', null, String(StatsNum(day.reading) + (localDaily[date] ? localDaily[date].reading : 0))),
+              h('td', null, h('b', null, String(StatsNum(day.minutes)))),
+            );
+          })),
+        ),
+      ),
+    ),
+  );
+}

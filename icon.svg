@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="English Coach">
+  <defs>
+    <linearGradient id="ec-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5b6cff"/>
+      <stop offset="1" stop-color="#17b8d8"/>
+    </linearGradient>
+    <linearGradient id="ec-sheen" x1="10" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#ec-bg)"/>
+  <path d="M15 6h19L12 32V21a15 15 0 0 1 3-15z" fill="url(#ec-sheen)"/>
+  <text x="31" y="37" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing=".5" fill="#ffffff">EN</text>
+  <path d="M24 47.5c4.6 2.1 9.4 2.1 14 0" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity=".92"/>
+  <path d="M20 52.5c6.9 3.1 14.1 3.1 21 0" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>
+  <circle cx="47.5" cy="16.5" r="2.4" fill="#ffffff" opacity=".85"/>
+</svg>
