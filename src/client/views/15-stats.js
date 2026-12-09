@@ -235,36 +235,14 @@ function StatsHeat({ days, dates }) {
 }
 
 
-const STATS_REAL_READING_KEY = 'real-reading-history';
-const STATS_REAL_LISTENING_KEY = 'real-paper-history';
-
-function StatsSectionMaxScores() {
-  const out = {};
-  const data = typeof REAL_READING_DATA === 'object' && REAL_READING_DATA ? REAL_READING_DATA : null;
-  if (!data || !Array.isArray(data.papers)) return out;
-  data.papers.forEach((paper) => {
-    (paper.sections || []).forEach((section) => {
-      const weight = section.kind === 'cloze' ? 3.55 : section.kind === 'matching' ? 7.1 : 14.2;
-      const count = section.kind === 'cloze'
-        ? (section.qnums || []).length
-        : section.kind === 'matching'
-          ? (section.statements || []).length
-          : (section.questions || []).length;
-      out[section.id] = weight * Math.max(1, count);
-    });
-  });
-  return out;
-}
-
 function StatsRealReading() {
   try {
-    const history = readLocal(STATS_REAL_READING_KEY, null);
+    const history = RealPracticeReadingHistory();
     if (!history || typeof history !== 'object') return { done: 0, attempts: 0, avgPct: null };
-    const maxScores = StatsSectionMaxScores();
     const entries = Object.keys(history).map((key) => ({ id: key, item: history[key] })).filter((entry) => entry.item && Number(entry.item.attempts) > 0);
     const attempts = entries.reduce((sum, entry) => sum + (Number(entry.item.attempts) || 0), 0);
     const percents = entries.map((entry) => {
-      const maxScore = Number(maxScores[entry.id]) || 0;
+      const maxScore = Number(entry.item.maxScore) || 0;
       if (maxScore <= 0) return null;
       return clampNumber((Number(entry.item.best) || 0) / maxScore * 100, 0, 100);
     }).filter((value) => value !== null);
@@ -277,7 +255,7 @@ function StatsRealReading() {
 
 function StatsRealListening() {
   try {
-    const history = readLocal(STATS_REAL_LISTENING_KEY, null);
+    const history = RealPracticeListeningHistory();
     if (!history || typeof history !== 'object') return { done: 0, best: null };
     const entries = Object.keys(history).map((key) => history[key]).filter((item) => item && Number(item.total) > 0);
     const bests = entries.map((item) => Number(item.score) || 0);
@@ -324,7 +302,7 @@ function StatsLocalDaily() {
     out[key] = out[key] || { listening: 0, reading: 0 };
   };
   try {
-    const listening = readLocal(STATS_REAL_LISTENING_KEY, null) || {};
+    const listening = RealPracticeListeningHistory();
     Object.keys(listening).forEach((key) => {
       const at = Number(listening[key] && listening[key].at) || 0;
       if (!at) return;
@@ -332,7 +310,7 @@ function StatsLocalDaily() {
       out[day] = out[day] || { listening: 0, reading: 0 };
       out[day].listening += 1;
     });
-    const reading = readLocal(STATS_REAL_READING_KEY, null) || {};
+    const reading = RealPracticeReadingHistory();
     Object.keys(reading).forEach((key) => {
       const at = Number(reading[key] && (reading[key].lastAt || reading[key].at)) || 0;
       if (!at) return;

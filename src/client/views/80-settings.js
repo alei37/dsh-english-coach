@@ -873,7 +873,7 @@ function SettingsView(props) {
         L('词库来自 ECDICT（MIT 协议）；听力与阅读题目来自公开真题题库（astrbot_plugin_cet6 / CET-6 历史真题，AGPL-3.0），仅用于个人学习，版权归原出题方所有。', 'Vocabulary from ECDICT (MIT). Listening/reading items come from public past-paper banks (astrbot_plugin_cet6; AGPL-3.0) for personal study; copyright belongs to the original exam authors.'),
       ),
       h('div', { style: { marginTop: 10 } },
-        h('div', { className: 'ec-tiny ec-faint' }, L('数据位置：由 DSH 宿主保存在 english-coach/state.json（纯文本），本机真题记录保存在浏览器 localStorage。', 'Storage: the host keeps english-coach/state.json (plain text); local past-paper records live in this browser’s localStorage.')),
+        h('div', { className: 'ec-tiny ec-faint' }, L('数据位置：学习记录由 DSH 宿主保存在 english-coach/state.json（纯文本）；浏览器只保留界面偏好与未交卷草稿。', 'Storage: learning records live in the host’s english-coach/state.json (plain text); the browser keeps only UI preferences and unfinished drafts.')),
       ),
     );
   }

@@ -88,10 +88,9 @@ function AppTabBadges(stats, profile) {
     if (queue > 0) badges.vocabulary = { count: queue };
   } catch (error) {}
   const today = ymd(new Date());
-  const finishedToday = (key) => {
+  const finishedToday = (map) => {
     try {
-      const map = readLocal(key, null) || {};
-      return Object.keys(map).some((id) => {
+      return Object.keys(map || {}).some((id) => {
         const item = map[id] || {};
         const at = Number(item.at || item.lastAt || 0);
         return at > 0 && ymd(new Date(at)) === today;
@@ -100,8 +99,8 @@ function AppTabBadges(stats, profile) {
       return true;
     }
   };
-  if (!finishedToday('real-paper-history')) badges.listening = { dot: true };
-  if (!finishedToday('real-reading-history')) badges.reading = { dot: true };
+  if (!finishedToday(RealPracticeListeningHistory())) badges.listening = { dot: true };
+  if (!finishedToday(RealPracticeReadingHistory())) badges.reading = { dot: true };
   return badges;
 }
 
@@ -197,6 +196,14 @@ function App(props) {
   const loading = request.loading && !bootstrap;
   const error = request.error;
 
+  // Past-paper records live in Host state.json. Hydrate the client mirror as
+  // soon as a fresh /bootstrap arrives, before any view renders.
+  const practiceBootRef = React.useRef(null);
+  if (bootstrap && practiceBootRef.current !== bootstrap) {
+    RealPracticeHydrate(bootstrap.realPractice || null);
+    practiceBootRef.current = bootstrap;
+  }
+
   const bodyRef = React.useRef(null);
   const tabRefs = React.useRef({});
   const scrollPositions = React.useRef({});
@@ -235,6 +242,18 @@ function App(props) {
     setBootNonce((value) => value + 1);
     setBootKey((value) => value + 1);
   }, []);
+
+  // One-time, silent migration of legacy localStorage records into state.json.
+  React.useEffect(function migrateLegacyRealPractice() {
+    if (!bootstrap) return;
+    if (bootstrap.realPractice && bootstrap.realPractice.migratedAt) {
+      RealPracticeMarkMigrated();
+      return;
+    }
+    RealPracticeMigrateLegacy(refreshBootstrap).catch(function ignoreMigrationError() {
+      // Keep the legacy records; the next bootstrap retries.
+    });
+  }, [bootstrap, refreshBootstrap]);
 
   // 当前视图只在这个对象变化时重渲染。toast 弹出/消失、外观切换、帮助弹窗开关、
   // bootstrap 刷新中的 loading 翻转都不再连带重渲染整个视图（听力/阅读视图节点很多，

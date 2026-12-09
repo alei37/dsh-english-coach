@@ -1222,6 +1222,66 @@ test('routes: POST /listening/submit 判分', async () => {
   assert.equal(routeStore.state.practice.listening['l-test'].bestCorrect, 4);
 });
 
+test('routes: 真题记录写入 realPractice 并生成统计与活动', async () => {
+  const dir = tmpDir('real-practice');
+  const st = createStore(dir);
+  const ws = makeWebServer();
+  const dispose = registerRoutes({ webServer: ws, store: st, words: fakeWords, content: fakeContent, srs, ai: () => null, dataDir: dir });
+  const localHandler = ws.registered[0]?.handler;
+  try {
+    const reading = await callJson(localHandler, 'POST', '/real-reading/record', { id: 'rc-test', kind: 'careful', score: 56.8, maxScore: 71, correct: 4, total: 5, seconds: 540 });
+    assert.equal(reading.status, 200);
+    assert.equal(st.state.realPractice.reading['rc-test'].attempts, 1);
+    assert.equal(st.state.realPractice.reading['rc-test'].best, 56.8);
+    assert.equal(st.state.realPractice.reading['rc-test'].maxScore, 71);
+    const again = await callJson(localHandler, 'POST', '/real-reading/record', { id: 'rc-test', kind: 'careful', score: 42.6, maxScore: 71, correct: 3, total: 5, seconds: 300 });
+    assert.equal(again.json.data.record.attempts, 2);
+    assert.equal(again.json.data.record.best, 56.8, 'best keeps the higher score');
+
+    const listening = await callJson(localHandler, 'POST', '/real-listening/record', { id: '2024_06_1', score: 210.5, correct: 21, total: 25, seconds: 1800 });
+    assert.equal(listening.status, 200);
+    assert.equal(st.state.realPractice.listening['2024_06_1'].best, 210.5);
+
+    const shadowing = await callJson(localHandler, 'POST', '/shadowing/progress', { scriptId: 'stocks-gambling-v3', add: ['sec-1-s1', 'sec-1-s2'], seconds: 60 });
+    assert.equal(shadowing.status, 200);
+    assert.equal(shadowing.json.data.added, 2);
+    const repeat = await callJson(localHandler, 'POST', '/shadowing/progress', { scriptId: 'stocks-gambling-v3', add: ['sec-1-s1'], seconds: 0 });
+    assert.equal(repeat.json.data.added, 0, 'duplicate sentences are ignored');
+
+    const intensive = await callJson(localHandler, 'POST', '/real-reading/intensive', { id: 'rc-test', words: ['abandon', 'context'], seconds: 600 });
+    assert.equal(intensive.status, 200);
+    assert.ok(st.state.realPractice.intensiveRead['rc-test'].words.abandon);
+
+    const day = st.state.days[st.today()];
+    assert.ok(day.minutes > 0, 'minutes should be aggregated');
+    assert.equal(day.reading, 2);
+    assert.equal(day.listening, 1);
+    assert.equal(day.shadowing, 2);
+    assert.ok(st.state.activity.some((item) => item.kind === 'reading'));
+    assert.ok(st.state.activity.some((item) => item.kind === 'shadowing'));
+
+    const boot = await callJson(localHandler, 'GET', '/bootstrap');
+    assert.equal(boot.json.data.realPractice.reading['rc-test'].attempts, 2);
+
+    const migrated = await callJson(localHandler, 'POST', '/real-practice/migrate', {
+      reading: { 'rm-legacy': { best: 71, attempts: 1, total: 10, kind: 'matching' } },
+      listening: { '2019_06_1': { score: 180, correct: 18, total: 25, attempts: 1, at: new Date().toISOString() } },
+      shadowing: { legacy: { done: ['a', 'b'] } },
+      intensiveRead: { 'rz-legacy': { readAt: new Date().toISOString(), words: { test: { at: new Date().toISOString(), context: 'ctx' } } } },
+    });
+    assert.equal(migrated.status, 200);
+    assert.equal(migrated.json.data.migrated, true);
+    assert.equal(st.state.realPractice.reading['rm-legacy'].best, 71);
+    assert.equal(st.state.realPractice.listening['2019_06_1'].best, 180);
+    assert.deepEqual(st.state.realPractice.shadowing.legacy.done.sort(), ['a', 'b']);
+    assert.equal(st.state.realPractice.intensiveRead['rz-legacy'].words.test.context, 'ctx');
+    const second = await callJson(localHandler, 'POST', '/real-practice/migrate', { reading: {} });
+    assert.equal(second.json.data.already, true, 'migration is one-shot');
+  } finally {
+    dispose();
+  }
+});
+
 test('routes: cloze/matching 单组练习用序号 1..10 判分', async () => {
   const clozeAnswers = Object.fromEntries('ABCDEFGHIJ'.split('').map((letter, index) => [String(index + 1), letter]));
   const cloze = await callJson(handler, 'POST', '/reading/submit', { id: 'rz-test', answers: clozeAnswers, seconds: 120 });

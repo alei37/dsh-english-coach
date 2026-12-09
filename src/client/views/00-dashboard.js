@@ -270,7 +270,7 @@ function DashboardHeroStat(props) {
 function DashboardRealAccuracy() {
   const result = { listening: null, reading: null };
   try {
-    const listeningHistory = readLocal('real-paper-history', null) || {};
+    const listeningHistory = RealPracticeListeningHistory();
     const listeningScores = Object.keys(listeningHistory)
       .map((key) => Number(listeningHistory[key] && listeningHistory[key].score) || 0)
       .filter((score) => score > 0);
@@ -281,25 +281,13 @@ function DashboardRealAccuracy() {
         100,
       ));
     }
-    const readingHistory = readLocal('real-reading-history', null) || {};
-    const sections = {};
-    if (typeof REAL_READING_DATA === 'object' && REAL_READING_DATA && Array.isArray(REAL_READING_DATA.papers)) {
-      REAL_READING_DATA.papers.forEach((paper) => {
-        (paper.sections || []).forEach((section) => { sections[section.id] = section; });
-      });
-    }
+    const readingHistory = RealPracticeReadingHistory();
     const percents = [];
     Object.keys(readingHistory).forEach((sectionId) => {
       const entry = readingHistory[sectionId];
-      const section = sections[sectionId];
-      if (!entry || !section) return;
-      const weight = section.kind === 'cloze' ? 3.55 : section.kind === 'matching' ? 7.1 : 14.2;
-      const count = section.kind === 'cloze'
-        ? (section.qnums || []).length
-        : section.kind === 'matching'
-          ? (section.statements || []).length
-          : (section.questions || []).length;
-      const maxScore = weight * Math.max(1, count);
+      if (!entry || !Number(entry.attempts)) return;
+      const maxScore = Number(entry.maxScore) || 0;
+      if (maxScore <= 0) return;
       percents.push(clampNumber((Number(entry.best) || 0) / maxScore * 100, 0, 100));
     });
     if (percents.length) {

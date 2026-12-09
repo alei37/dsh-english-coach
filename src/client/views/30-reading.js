@@ -446,7 +446,6 @@ const ReadingRealKindMeta = {
   matching: { zh: '长篇匹配', en: 'Matching', weight: 7.1, targetSeconds: 600 },
   careful: { zh: '仔细阅读', en: 'Careful reading', weight: 14.2, targetSeconds: 540 },
 };
-const ReadingRealHistoryKey = 'real-reading-history';
 
 const ReadingRealSections = (() => {
   const out = [];
@@ -486,20 +485,7 @@ function ReadingRealMaxScore(section) {
 }
 
 function ReadingRealHistoryRead() {
-  try {
-    const raw = readLocal(ReadingRealHistoryKey, null);
-    return raw && typeof raw === 'object' ? raw : {};
-  } catch (error) {
-    return {};
-  }
-}
-
-function ReadingRealHistoryWrite(map) {
-  try {
-    writeLocal(ReadingRealHistoryKey, map);
-  } catch (error) {
-    // ignore storage errors
-  }
+  return RealPracticeReadingHistory();
 }
 
 const ReadingRealProgressPrefix = 'real-reading-progress:';
@@ -559,44 +545,30 @@ const ReadingRealSectionIndex = (() => {
   return index;
 })();
 
-const ReadingRealReadKey = 'real-reading-read';
-const ReadingRealWordsPrefix = 'real-reading-words:';
 
 function ReadingRealReadMap() {
-  try {
-    const raw = readLocal(ReadingRealReadKey, null);
-    return raw && typeof raw === 'object' ? raw : {};
-  } catch (error) {
-    return {};
-  }
+  return RealPracticeReadMap();
 }
 
-function ReadingRealReadMark(sectionId) {
+function ReadingRealReadMark(sectionId, seconds) {
   const map = ReadingRealReadMap();
   map[sectionId] = Date.now();
-  try {
-    writeLocal(ReadingRealReadKey, map);
-  } catch (error) {
-    // ignore storage errors
-  }
+  const add = Object.keys(RealPracticeStudyWords(sectionId));
+  RealPracticeSaveIntensive({ id: sectionId, words: add, seconds: Number(seconds) || 0 })
+    .catch(function ignoreSaveError() {});
   return map;
 }
 
 function ReadingRealStudyWordsRead(sectionId) {
-  try {
-    const raw = readLocal(ReadingRealWordsPrefix + sectionId, null);
-    return raw && typeof raw === 'object' ? raw : {};
-  } catch (error) {
-    return {};
-  }
+  return RealPracticeStudyWords(sectionId);
 }
 
 function ReadingRealStudyWordsWrite(sectionId, words) {
-  try {
-    writeLocal(ReadingRealWordsPrefix + sectionId, words);
-  } catch (error) {
-    // ignore storage errors
-  }
+  const known = RealPracticeStudyWords(sectionId);
+  const add = Object.keys(words || {}).filter(function isNew(word) { return !known[word]; });
+  if (add.length === 0) return;
+  RealPracticeSaveIntensive({ id: sectionId, words: add, seconds: 0 })
+    .catch(function ignoreSaveError() {});
 }
 
 const ReadingRealAiPrefix = 'real-reading-ai:';
@@ -1960,7 +1932,18 @@ function ReadingView(props) {
       total: details.length,
     };
     setRealHistory(nextHistory);
-    ReadingRealHistoryWrite(nextHistory);
+    RealPracticeMergeReading(section.id, nextHistory[section.id]);
+    RealPracticeSaveReading({
+      id: section.id,
+      kind: section.kind,
+      score,
+      maxScore,
+      correct,
+      total: details.length,
+      seconds,
+    })
+      .then(function readingSaved() { if (props.reload) props.reload(); })
+      .catch(function readingSaveFailed(error) { toast(describeError(error), 'warn'); });
     ReadingRealProgressClear(section.id);
     setReal(Object.assign({}, real, { status: 'result', result: Object.assign({}, entry, { details }) }));
     const plan = ReadingRealPlan(nextHistory);
@@ -2004,7 +1987,8 @@ function ReadingView(props) {
 
   function realStudyFinish() {
     if (!real || !real.sectionId) return;
-    ReadingRealReadMark(real.sectionId);
+    const studySeconds = Math.max(0, Math.round((Date.now() - Number(real.startedAt || Date.now())) / 1000));
+    ReadingRealReadMark(real.sectionId, studySeconds);
     setReal((previous) => (previous ? Object.assign({}, previous, { status: 'result' }) : previous));
     toast(L('精读完成，已记录', 'Intensive reading finished'), 'success');
   }

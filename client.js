@@ -8,6 +8,7 @@
  *   parts/18-shadowing-audio.js
  *   parts/19-listening-answers.js
  *   parts/20-api.js
+ *   parts/25-real-practice.js
  *   parts/30-hooks.js
  *   parts/40-ui.js
  *   parts/45-speech.js
@@ -20,7 +21,7 @@
  *   views/65-shadowing.js
  *   views/80-settings.js
  *
- * Built at 2026-12-09T14:09:06.513Z
+ * Built at 2026-12-09T14:16:18.696Z
  */
 
 window.__ModuleLoader__.load({
@@ -29,7 +30,7 @@ window.__ModuleLoader__.load({
     'use strict';
     const React = require('react');
     const h = React.createElement;
-    const BUILD_ID = "2026-12-09T14:09:06.513Z";
+    const BUILD_ID = "2026-12-09T14:16:18.696Z";
     try { window.__dshEnglishCoachBuild = BUILD_ID; } catch (error) {}
 
     // ===== parts/10-shared.js ================================================
@@ -603,6 +604,291 @@ function describeError(error) {
   if (error.code === 'TIMEOUT') return L('请求超时，请重试。', 'Request timed out. Please retry.');
   if (error.code === 'NETWORK') return L('无法连接插件后端，请刷新页面重试。', 'Cannot reach the plugin backend. Refresh and try again.');
   return error.message || L('操作失败', 'Operation failed');
+}
+
+    // ===== parts/25-real-practice.js =========================================
+// ===== real past-paper practice store (Host-backed) =====
+// `state.json.realPractice` is the single source of truth for past-paper
+// reading/listening/shadowing/intensive-read progress. localStorage keeps only
+// UI preferences and unfinished drafts; legacy records are migrated once.
+
+const REAL_PRACTICE_GROUPS = ['reading', 'listening', 'shadowing', 'intensiveRead'];
+
+function RealPracticeEmptyState() {
+  return { reading: {}, listening: {}, shadowing: {}, intensiveRead: {}, migratedAt: null };
+}
+
+function RealPracticeNormalize(raw) {
+  const out = RealPracticeEmptyState();
+  const source = raw && typeof raw === 'object' ? raw : {};
+  REAL_PRACTICE_GROUPS.forEach(function copyGroup(name) {
+    const group = source[name];
+    if (group && typeof group === 'object' && !Array.isArray(group)) out[name] = group;
+  });
+  out.migratedAt = typeof source.migratedAt === 'string' ? source.migratedAt : null;
+  return out;
+}
+
+let REAL_PRACTICE = RealPracticeEmptyState();
+
+/** Replace the cache from `/bootstrap.realPractice` (idempotent, called on every load). */
+function RealPracticeHydrate(raw) {
+  REAL_PRACTICE = RealPracticeNormalize(raw);
+  return REAL_PRACTICE;
+}
+
+function RealPracticeGet() {
+  return REAL_PRACTICE;
+}
+
+function RealPracticeReadingHistory() {
+  return REAL_PRACTICE.reading;
+}
+
+/** Listening history in the shape the views always used (score = best). */
+function RealPracticeListeningHistory() {
+  const out = {};
+  Object.keys(REAL_PRACTICE.listening).forEach(function mapSession(id) {
+    const record = REAL_PRACTICE.listening[id] || {};
+    out[id] = Object.assign({}, record, {
+      score: Number(record.best) || Number(record.score) || 0,
+      at: Date.parse(record.at) || Date.parse(record.lastAt) || 0,
+    });
+  });
+  return out;
+}
+
+function RealPracticeShadowingDone(scriptId) {
+  const record = REAL_PRACTICE.shadowing[scriptId];
+  const done = record && Array.isArray(record.done) ? record.done : [];
+  return new Set(done.filter(function keep(id) { return typeof id === 'string'; }));
+}
+
+function RealPracticeReadMap() {
+  const map = {};
+  Object.keys(REAL_PRACTICE.intensiveRead).forEach(function mapRead(id) {
+    const record = REAL_PRACTICE.intensiveRead[id];
+    const at = record ? Date.parse(record.readAt) : 0;
+    if (at) map[id] = at;
+  });
+  return map;
+}
+
+function RealPracticeStudyWords(sectionId) {
+  const record = REAL_PRACTICE.intensiveRead[sectionId];
+  const words = record && record.words && typeof record.words === 'object' ? record.words : {};
+  const out = {};
+  Object.keys(words).forEach(function mapWord(word) {
+    const value = words[word];
+    const at = Date.parse(value && value.at);
+    out[word] = { word, context: String((value && value.context) || ''), at: Number.isNaN(at) ? Date.now() : at };
+  });
+  return out;
+}
+
+function RealPracticeApplyRecord(group, id, record) {
+  if (!id || !record || typeof record !== 'object') return;
+  if (!REAL_PRACTICE[group]) REAL_PRACTICE[group] = {};
+  REAL_PRACTICE[group][id] = record;
+}
+
+/** Optimistic local merge before the Host confirms (keeps views snappy offline). */
+function RealPracticeMergeListening(id, record) {
+  if (!id || !record) return;
+  const previous = REAL_PRACTICE.listening[id] || {};
+  REAL_PRACTICE.listening[id] = Object.assign({}, previous, record);
+}
+
+function RealPracticeMergeReading(id, record) {
+  if (!id || !record) return;
+  const previous = REAL_PRACTICE.reading[id] || {};
+  REAL_PRACTICE.reading[id] = Object.assign({}, previous, record);
+}
+
+function RealPracticeMergeShadowing(scriptId, added) {
+  if (!scriptId) return;
+  const previous = REAL_PRACTICE.shadowing[scriptId] || { done: [] };
+  const done = new Set(Array.isArray(previous.done) ? previous.done : []);
+  (added || []).forEach(function add(unit) { if (unit) done.add(unit); });
+  REAL_PRACTICE.shadowing[scriptId] = Object.assign({}, previous, {
+    done: Array.from(done),
+    completed: done.size,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+function RealPracticeMergeIntensive(sectionId, words) {
+  if (!sectionId) return;
+  const previous = REAL_PRACTICE.intensiveRead[sectionId] || { words: {} };
+  const merged = Object.assign({}, previous.words || {});
+  (words || []).forEach(function add(word) {
+    if (word && merged[word] === undefined) merged[word] = { at: new Date().toISOString(), context: '' };
+  });
+  REAL_PRACTICE.intensiveRead[sectionId] = Object.assign({}, previous, {
+    readAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    words: merged,
+  });
+}
+
+async function RealPracticeSaveReading(payload) {
+  RealPracticeMergeReading(payload && payload.id, {
+    best: Number(payload.score) || 0,
+    lastScore: Number(payload.score) || 0,
+    maxScore: Number(payload.maxScore) || 0,
+    lastAt: new Date().toISOString(),
+    lastSeconds: Number(payload.seconds) || 0,
+    total: Number(payload.total) || 0,
+    kind: payload.kind,
+  });
+  const data = await api.post('/real-reading/record', payload);
+  if (data && data.record) RealPracticeApplyRecord('reading', payload.id, data.record);
+  return data;
+}
+
+async function RealPracticeSaveListening(payload) {
+  const score = Number(payload.score) || 0;
+  const previous = REAL_PRACTICE.listening[payload.id] || {};
+  RealPracticeMergeListening(payload.id, {
+    best: Math.max(Number(previous.best) || 0, score),
+    score: Math.max(Number(previous.best) || 0, score),
+    lastScore: score,
+    correct: Number(payload.correct) || 0,
+    total: Number(payload.total) || 0,
+    attempts: (Number(previous.attempts) || 0) + 1,
+    at: new Date().toISOString(),
+    lastAt: new Date().toISOString(),
+  });
+  const data = await api.post('/real-listening/record', payload);
+  if (data && data.record) RealPracticeApplyRecord('listening', payload.id, data.record);
+  return data;
+}
+
+async function RealPracticeSaveShadowing(payload) {
+  RealPracticeMergeShadowing(payload.scriptId, payload.add);
+  const data = await api.post('/shadowing/progress', payload);
+  if (data && data.record) RealPracticeApplyRecord('shadowing', payload.scriptId, data.record);
+  return data;
+}
+
+async function RealPracticeSaveIntensive(payload) {
+  RealPracticeMergeIntensive(payload.id, payload.words);
+  const data = await api.post('/real-reading/intensive', payload);
+  if (data && data.record) RealPracticeApplyRecord('intensiveRead', payload.id, data.record);
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// One-time migration from the legacy localStorage records
+// ---------------------------------------------------------------------------
+
+const REAL_PRACTICE_MIGRATED_KEY = 'real-practice-migrated-v1';
+
+function RealPracticeIsMigrated() {
+  return readLocal(REAL_PRACTICE_MIGRATED_KEY, false) === true;
+}
+
+function RealPracticeMarkMigrated() {
+  writeLocal(REAL_PRACTICE_MIGRATED_KEY, true);
+}
+
+function RealPracticeLocalKeys() {
+  const keys = [];
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const full = window.localStorage.key(i);
+      if (full && full.indexOf(STORAGE_PREFIX) === 0) keys.push(full.slice(STORAGE_PREFIX.length));
+    }
+  } catch (error) {
+    return keys;
+  }
+  return keys;
+}
+
+function RealPracticeLegacySnapshot() {
+  const listeningRaw = readLocal('real-paper-history', null);
+  const readingRaw = readLocal('real-reading-history', null);
+  const readRaw = readLocal('real-reading-read', null);
+  const listening = {};
+  const reading = {};
+  const shadowing = {};
+  const intensiveRead = {};
+
+  if (listeningRaw && typeof listeningRaw === 'object') {
+    Object.keys(listeningRaw).forEach(function mapListening(id) {
+      const entry = listeningRaw[id] || {};
+      listening[id] = Object.assign({}, entry, {
+        at: Number(entry.at) ? new Date(Number(entry.at)).toISOString() : null,
+        lastAt: Number(entry.lastAt) ? new Date(Number(entry.lastAt)).toISOString() : null,
+      });
+    });
+  }
+  if (readingRaw && typeof readingRaw === 'object') {
+    Object.keys(readingRaw).forEach(function mapReading(id) {
+      const entry = readingRaw[id] || {};
+      reading[id] = Object.assign({}, entry, {
+        lastAt: Number(entry.lastAt) ? new Date(Number(entry.lastAt)).toISOString() : null,
+      });
+    });
+  }
+  RealPracticeLocalKeys().forEach(function scanKey(key) {
+    if (key.indexOf('shadowing-done:') === 0) {
+      const scriptId = key.slice('shadowing-done:'.length);
+      const done = readLocal(key, []);
+      if (scriptId && Array.isArray(done) && done.length > 0) shadowing[scriptId] = { done };
+    }
+    if (key.indexOf('real-reading-words:') === 0) {
+      const sectionId = key.slice('real-reading-words:'.length);
+      const words = readLocal(key, {});
+      if (!sectionId || !words || typeof words !== 'object') return;
+      const mapped = {};
+      Object.keys(words).forEach(function mapWord(word) {
+        const item = words[word] || {};
+        mapped[word] = { at: new Date(Number(item.at) || Date.now()).toISOString(), context: String(item.context || '') };
+      });
+      intensiveRead[sectionId] = Object.assign({ words: mapped }, intensiveRead[sectionId] || {});
+    }
+  });
+  if (readRaw && typeof readRaw === 'object') {
+    Object.keys(readRaw).forEach(function mapRead(id) {
+      const at = Number(readRaw[id]) || 0;
+      if (!at) return;
+      intensiveRead[id] = Object.assign({}, intensiveRead[id] || {}, { readAt: new Date(at).toISOString() });
+    });
+  }
+  const hasData = Object.keys(listening).length > 0
+    || Object.keys(reading).length > 0
+    || Object.keys(shadowing).length > 0
+    || Object.keys(intensiveRead).length > 0;
+  if (!hasData) return null;
+  return { reading, listening, shadowing, intensiveRead };
+}
+
+function RealPracticeClearLegacy() {
+  ['real-paper-history', 'real-reading-history', 'real-reading-read'].forEach(function remove(key) {
+    try { window.localStorage.removeItem(STORAGE_PREFIX + key); } catch (error) { /* ignore */ }
+  });
+  RealPracticeLocalKeys().forEach(function removeScoped(key) {
+    if (key.indexOf('shadowing-done:') === 0 || key.indexOf('real-reading-words:') === 0) {
+      try { window.localStorage.removeItem(STORAGE_PREFIX + key); } catch (error) { /* ignore */ }
+    }
+  });
+}
+
+/** Push legacy records to the Host once; resolves to true when data was migrated. */
+async function RealPracticeMigrateLegacy(reload) {
+  if (RealPracticeIsMigrated()) return false;
+  const snapshot = RealPracticeLegacySnapshot();
+  if (snapshot === null) {
+    RealPracticeMarkMigrated();
+    return false;
+  }
+  const data = await api.post('/real-practice/migrate', snapshot);
+  if (data && data.realPractice) RealPracticeHydrate(data.realPractice);
+  RealPracticeMarkMigrated();
+  RealPracticeClearLegacy();
+  if (typeof reload === 'function') reload();
+  return Boolean(data && data.migrated);
 }
 
     // ===== parts/30-hooks.js =================================================
@@ -2762,10 +3048,9 @@ function AppTabBadges(stats, profile) {
     if (queue > 0) badges.vocabulary = { count: queue };
   } catch (error) {}
   const today = ymd(new Date());
-  const finishedToday = (key) => {
+  const finishedToday = (map) => {
     try {
-      const map = readLocal(key, null) || {};
-      return Object.keys(map).some((id) => {
+      return Object.keys(map || {}).some((id) => {
         const item = map[id] || {};
         const at = Number(item.at || item.lastAt || 0);
         return at > 0 && ymd(new Date(at)) === today;
@@ -2774,8 +3059,8 @@ function AppTabBadges(stats, profile) {
       return true;
     }
   };
-  if (!finishedToday('real-paper-history')) badges.listening = { dot: true };
-  if (!finishedToday('real-reading-history')) badges.reading = { dot: true };
+  if (!finishedToday(RealPracticeListeningHistory())) badges.listening = { dot: true };
+  if (!finishedToday(RealPracticeReadingHistory())) badges.reading = { dot: true };
   return badges;
 }
 
@@ -2871,6 +3156,14 @@ function App(props) {
   const loading = request.loading && !bootstrap;
   const error = request.error;
 
+  // Past-paper records live in Host state.json. Hydrate the client mirror as
+  // soon as a fresh /bootstrap arrives, before any view renders.
+  const practiceBootRef = React.useRef(null);
+  if (bootstrap && practiceBootRef.current !== bootstrap) {
+    RealPracticeHydrate(bootstrap.realPractice || null);
+    practiceBootRef.current = bootstrap;
+  }
+
   const bodyRef = React.useRef(null);
   const tabRefs = React.useRef({});
   const scrollPositions = React.useRef({});
@@ -2909,6 +3202,18 @@ function App(props) {
     setBootNonce((value) => value + 1);
     setBootKey((value) => value + 1);
   }, []);
+
+  // One-time, silent migration of legacy localStorage records into state.json.
+  React.useEffect(function migrateLegacyRealPractice() {
+    if (!bootstrap) return;
+    if (bootstrap.realPractice && bootstrap.realPractice.migratedAt) {
+      RealPracticeMarkMigrated();
+      return;
+    }
+    RealPracticeMigrateLegacy(refreshBootstrap).catch(function ignoreMigrationError() {
+      // Keep the legacy records; the next bootstrap retries.
+    });
+  }, [bootstrap, refreshBootstrap]);
 
   // 当前视图只在这个对象变化时重渲染。toast 弹出/消失、外观切换、帮助弹窗开关、
   // bootstrap 刷新中的 loading 翻转都不再连带重渲染整个视图（听力/阅读视图节点很多，
@@ -3359,7 +3664,7 @@ function DashboardHeroStat(props) {
 function DashboardRealAccuracy() {
   const result = { listening: null, reading: null };
   try {
-    const listeningHistory = readLocal('real-paper-history', null) || {};
+    const listeningHistory = RealPracticeListeningHistory();
     const listeningScores = Object.keys(listeningHistory)
       .map((key) => Number(listeningHistory[key] && listeningHistory[key].score) || 0)
       .filter((score) => score > 0);
@@ -3370,25 +3675,13 @@ function DashboardRealAccuracy() {
         100,
       ));
     }
-    const readingHistory = readLocal('real-reading-history', null) || {};
-    const sections = {};
-    if (typeof REAL_READING_DATA === 'object' && REAL_READING_DATA && Array.isArray(REAL_READING_DATA.papers)) {
-      REAL_READING_DATA.papers.forEach((paper) => {
-        (paper.sections || []).forEach((section) => { sections[section.id] = section; });
-      });
-    }
+    const readingHistory = RealPracticeReadingHistory();
     const percents = [];
     Object.keys(readingHistory).forEach((sectionId) => {
       const entry = readingHistory[sectionId];
-      const section = sections[sectionId];
-      if (!entry || !section) return;
-      const weight = section.kind === 'cloze' ? 3.55 : section.kind === 'matching' ? 7.1 : 14.2;
-      const count = section.kind === 'cloze'
-        ? (section.qnums || []).length
-        : section.kind === 'matching'
-          ? (section.statements || []).length
-          : (section.questions || []).length;
-      const maxScore = weight * Math.max(1, count);
+      if (!entry || !Number(entry.attempts)) return;
+      const maxScore = Number(entry.maxScore) || 0;
+      if (maxScore <= 0) return;
       percents.push(clampNumber((Number(entry.best) || 0) / maxScore * 100, 0, 100));
     });
     if (percents.length) {
@@ -4185,36 +4478,14 @@ function StatsHeat({ days, dates }) {
 }
 
 
-const STATS_REAL_READING_KEY = 'real-reading-history';
-const STATS_REAL_LISTENING_KEY = 'real-paper-history';
-
-function StatsSectionMaxScores() {
-  const out = {};
-  const data = typeof REAL_READING_DATA === 'object' && REAL_READING_DATA ? REAL_READING_DATA : null;
-  if (!data || !Array.isArray(data.papers)) return out;
-  data.papers.forEach((paper) => {
-    (paper.sections || []).forEach((section) => {
-      const weight = section.kind === 'cloze' ? 3.55 : section.kind === 'matching' ? 7.1 : 14.2;
-      const count = section.kind === 'cloze'
-        ? (section.qnums || []).length
-        : section.kind === 'matching'
-          ? (section.statements || []).length
-          : (section.questions || []).length;
-      out[section.id] = weight * Math.max(1, count);
-    });
-  });
-  return out;
-}
-
 function StatsRealReading() {
   try {
-    const history = readLocal(STATS_REAL_READING_KEY, null);
+    const history = RealPracticeReadingHistory();
     if (!history || typeof history !== 'object') return { done: 0, attempts: 0, avgPct: null };
-    const maxScores = StatsSectionMaxScores();
     const entries = Object.keys(history).map((key) => ({ id: key, item: history[key] })).filter((entry) => entry.item && Number(entry.item.attempts) > 0);
     const attempts = entries.reduce((sum, entry) => sum + (Number(entry.item.attempts) || 0), 0);
     const percents = entries.map((entry) => {
-      const maxScore = Number(maxScores[entry.id]) || 0;
+      const maxScore = Number(entry.item.maxScore) || 0;
       if (maxScore <= 0) return null;
       return clampNumber((Number(entry.item.best) || 0) / maxScore * 100, 0, 100);
     }).filter((value) => value !== null);
@@ -4227,7 +4498,7 @@ function StatsRealReading() {
 
 function StatsRealListening() {
   try {
-    const history = readLocal(STATS_REAL_LISTENING_KEY, null);
+    const history = RealPracticeListeningHistory();
     if (!history || typeof history !== 'object') return { done: 0, best: null };
     const entries = Object.keys(history).map((key) => history[key]).filter((item) => item && Number(item.total) > 0);
     const bests = entries.map((item) => Number(item.score) || 0);
@@ -4274,7 +4545,7 @@ function StatsLocalDaily() {
     out[key] = out[key] || { listening: 0, reading: 0 };
   };
   try {
-    const listening = readLocal(STATS_REAL_LISTENING_KEY, null) || {};
+    const listening = RealPracticeListeningHistory();
     Object.keys(listening).forEach((key) => {
       const at = Number(listening[key] && listening[key].at) || 0;
       if (!at) return;
@@ -4282,7 +4553,7 @@ function StatsLocalDaily() {
       out[day] = out[day] || { listening: 0, reading: 0 };
       out[day].listening += 1;
     });
-    const reading = readLocal(STATS_REAL_READING_KEY, null) || {};
+    const reading = RealPracticeReadingHistory();
     Object.keys(reading).forEach((key) => {
       const at = Number(reading[key] && (reading[key].lastAt || reading[key].at)) || 0;
       if (!at) return;
@@ -6365,6 +6636,11 @@ function ListeningRealDailyPaper(bank, history) {
   return { paperId, done, title: ListeningRealPaperTitle(bank[paperId]) };
 }
 
+/** Past-paper history now lives in the Host state; the client only mirrors it. */
+function ListeningRealHistoryRead() {
+  return RealPracticeListeningHistory();
+}
+
 /** Authoritative listening answers (Drhm1224/cet6-all-in-one), falling back to the bank. */
 function ListeningRealAnswerMeta(paperId) {
   try {
@@ -7455,33 +7731,25 @@ function ListeningView(props) {
     });
     const score = Math.round(weighted * 2) / 2;
     const elapsed = Math.max(0, Math.round((Date.now() - (current.startedAt || Date.now())) / 1000));
-    let history = {};
-    try {
-      history = readLocal('real-paper-history', {}) || {};
-    } catch {
-      history = {};
-    }
+    const history = ListeningRealHistoryRead();
     const previousBest = history[current.paperId] || {};
     const bestScore = Math.max(Number(previousBest.score) || 0, score);
-    history[current.paperId] = {
-      at: Date.now(),
-      lastAt: Date.now(),
+    RealPracticeMergeListening(current.paperId, {
+      at: new Date().toISOString(),
+      lastAt: new Date().toISOString(),
       score: bestScore,
       correct,
       total,
       lastScore: score,
       attempts: (Number(previousBest.attempts) || 0) + 1,
-    };
-    try {
-      writeLocal('real-paper-history', history);
-    } catch {
-      // ignore storage errors
-    }
+    });
+    RealPracticeSaveListening({ id: current.paperId, score, correct, total, seconds: elapsed })
+      .then(function listeningSaved() { if (reload) reload(); })
+      .catch(function listeningSaveFailed(error) { toast(describeError(error), 'warn'); });
     ListeningRealProgressClear(current.paperId);
     setRealConfirm(null);
     setReal(Object.assign({}, current, { status: 'result', score, correct, total, elapsed }));
     toast(L('已交卷：真题听力按 248.5 分制出分。', 'Submitted; graded on the 248.5 scale.'), 'success');
-    if (reload) reload();
   };
 
   const renderLookupBox = () => {
@@ -7599,12 +7867,7 @@ function ListeningView(props) {
     const bank = store.bank || {};
     const ids = ListeningRealBankPaperIds(bank).sort().reverse();
     const source = ListeningRealPaperSource(store.line || realSource);
-    let history = {};
-    try {
-      history = readLocal('real-paper-history', {}) || {};
-    } catch {
-      history = {};
-    }
+    const history = ListeningRealHistoryRead();
     const daily = ListeningRealDailyPaper(bank, history);
     return h('div', null,
       h('div', { className: 'ec-row-between', style: { marginBottom: 8 } },
@@ -7938,12 +8201,7 @@ function ListeningView(props) {
     const history = payload.history || {};
     if (allItems.length === 0) {
       const realBankCount = ListeningRealBankPaperCount(null);
-      let realDone = 0;
-      try {
-        realDone = Object.keys(readLocal('real-paper-history', {}) || {}).length;
-      } catch {
-        realDone = 0;
-      }
+      const realDone = Object.keys(ListeningRealHistoryRead()).length;
       return h('div', null,
         h(SectionHead, {
           first: true,
@@ -7991,13 +8249,7 @@ function ListeningView(props) {
     const nonEmptyGroups = groups.filter((group) => group.items.length > 0);
 
     const paperBest = paperBestOf();
-    let realHistoryCount = 0;
-    try {
-      const savedReal = readLocal('real-paper-history', {}) || {};
-      realHistoryCount = Object.keys(savedReal).length;
-    } catch {
-      realHistoryCount = 0;
-    }
+    const realHistoryCount = Object.keys(ListeningRealHistoryRead()).length;
     const flatPaperCounts = ListeningKindOrder
       .map((kind) => {
         const count = allItems.filter((item) => item && item.kind === kind).reduce((sum, item) => sum + (Number(item.questionCount) || 0), 0);
@@ -8957,7 +9209,6 @@ const ReadingRealKindMeta = {
   matching: { zh: '长篇匹配', en: 'Matching', weight: 7.1, targetSeconds: 600 },
   careful: { zh: '仔细阅读', en: 'Careful reading', weight: 14.2, targetSeconds: 540 },
 };
-const ReadingRealHistoryKey = 'real-reading-history';
 
 const ReadingRealSections = (() => {
   const out = [];
@@ -8997,20 +9248,7 @@ function ReadingRealMaxScore(section) {
 }
 
 function ReadingRealHistoryRead() {
-  try {
-    const raw = readLocal(ReadingRealHistoryKey, null);
-    return raw && typeof raw === 'object' ? raw : {};
-  } catch (error) {
-    return {};
-  }
-}
-
-function ReadingRealHistoryWrite(map) {
-  try {
-    writeLocal(ReadingRealHistoryKey, map);
-  } catch (error) {
-    // ignore storage errors
-  }
+  return RealPracticeReadingHistory();
 }
 
 const ReadingRealProgressPrefix = 'real-reading-progress:';
@@ -9070,44 +9308,30 @@ const ReadingRealSectionIndex = (() => {
   return index;
 })();
 
-const ReadingRealReadKey = 'real-reading-read';
-const ReadingRealWordsPrefix = 'real-reading-words:';
 
 function ReadingRealReadMap() {
-  try {
-    const raw = readLocal(ReadingRealReadKey, null);
-    return raw && typeof raw === 'object' ? raw : {};
-  } catch (error) {
-    return {};
-  }
+  return RealPracticeReadMap();
 }
 
-function ReadingRealReadMark(sectionId) {
+function ReadingRealReadMark(sectionId, seconds) {
   const map = ReadingRealReadMap();
   map[sectionId] = Date.now();
-  try {
-    writeLocal(ReadingRealReadKey, map);
-  } catch (error) {
-    // ignore storage errors
-  }
+  const add = Object.keys(RealPracticeStudyWords(sectionId));
+  RealPracticeSaveIntensive({ id: sectionId, words: add, seconds: Number(seconds) || 0 })
+    .catch(function ignoreSaveError() {});
   return map;
 }
 
 function ReadingRealStudyWordsRead(sectionId) {
-  try {
-    const raw = readLocal(ReadingRealWordsPrefix + sectionId, null);
-    return raw && typeof raw === 'object' ? raw : {};
-  } catch (error) {
-    return {};
-  }
+  return RealPracticeStudyWords(sectionId);
 }
 
 function ReadingRealStudyWordsWrite(sectionId, words) {
-  try {
-    writeLocal(ReadingRealWordsPrefix + sectionId, words);
-  } catch (error) {
-    // ignore storage errors
-  }
+  const known = RealPracticeStudyWords(sectionId);
+  const add = Object.keys(words || {}).filter(function isNew(word) { return !known[word]; });
+  if (add.length === 0) return;
+  RealPracticeSaveIntensive({ id: sectionId, words: add, seconds: 0 })
+    .catch(function ignoreSaveError() {});
 }
 
 const ReadingRealAiPrefix = 'real-reading-ai:';
@@ -10471,7 +10695,18 @@ function ReadingView(props) {
       total: details.length,
     };
     setRealHistory(nextHistory);
-    ReadingRealHistoryWrite(nextHistory);
+    RealPracticeMergeReading(section.id, nextHistory[section.id]);
+    RealPracticeSaveReading({
+      id: section.id,
+      kind: section.kind,
+      score,
+      maxScore,
+      correct,
+      total: details.length,
+      seconds,
+    })
+      .then(function readingSaved() { if (props.reload) props.reload(); })
+      .catch(function readingSaveFailed(error) { toast(describeError(error), 'warn'); });
     ReadingRealProgressClear(section.id);
     setReal(Object.assign({}, real, { status: 'result', result: Object.assign({}, entry, { details }) }));
     const plan = ReadingRealPlan(nextHistory);
@@ -10515,7 +10750,8 @@ function ReadingView(props) {
 
   function realStudyFinish() {
     if (!real || !real.sectionId) return;
-    ReadingRealReadMark(real.sectionId);
+    const studySeconds = Math.max(0, Math.round((Date.now() - Number(real.startedAt || Date.now())) / 1000));
+    ReadingRealReadMark(real.sectionId, studySeconds);
     setReal((previous) => (previous ? Object.assign({}, previous, { status: 'result' }) : previous));
     toast(L('精读完成，已记录', 'Intensive reading finished'), 'success');
   }
@@ -11218,7 +11454,6 @@ function ReadingView(props) {
 // completion progress is saved in localStorage.
 
 const SHADOWING_SCRIPT_ID = 'stocks-gambling-v3';
-const SHADOWING_PROGRESS_KEY = 'shadowing-done:' + SHADOWING_SCRIPT_ID;
 const SHADOWING_RATE_KEY = 'shadowing-rate';
 const SHADOWING_SHOW_ZH_KEY = 'shadowing-show-zh';
 
@@ -11276,19 +11511,24 @@ function ShadowingSectionOfId(sectionId) {
 }
 
 function ShadowingDoneRead() {
-  const raw = readLocal(SHADOWING_PROGRESS_KEY, []);
-  if (!Array.isArray(raw)) return new Set();
+  const raw = RealPracticeShadowingDone(SHADOWING_SCRIPT_ID);
   const set = new Set();
   raw.forEach(function keep(id) {
-    if (typeof id === 'string' && SHADOWING_UNITS.some(function has(unit) { return unit.id === id; })) {
-      set.add(id);
-    }
+    if (SHADOWING_UNITS.some(function has(unit) { return unit.id === id; })) set.add(id);
   });
   return set;
 }
 
 function ShadowingDoneWrite(set) {
-  writeLocal(SHADOWING_PROGRESS_KEY, Array.from(set));
+  const known = RealPracticeShadowingDone(SHADOWING_SCRIPT_ID);
+  const add = Array.from(set).filter(function isNew(id) { return !known.has(id); });
+  if (add.length === 0) return;
+  const seconds = add.reduce(function sumSeconds(id) {
+    const unit = SHADOWING_UNITS.find(function findUnit(item) { return item.id === id; });
+    return sum + Math.max(4, Math.round((unit ? unit.words : 8) * 0.6));
+  }, 0);
+  RealPracticeSaveShadowing({ scriptId: SHADOWING_SCRIPT_ID, add, seconds })
+    .catch(function ignoreSaveError() {});
 }
 
 function ShadowingNormalizeTokens(text) {
@@ -12979,7 +13219,7 @@ function SettingsView(props) {
         L('词库来自 ECDICT（MIT 协议）；听力与阅读题目来自公开真题题库（astrbot_plugin_cet6 / CET-6 历史真题，AGPL-3.0），仅用于个人学习，版权归原出题方所有。', 'Vocabulary from ECDICT (MIT). Listening/reading items come from public past-paper banks (astrbot_plugin_cet6; AGPL-3.0) for personal study; copyright belongs to the original exam authors.'),
       ),
       h('div', { style: { marginTop: 10 } },
-        h('div', { className: 'ec-tiny ec-faint' }, L('数据位置：由 DSH 宿主保存在 english-coach/state.json（纯文本），本机真题记录保存在浏览器 localStorage。', 'Storage: the host keeps english-coach/state.json (plain text); local past-paper records live in this browser’s localStorage.')),
+        h('div', { className: 'ec-tiny ec-faint' }, L('数据位置：学习记录由 DSH 宿主保存在 english-coach/state.json（纯文本）；浏览器只保留界面偏好与未交卷草稿。', 'Storage: learning records live in the host’s english-coach/state.json (plain text); the browser keeps only UI preferences and unfinished drafts.')),
       ),
     );
   }

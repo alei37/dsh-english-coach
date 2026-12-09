@@ -299,6 +299,11 @@ function ListeningRealDailyPaper(bank, history) {
   return { paperId, done, title: ListeningRealPaperTitle(bank[paperId]) };
 }
 
+/** Past-paper history now lives in the Host state; the client only mirrors it. */
+function ListeningRealHistoryRead() {
+  return RealPracticeListeningHistory();
+}
+
 /** Authoritative listening answers (Drhm1224/cet6-all-in-one), falling back to the bank. */
 function ListeningRealAnswerMeta(paperId) {
   try {
@@ -1389,33 +1394,25 @@ function ListeningView(props) {
     });
     const score = Math.round(weighted * 2) / 2;
     const elapsed = Math.max(0, Math.round((Date.now() - (current.startedAt || Date.now())) / 1000));
-    let history = {};
-    try {
-      history = readLocal('real-paper-history', {}) || {};
-    } catch {
-      history = {};
-    }
+    const history = ListeningRealHistoryRead();
     const previousBest = history[current.paperId] || {};
     const bestScore = Math.max(Number(previousBest.score) || 0, score);
-    history[current.paperId] = {
-      at: Date.now(),
-      lastAt: Date.now(),
+    RealPracticeMergeListening(current.paperId, {
+      at: new Date().toISOString(),
+      lastAt: new Date().toISOString(),
       score: bestScore,
       correct,
       total,
       lastScore: score,
       attempts: (Number(previousBest.attempts) || 0) + 1,
-    };
-    try {
-      writeLocal('real-paper-history', history);
-    } catch {
-      // ignore storage errors
-    }
+    });
+    RealPracticeSaveListening({ id: current.paperId, score, correct, total, seconds: elapsed })
+      .then(function listeningSaved() { if (reload) reload(); })
+      .catch(function listeningSaveFailed(error) { toast(describeError(error), 'warn'); });
     ListeningRealProgressClear(current.paperId);
     setRealConfirm(null);
     setReal(Object.assign({}, current, { status: 'result', score, correct, total, elapsed }));
     toast(L('已交卷：真题听力按 248.5 分制出分。', 'Submitted; graded on the 248.5 scale.'), 'success');
-    if (reload) reload();
   };
 
   const renderLookupBox = () => {
@@ -1533,12 +1530,7 @@ function ListeningView(props) {
     const bank = store.bank || {};
     const ids = ListeningRealBankPaperIds(bank).sort().reverse();
     const source = ListeningRealPaperSource(store.line || realSource);
-    let history = {};
-    try {
-      history = readLocal('real-paper-history', {}) || {};
-    } catch {
-      history = {};
-    }
+    const history = ListeningRealHistoryRead();
     const daily = ListeningRealDailyPaper(bank, history);
     return h('div', null,
       h('div', { className: 'ec-row-between', style: { marginBottom: 8 } },
@@ -1872,12 +1864,7 @@ function ListeningView(props) {
     const history = payload.history || {};
     if (allItems.length === 0) {
       const realBankCount = ListeningRealBankPaperCount(null);
-      let realDone = 0;
-      try {
-        realDone = Object.keys(readLocal('real-paper-history', {}) || {}).length;
-      } catch {
-        realDone = 0;
-      }
+      const realDone = Object.keys(ListeningRealHistoryRead()).length;
       return h('div', null,
         h(SectionHead, {
           first: true,
@@ -1925,13 +1912,7 @@ function ListeningView(props) {
     const nonEmptyGroups = groups.filter((group) => group.items.length > 0);
 
     const paperBest = paperBestOf();
-    let realHistoryCount = 0;
-    try {
-      const savedReal = readLocal('real-paper-history', {}) || {};
-      realHistoryCount = Object.keys(savedReal).length;
-    } catch {
-      realHistoryCount = 0;
-    }
+    const realHistoryCount = Object.keys(ListeningRealHistoryRead()).length;
     const flatPaperCounts = ListeningKindOrder
       .map((kind) => {
         const count = allItems.filter((item) => item && item.kind === kind).reduce((sum, item) => sum + (Number(item.questionCount) || 0), 0);

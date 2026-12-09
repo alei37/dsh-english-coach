@@ -33,6 +33,7 @@ const PARTS = [
   'parts/18-shadowing-audio.js',
   'parts/19-listening-answers.js',
   'parts/20-api.js',
+  'parts/25-real-practice.js',
   'parts/30-hooks.js',
   'parts/40-ui.js',
   'parts/45-speech.js',

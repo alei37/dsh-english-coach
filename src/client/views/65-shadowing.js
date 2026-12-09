@@ -6,7 +6,6 @@
 // completion progress is saved in localStorage.
 
 const SHADOWING_SCRIPT_ID = 'stocks-gambling-v3';
-const SHADOWING_PROGRESS_KEY = 'shadowing-done:' + SHADOWING_SCRIPT_ID;
 const SHADOWING_RATE_KEY = 'shadowing-rate';
 const SHADOWING_SHOW_ZH_KEY = 'shadowing-show-zh';
 
@@ -64,19 +63,24 @@ function ShadowingSectionOfId(sectionId) {
 }
 
 function ShadowingDoneRead() {
-  const raw = readLocal(SHADOWING_PROGRESS_KEY, []);
-  if (!Array.isArray(raw)) return new Set();
+  const raw = RealPracticeShadowingDone(SHADOWING_SCRIPT_ID);
   const set = new Set();
   raw.forEach(function keep(id) {
-    if (typeof id === 'string' && SHADOWING_UNITS.some(function has(unit) { return unit.id === id; })) {
-      set.add(id);
-    }
+    if (SHADOWING_UNITS.some(function has(unit) { return unit.id === id; })) set.add(id);
   });
   return set;
 }
 
 function ShadowingDoneWrite(set) {
-  writeLocal(SHADOWING_PROGRESS_KEY, Array.from(set));
+  const known = RealPracticeShadowingDone(SHADOWING_SCRIPT_ID);
+  const add = Array.from(set).filter(function isNew(id) { return !known.has(id); });
+  if (add.length === 0) return;
+  const seconds = add.reduce(function sumSeconds(id) {
+    const unit = SHADOWING_UNITS.find(function findUnit(item) { return item.id === id; });
+    return sum + Math.max(4, Math.round((unit ? unit.words : 8) * 0.6));
+  }, 0);
+  RealPracticeSaveShadowing({ scriptId: SHADOWING_SCRIPT_ID, add, seconds })
+    .catch(function ignoreSaveError() {});
 }
 
 function ShadowingNormalizeTokens(text) {
