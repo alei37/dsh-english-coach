@@ -17,7 +17,7 @@
  *   views/65-shadowing.js
  *   views/80-settings.js
  *
- * Built at 2026-12-09T14:39:14.164Z
+ * Built at 2026-12-09T14:41:34.711Z
  */
 
 window.__ModuleLoader__.load({
@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
     'use strict';
     const React = require('react');
     const h = React.createElement;
-    const BUILD_ID = "2026-12-09T14:39:14.164Z";
+    const BUILD_ID = "2026-12-09T14:41:34.710Z";
     try { window.__dshEnglishCoachBuild = BUILD_ID; } catch (error) {}
 
     // ===== parts/10-shared.js ================================================
@@ -445,6 +445,10 @@ const REAL_DATA_PATHS = {
 };
 const REAL_DATA_CACHE = {};
 const REAL_DATA_INFLIGHT = {};
+/** Test seam: preload a payload without a network round-trip. */
+function RealDataSeed(name, value) {
+  if (value && typeof value === 'object') REAL_DATA_CACHE[name] = value;
+}
 function RealDataGet(name) {
   const value = REAL_DATA_CACHE[name];
   return value === undefined ? null : value;
@@ -9803,6 +9807,13 @@ function SettingsView(props) {
         },
         data: {
           onDemand: typeof REAL_DATA_PATHS === 'object' && REAL_DATA_PATHS ? Object.keys(REAL_DATA_PATHS).length : 0,
+        },
+        realData: {
+          seed: typeof RealDataSeed === 'function' ? RealDataSeed : null,
+          get: typeof RealDataGet === 'function' ? RealDataGet : null,
+        },
+        shadowing: {
+          prepare: typeof ShadowingPrepare === 'function' ? ShadowingPrepare : null,
         },
       };
     }

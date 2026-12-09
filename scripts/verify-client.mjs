@@ -598,6 +598,21 @@ function main() {
     }
   }
 
+  // Seed the on-demand payloads so the real-only views render their full
+  // (non-loading) branches instead of the entry/loading placeholders.
+  const seed = internals.realData && internals.realData.seed;
+  if (typeof seed === 'function') {
+    seed('reading', readJsonFile('real-reading.json'));
+    seed('listening', readJsonFile('listening-bank.json'));
+    seed('answers', readJsonFile('listening-answers.json'));
+    seed('overrides', readJsonFile('real-listening-answers.json'));
+    seed('shadowing', readJsonFile('shadowing.json'));
+    seed('shadowingAudio', readJsonFile('shadowing-audio.json'));
+    const prepare = internals.shadowing && internals.shadowing.prepare;
+    if (typeof prepare === 'function') prepare(readJsonFile('shadowing.json'));
+    pass('on-demand payloads seeded for view render');
+  }
+
   const bundledViews = Object.keys(internals.views || {});
   for (const name of EXPECTED_VIEWS) {
     if (!bundledViews.includes(name)) {

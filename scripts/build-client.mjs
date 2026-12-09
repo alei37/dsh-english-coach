@@ -257,6 +257,13 @@ ${availableViews.map((name) => `    if (typeof ${name} === 'function') TEST_VIEW
         data: {
           onDemand: typeof REAL_DATA_PATHS === 'object' && REAL_DATA_PATHS ? Object.keys(REAL_DATA_PATHS).length : 0,
         },
+        realData: {
+          seed: typeof RealDataSeed === 'function' ? RealDataSeed : null,
+          get: typeof RealDataGet === 'function' ? RealDataGet : null,
+        },
+        shadowing: {
+          prepare: typeof ShadowingPrepare === 'function' ? ShadowingPrepare : null,
+        },
       };
     }
 `;

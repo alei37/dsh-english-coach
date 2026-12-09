@@ -15,6 +15,11 @@ const REAL_DATA_PATHS = {
 const REAL_DATA_CACHE = {};
 const REAL_DATA_INFLIGHT = {};
 
+/** Test seam: preload a payload without a network round-trip. */
+function RealDataSeed(name, value) {
+  if (value && typeof value === 'object') REAL_DATA_CACHE[name] = value;
+}
+
 function RealDataGet(name) {
   const value = REAL_DATA_CACHE[name];
   return value === undefined ? null : value;
