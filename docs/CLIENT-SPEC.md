@@ -68,7 +68,7 @@
 ### 常量 / 语言 / 格式
 
 ```js
-TABS                        // [{id, zh, en}] 6 个 tab（原 10 个 tab 中写作/翻译/口语/模考已停用）（含 stats）
+TABS                        // [{id, zh, en}] 7 个 tab：总览/统计/词汇/听力/阅读/跟读/设置
 PANEL_ID                    // 'english-coach'
 NS                          // 'dsh-english-coach'
 API_BASE                    // '/english-coach/api'
@@ -265,7 +265,7 @@ AI 不可用（`ai.available === false`）时：不要调用 `/ai/*`；把 AI �
 - 提交前确认未答数量；`POST /reading/submit` → 顶部结果卡（correct/total、百分比、用时）、逐题解析列表、"查看参考译文"、重做。
 - 计时：`useTimer(minutes*60)` 展示在标题右侧；超时只提示不强制提交。
 - `kind` 不在三种内时兜底当 careful。
-- **真题阅读（client-only）**：数据来自构建期生成的 `src/client/parts/15-real-data.js`（`REAL_READING_DATA`，27 套 / 82 篇 Section）。`ReadingRealSections` 展开 `{section, paper}`；列表页顶部 `renderRealEntry()` 入口卡；`renderRealList/renderRealRunning/renderRealCloze/renderRealBlank/renderRealMatching/renderRealCareful/renderRealResult` 负责列表与作答；本地判分（cloze 10×3.55、matching 10×7.1、careful 5×14.2），历史写 `writeLocal('real-reading-history', {[sectionId]:{best,attempts,lastAt,lastScore,total,bestSeconds,lastSeconds}})`；**2026-11 增补：进入真题阅读后 wall-clock 自动计时**（`renderRealRunning` 右上角 `fmtClock(realElapsedSeconds)` + 建议用时，超时 `data-urgent` 变红；建议时限 cloze 480s / matching 600s / careful 540s；未交卷草稿 24h 内恢复时沿用 `startedAt` 接着计时、超过 6 小时则重置起算点），交卷时把秒数写回 result 与历史（`lastSeconds/bestSeconds`），结果页与列表显示本次/最快用时；不改 host、不联网。真题听力判分优先使用 `REAL_LISTENING_ANSWERS`（来源 alei37/dsh-cet6-tutor 的 Drhm1224 权威答案，14 套）。
+- **真题阅读（client-only）**：数据由 Host 的 `/english-coach/api/data/real-reading` 按需返回（`useRealData`/`RealDataGet`，27 套 / 82 篇 Section）。`ReadingRealSections()` 展开 `{section, paper}`；列表页顶部 `renderRealEntry()` 入口卡；`renderRealList/renderRealRunning/renderRealCloze/renderRealBlank/renderRealMatching/renderRealCareful/renderRealResult` 负责列表与作答；本地判分（cloze 10×3.55、matching 10×7.1、careful 5×14.2），历史经 `RealPracticeSaveReading` 写入 Host 的 `state.json.realPractice.reading`；**2026-11 增补：进入真题阅读后 wall-clock 自动计时**（`renderRealRunning` 右上角 `fmtClock(realElapsedSeconds)` + 建议用时，超时 `data-urgent` 变红；建议时限 cloze 480s / matching 600s / careful 540s；未交卷草稿 24h 内恢复时沿用 `startedAt` 接着计时、超过 6 小时则重置起算点），交卷时把秒数写回 result 与历史（`lastSeconds/bestSeconds`），结果页与列表显示本次/最快用时；不改 host、不联网。真题听力判分优先使用 Host 的 `/data/listening-answers` 合并清单（来源 alei37/dsh-cet6-tutor 的 Drhm1224 权威答案）。
 
 **每日精读流程（2026-11 增补）**：真题阅读列表顶部「今日阅读计划」Card（仔细阅读每天 1 篇、长篇匹配每 2 天 1 篇，按 `real-reading-history` 的 lastAt 计算；「本周精读」读 `real-reading-read`）→ 交卷后结果页「核对完成 · 精读全文」→ `renderRealStudy()` 精读页：左侧 `RichText`（`onWordAdded` 回调）逐句精读、右侧「本文生词」列表；`RichText` 通过 `richTextSentenceAt(selection)` 从选区所在段落截取原句，先写入查词卡 `lookup.context`，`POST /words/add` 时作为 `context`，并回调 `onWordAdded(word, context)`；精读词按 section 存 `real-reading-words:<sectionId>`，完成精读写 `real-reading-read[sectionId]=ts`；阅读页顶部「真题阅读」入口卡也显示今日任务并可直接开始。
 
@@ -322,4 +322,4 @@ AI 不可用（`ai.available === false`）时：不要调用 `/ai/*`；把 AI �
 
 ### 真题听力本地音频（2026-11 增补）
 
-`REAL_LISTENING_BANK`（由 `scripts/build-real-listening.mjs` 生成到 `src/client/parts/16-listening-data.js`）内联题库；音频默认走本地 Host 路由 `/english-coach/api/media/listening/<file>`（HTTP Range），本地文件缺失时自动回退 jsDelivr。线路 Segmented：`本地音频 / CDN 线路 / GitHub 直连`。
+听力题库由 Host 的 `/english-coach/api/data/listening-bank` 按需返回（`useRealData` 缓存）；音频默认走本地 Host 路由 `/english-coach/api/media/listening/<file>`（HTTP Range），本地文件缺失时自动回退 jsDelivr。线路 Segmented：`本地音频 / CDN 线路 / GitHub 直连`。

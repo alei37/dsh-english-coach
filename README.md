@@ -32,7 +32,7 @@ node scripts/build-shadowing-audio.mjs  # 124 句跟读标准发音（约 3.2MB�
 
 - **总览**：六级考试倒计时、今日任务、连续打卡、能力雷达、最近活动。
 - **统计**：学习总览（天数 / 分钟 / 复习量 / 新词量 / 近 7 天正确率）、7/30/90 天学习趋势柱状图、词汇掌握分布、技能练习进度、真题训练汇总（真题阅读 / 真题听力）、12 周学习热力图、最近 14 天每日明细。
-- **词汇**：ECDICT 离线词库查词（音标 / 释义 / 词频 / 词形变化 / 例句），一键加入生词本；FSRS 间隔复习队列，四档评分；**背新词时若生词本里没有新词，会按每日新词目标从 CET-6 词库按词频推荐候选词**（补满当日配额，评分后自动加入生词本）。
+- **词汇**：ECDICT 离线词库查词（音标 / 释义 / 词频 / 词形变化 / 例句），一键加入生词本；类 SM-2（FSRS-lite）间隔复习队列，四档评分；**背新词时若生词本里没有新词，会按每日新词目标从 CET-6 词库按词频推荐候选词**（补满当日配额，评分后自动加入生词本）。
 - **听力**：**真题听力**（公开题库 2019–2025，27 套真实考场音频 + 官方选项），按真实节奏整段播放、25 题按 248.5 分制本地判分、逐题核对与历史最佳；**考试模式**（题干默认不显示，问题在音频中朗读，卷面只留 A–D 选项，可一键显示题干）；CDN / GitHub 双线路加载。
 - **阅读**：**真题阅读**（2018–2025 年六级真题，内置 27 套 / 82 篇选词填空、长篇匹配、仔细阅读，离线可用、逐篇判分与历史最佳，成绩存本机）；**每日精读流程**（今日阅读计划：每天 1 篇仔细阅读、每 2 天 1 篇长篇匹配 → 交卷核对 → 一键「精读全文」划词查词，生词连同所在原句进入生词本，复习卡按句背词）；选中任意句子可请求 **AI 长难句精讲**（翻译 + 结构拆解 + 语法点）。
 - **跟读（影子练习）**：把中英对照演讲稿按句拆开，逐句「听标准发音 → 录音跟读 → 回放自己的录音 → 对比 → 重新录制」，支持 0.8x 慢速、自动标记完成、本地保存进度；**124 句标准发音已提前生成并缓存到本地（约 3.2MB），点开就播、不再等浏览器 TTS**。浏览器支持语音识别时还会给出词级「识别相似度」，不支持也不影响录音。
@@ -60,8 +60,6 @@ node scripts/build-shadowing-audio.mjs  # 124 句跟读标准发音（约 3.2MB�
 - **共享层升级**：面板外壳（玻璃质感 header、渐变品牌徽标、倒计时徽章、胶囊 tab、内容居中最大 1200px）、卡片 / 按钮 / 输入 / 标签 / 进度条 / 选项 / 弹窗 / Toast / 划词卡都在 `src/client/parts/40-ui.js` 的视觉刷新 CSS 中统一升级，全部 tab 同步生效。
 - **总览 Hero**：问候 + 今日计划 + 4 个今日指标 + 主 CTA + 今日完成度圆环，打开面板先看到「今天该干什么」。
 
-> 预览图（docs/preview-*.png）为「只保留真题」改造前生成的旧界面截图（当时含写作/翻译/口语/模考 tab），当前界面为 7 个 tab（含跟读），以实际页面为准。
-
 ## 数据与隐私
 
 - 学习数据只写入本机 `${DSH_HOME:-~/.dsh}/english-coach/state.json`，不上传；「统计」页读取的是同一份本地学习记录（`/data/export`），不额外收集数据。
@@ -71,8 +69,8 @@ node scripts/build-shadowing-audio.mjs  # 124 句跟读标准发音（约 3.2MB�
 - 词库来自开源 [ECDICT](https://github.com/skywind3000/ECDICT)（MIT），构建脚本 `scripts/build-words.mjs` 生成 `data/words.json`。
 - 练习题目只保留历年真题；生成类仿真材料已从插件中移除（相关数据文件保留为空集合，接口兼容）。
 - 「真题听力」题库与音频在构建期用 `scripts/build-real-listening.mjs` 从公开 GitHub 仓库 [astrbot_plugin_cet6](https://github.com/202704948-design/astrbot_plugin_cet6)（AGPL-3.0，用户本人参与贡献）下载到插件本地（`data/listening-audio/`，约 130MB），由 Host 本地路由提供，播放不依赖外网。题目与音频版权归原权利人，本项目仅作个人学习与研究使用，仓库不随附这些音频；本地文件缺失时会自动回退在线线路。
-- 「真题阅读」题库在构建期解析并内联进 client bundle（同一开源仓库，AGPL-3.0），运行时不联网；练习成绩只存本机 localStorage。
-- 「跟读」稿件来自本机 `data/shadowing-source.md`（用户提供的演讲稿），构建期解析为 `data/shadowing.json` 并内联进 client bundle；**标准发音在构建期用 Google Translate TTS 逐句预生成一次**，mp3 存 `data/listening-audio/sh-*.mp3`（124 句约 3.2MB），由插件本地媒体路由提供，不依赖浏览器 TTS、也不联网。这些 mp3 不进仓库，可用 `node scripts/build-shadowing-audio.mjs` 重新生成。录音只在浏览器当前页面会话中，不上传、不落盘；完成进度存本机 localStorage。
+- 「真题阅读」题库在构建期解析为 `data/real-reading.json`，由 Host 按需提供（`/english-coach/api/data/real-reading`，带 ETag），不进 client bundle；练习成绩写入 Host 的 `state.json.realPractice`。
+- 「跟读」稿件来自本机 `data/shadowing-source.md`（用户提供的演讲稿），构建期解析为 `data/shadowing.json`，由 Host 按需提供；**标准发音在构建期用 Google Translate TTS 逐句预生成一次**，mp3 存 `data/listening-audio/sh-*.mp3`（124 句约 3.2MB），由插件本地媒体路由提供，不依赖浏览器 TTS、也不联网。这些 mp3 不进仓库，可用 `node scripts/build-shadowing-audio.mjs` 重新生成。录音只在浏览器当前页面会话中，不上传、不落盘；完成进度写入 Host 的 `state.json.realPractice.shadowing`。
 - 「单词发音」首次朗读时由 Host 抓取一段短 mp3（有道/Google TTS 公开接口，仅取发音、不发送学习数据）并缓存在本机 `${DSH_HOME:-~/.dsh}/english-coach/word-audio/<word>.mp3`；之后离线秒开（队列内前 6 个词会提前预热）。抓取失败时自动回退浏览器朗读。只缓存实际复习/查过的词。
 
 ## 开发
@@ -80,8 +78,8 @@ node scripts/build-shadowing-audio.mjs  # 124 句跟读标准发音（约 3.2MB�
 ```bash
 node scripts/build-words.mjs      # 下载 ECDICT 并生成 data/words.json（一次性）
 node scripts/build-real-listening.mjs # 下载真题听力题库 + 27 个音频到 data/listening-audio/（一次性，音频约 123MB）
-node scripts/build-shadowing.mjs    # 从 data/shadowing-source.md 解析跟读逐句数据（生成 data/shadowing.json + parts/17-shadowing-data.js）
-node scripts/build-shadowing-audio.mjs # 为跟读每句预生成标准发音 mp3（data/listening-audio/sh-*.mp3 + data/shadowing-audio.json + parts/18-shadowing-audio.js）
+node scripts/build-shadowing.mjs    # 从 data/shadowing-source.md 解析跟读逐句数据（生成 data/shadowing.json）
+node scripts/build-shadowing-audio.mjs # 为跟读每句预生成标准发音 mp3（data/listening-audio/sh-*.mp3 + data/shadowing-audio.json）
 node scripts/build-client.mjs     # 由 src/client/parts/*.js + views/*.js 拼装 client.js
 node scripts/validate-content.mjs # 校验 data/*.json 练习题结构
 node scripts/test-host.mjs        # Host 半（store/srs/content/ai/routes/tools）离线单测
@@ -105,7 +103,7 @@ node scripts/smoke.mjs            # 对「已安装且正在运行」的插件�
 - 题库自带的答案字母损坏时（上游已知 3 套共 30 个 E–O 垃圾字母）改用另一份答案库；
 - 两份不一致的套次在列表里标「答案存疑」，成绩仅作参考。
 
-其中 10 套存在差异（共 170 题），另外 17 套（2019–2022 等）目前只有题库自带的答案可用。
+27 套中有 7 套存在答案差异（共 101 题），其余 20 套（2019–2022 等）只有题库自带的答案可用。
 
 ### 数据元数据审计
 
@@ -114,15 +112,15 @@ node scripts/smoke.mjs            # 对「已安装且正在运行」的插件�
 ### 真题听力数据源
 
 - 题库：`listening_questions_v3.json`（27 套，2019–2025，含 25 题答案与选项）；音频：`CET-6听力/*.mp3`（每套约 4.5–5MB）。
-- **本地优先**：运行一次 `node scripts/build-real-listening.mjs` 会把题库与 27 个音频文件下载到 `data/listening-bank.json` 与 `data/listening-audio/`（音频约 123MB），题库内联进 `client.js`，音频由 Host 通过 `/english-coach/api/media/listening/<file>` 以 HTTP Range 提供 ⇒ 播放不再依赖外网，且可拖进度。
+- **本地优先**：运行一次 `node scripts/build-real-listening.mjs` 会把题库与 27 个音频文件下载到 `data/listening-bank.json` 与 `data/listening-audio/`（音频约 123MB）；题库由 Host 按需返回（不内联进 `client.js`），音频由 Host 通过 `/english-coach/api/media/listening/<file>` 以 HTTP Range 提供 ⇒ 播放不再依赖外网，且可拖进度。
 - 在线兜底：若本地音频缺失（未下载/被删），播放器会提示并自动回退到 jsDelivr CDN；听力页仍可手动切换 `本地音频 / CDN 线路 / GitHub 直连`。
-- 判分：本地按六级听力权重计算 —— 第 1–15 题每题 7.1 分、第 16–25 题每题 14.2 分，满分 248.5；成绩与最佳记录只存本机 localStorage。
+- 判分：本地按六级听力权重计算 —— 第 1–15 题每题 7.1 分、第 16–25 题每题 14.2 分，满分 248.5；成绩与最佳记录写入 Host 的 `state.json.realPractice.listening`。
 - 真题没有逐句稿，因此听力模式为「整段听 + 做题 + 查单词（在交卷后的解析/阅读精读里查）+ 逐题核对」。
 
 ### 真题阅读数据源
-- 数据：`CET6_Perfect_Verified.json`（23 套 / 96 篇 Section 内容）与 `CET6_Answer.json`（44 套答案），构建期由 `scripts/build-real-reading.mjs` 解析为 `data/real-reading.json` 与 `src/client/parts/15-real-data.js`（内联进 `client.js`，运行时无需联网）。
+- 数据：`CET6_Perfect_Verified.json`（23 套 / 96 篇 Section 内容）与 `CET6_Answer.json`（44 套答案），构建期由 `scripts/build-real-reading.mjs` 解析为 `data/real-reading.json`，由 Host 按需返回（`ETag` + 内存缓存），不进 client bundle。
 - 覆盖：27 套 / **82 篇**（选词填空 20、长篇匹配 18、仔细阅读 44）；因原始 docx 抽取缺节，个别套题只含部分题型；`2023_03` 套无答案已跳过。
-- 判分：选词填空 10×3.55（满分 35.5）、长篇匹配 10×7.1（71）、仔细阅读 5×14.2（71），按六级阅读 248.5 分制折算；最佳成绩存本机 localStorage。
+- 判分：选词填空 10×3.55（满分 35.5）、长篇匹配 10×7.1（71）、仔细阅读 5×14.2（71），按六级阅读 248.5 分制折算；最佳成绩写入 Host 的 `state.json.realPractice.reading`。
 - 听力答案校正：构建脚本从 [dsh-cet6-tutor](https://github.com/alei37/dsh-cet6-tutor) 的 `src/host.js` 提取 Drhm1224 权威答案（14 套 2023_06–2025_12），真题听力判分优先使用。
 - 重新生成：`node scripts/build-real-reading.mjs`（加 `--force` 忽略缓存）。
 

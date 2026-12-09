@@ -5,11 +5,11 @@
 
 | 数据源 | 文件 | 来源 | 许可 |
 |---|---|---|---|
-| 真题听力题库 | `data/listening-bank.json`（内联 `src/client/parts/16-listening-data.js`） | `202704948-design/astrbot_plugin_cet6` | AGPL-3.0 |
+| 真题听力题库 | `data/listening-bank.json`（Host 按需返回） | `202704948-design/astrbot_plugin_cet6` | AGPL-3.0 |
 | 真题听力音频 | `data/listening-audio/cet6_*.mp3`（27 套 / 123.0 MB） | 同上 | AGPL-3.0 |
-| 真题听力答案（合并清单） | `data/listening-answers.json`（内联 `src/client/parts/19-listening-answers.js`） | 题库内联答案 + `Drhm1224/cet6-all-in-one`（经 `alei37/dsh-cet6-tutor` 的 `LISTENING_ANSWER_OVERRIDES`） | AGPL-3.0 |
-| 真题阅读 | `data/real-reading.json`（内联 `src/client/parts/15-real-data.js`） | `202704948-design/astrbot_plugin_cet6` | AGPL-3.0 |
-| 跟读讲稿 | `data/shadowing.json`（内联 `src/client/parts/17-shadowing-data.js`） | 用户自己的讲稿 `data/shadowing-source.md` | 自有 |
+| 真题听力答案（合并清单） | `data/listening-answers.json`（Host 按需返回） | 题库内联答案 + `Drhm1224/cet6-all-in-one`（经 `alei37/dsh-cet6-tutor` 的 `LISTENING_ANSWER_OVERRIDES`） | AGPL-3.0 |
+| 真题阅读 | `data/real-reading.json`（Host 按需返回） | `202704948-design/astrbot_plugin_cet6` | AGPL-3.0 |
+| 跟读讲稿 | `data/shadowing.json`（Host 按需返回） | 用户自己的讲稿 `data/shadowing-source.md` | 自有 |
 | 跟读标准音 | `data/listening-audio/sh-*.mp3`（124 段 / 3.2 MB）+ `data/shadowing-audio.json` | Google Translate TTS，构建期生成一次 | 仅个人学习 |
 
 ## 审计方法
@@ -24,7 +24,7 @@
 
 | 级别 | 问题 | 影响 | 处理 |
 |---|---|---|---|
-| P1 | 27 套中只有 10 套有第二份答案来源覆盖；重叠部分 170/250 题（68%）两套答案不一致 | 判分可能与官方答案不同 | 新增 `scripts/build-listening-answers.mjs` 合并两源：优先「与所展示选项同源」的题库答案，题库答案损坏时才回退外部答案；冲突套标记 `conflicting` 并在列表显示「答案存疑」徽标 |
+| P1 | 27 套中只有 7 套标为 conflicting，共 101 道题两套答案不一致 | 判分可能与官方答案不同 | 新增 `scripts/build-listening-answers.mjs` 合并两源：优先「与所展示选项同源」的题库答案，题库答案损坏时才回退外部答案；冲突套标记 `conflicting` 并在列表显示「答案存疑」徽标 |
 | P1 | 8 个选项文本混入后续 section / 阅读原文（如 “Section B Directions…”、“Part I Reading Comprehension…”），其中 3 个是正确答案所在选项 | 选项不可读 | 构建期按标记截断、超过 300 字符的选项丢弃 |
 | P1 | 2022_09_1 / 2020_09_1 共 73 处把字母 `t` 替换成了大写 `A`（debAe、stAes、progrAming…） | 单词拼写错误 | 构建期把词内大写 `A` 还原为 `t` |
 | P1 | 客户端入口卡用 `REAL_LISTENING_BANK.papers` 计数，而 bank 是 id→paper 对象 | 听力页显示「共 0 套」，真题入口不可见 | 改为 `ListeningRealBankPaperIds()` / `ListeningRealBankPaperCount()`，跳过 `_meta` 键 |
@@ -66,19 +66,20 @@
 ## 持续执行的校验
 
 ```bash
-node scripts/build-shadowing.mjs        # 解析讲稿 → data/shadowing.json + part 17
-node scripts/build-shadowing-audio.mjs  # 生成标准音 → data/shadowing-audio.json + part 18
-node scripts/build-real-listening.mjs   # 题库 + 音频 → data/listening-bank.json + part 16
-node scripts/build-real-reading.mjs     # 阅读真题 → data/real-reading.json + part 15
-node scripts/build-listening-answers.mjs# 合并听力答案 → data/listening-answers.json + part 19
+node scripts/build-shadowing.mjs        # 解析讲稿 → data/shadowing.json
+node scripts/build-shadowing-audio.mjs  # 生成标准音 → data/shadowing-audio.json
+node scripts/build-real-listening.mjs   # 题库 + 音频 → data/listening-bank.json
+node scripts/build-real-reading.mjs     # 阅读真题 → data/real-reading.json
+node scripts/build-listening-answers.mjs# 合并听力答案 → data/listening-answers.json
 node scripts/validate-content.mjs       # 内容闸门（全部真实数据源）
-node scripts/validate-real-data.mjs     # 逐文件体检
+node scripts/validate-real-data.mjs     # 逐文件体检（默认允许音频未下载）
+node scripts/validate-real-data.mjs --require-audio  # 完整离线环境强校验
 node scripts/build-client.mjs && node scripts/verify-client.mjs --strict
 ```
 
 ## 已知限制
 
-- 听力答案存在两个独立来源，10 套两者不一致（170 题），离线无法判定谁对；这些套次在界面上标记「答案存疑」，成绩仅作参考。
-- 17 套真题（2019–2022 等）没有第二份答案来源，只能使用题库自带答案。
+- 听力答案存在两个独立来源，7 套两者不一致（101 题），离线无法判定谁对；这些套次在界面上标记「答案存疑」，成绩仅作参考。
+- 20 套真题（2019–2022 等）没有标记冲突，只能使用题库自带答案。
 - 部分真题篇目因上游 docx 抽取丢号/缺节而无法解析，已在 `skipped` 中记录。
 - 跟读标准音由 Google Translate TTS 生成，语调偏平，不等同于真人录音。

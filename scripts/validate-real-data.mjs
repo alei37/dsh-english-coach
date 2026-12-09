@@ -15,6 +15,7 @@
  *   node scripts/validate-real-data.mjs            # human readable report
  *   node scripts/validate-real-data.mjs --json     # machine readable JSON
  *   node scripts/validate-real-data.mjs --strict   # warnings also fail the run
+ *   node scripts/validate-real-data.mjs --require-audio  # missing mp3s are errors
  *
  * Exit code is 1 when any error (or, with --strict, any warning) is found.
  */
@@ -30,10 +31,14 @@ const AUDIO_DIR = path.join(DATA, 'listening-audio');
 
 const JSON_OUT = process.argv.includes('--json');
 const STRICT = process.argv.includes('--strict');
+// Audio is a large optional download (127MB): default runs tolerate missing
+// mp3s and only report them; --require-audio makes a complete checkout strict.
+const REQUIRE_AUDIO = process.argv.includes('--require-audio');
 
 const errors = [];
 const warnings = [];
 const notes = [];
+const missingAudio = [];
 
 function error(code, message, where) {
   errors.push({ code, message, where: where || '' });
@@ -43,6 +48,10 @@ function warn(code, message, where) {
 }
 function note(code, message) {
   notes.push({ code, message });
+}
+function optionalAudio(code, message, where) {
+  missingAudio.push({ code, message, where: where || '' });
+  if (REQUIRE_AUDIO) error(code, message, where);
 }
 
 function readJson(rel) {
@@ -123,8 +132,8 @@ function auditListeningBank(bank) {
       if (typeof meta.mp3_file === 'string' && meta.mp3_file) {
         referencedAudio.add(meta.mp3_file);
         const exists = audioFiles.has(meta.mp3_file);
-        if (!exists) error('AUDIO_FILE_MISSING', `套次 ${id} 引用的音频 ${meta.mp3_file} 不在 data/listening-audio/`, where);
-        if (meta.has_mp3 !== exists) {
+        if (!exists) optionalAudio('AUDIO_FILE_MISSING', `套次 ${id} 引用的音频 ${meta.mp3_file} 未下载（可选，运行 build-real-listening.mjs 补齐）`, where);
+        if (meta.has_mp3 !== exists && !(exists === false && meta.has_mp3 === true)) {
           error('AUDIO_FLAG_MISMATCH', `套次 ${id} 的 meta.has_mp3=${meta.has_mp3} 与文件实际存在性(${exists})不符`, where);
         }
         if (!/^cet6_\d{4}_\d{2}_\d+\.mp3$/.test(meta.mp3_file)) {
@@ -541,7 +550,7 @@ function auditShadowing(script, manifest) {
       referenced.add(file);
       const abs = path.join(AUDIO_DIR, file);
       if (!fs.existsSync(abs)) {
-        error('SHADOWING_AUDIO_FILE_MISSING', `句子 ${id} 的音频文件 ${file} 不存在`, 'data/shadowing-audio.json');
+        optionalAudio('SHADOWING_AUDIO_FILE_MISSING', `句子 ${id} 的音频文件 ${file} 未下载（可选）`, 'data/shadowing-audio.json');
       } else if (fs.statSync(abs).size < 512) {
         error('SHADOWING_AUDIO_FILE_TOO_SMALL', `句子 ${id} 的音频文件 ${file} 体积过小`, 'data/shadowing-audio.json');
       }
@@ -577,7 +586,16 @@ function main() {
   };
 
   const ok = errors.length === 0 && (!STRICT || warnings.length === 0);
-  const report = { ok, strict: STRICT, errors, warnings, notes, summary };
+  const report = {
+    ok,
+    strict: STRICT,
+    requireAudio: REQUIRE_AUDIO,
+    audio: { required: REQUIRE_AUDIO, missing: missingAudio.length },
+    errors,
+    warnings,
+    notes,
+    summary,
+  };
 
   if (JSON_OUT) {
     console.log(JSON.stringify(report, null, 2));
@@ -585,6 +603,9 @@ function main() {
     console.log('真题数据体检报告');
     console.log('================');
     for (const item of notes) console.log(`  · ${item.message}`);
+    if (missingAudio.length > 0) {
+      console.log(`  · 可选音频缺失 ${missingAudio.length} 个：${REQUIRE_AUDIO ? '--require-audio 下视为错误' : '默认跳过（完整离线校验请加 --require-audio）'}`);
+    }
     console.log('');
     if (errors.length) {
       console.log(`错误 ${errors.length} 条：`);

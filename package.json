@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "CET-6 英语教练：真题听力/阅读 + 逐句跟读影子练习、ECDICT 查词 + FSRS 生词本复习、AI 精读辅助，全部内嵌在 DSH Web UI 侧栏面板里。",
+  "description": "CET-6 英语教练：真题听力/阅读 + 逐句跟读影子练习、ECDICT 查词 + 类 SM-2（FSRS-lite）生词本复习、AI 精读辅助，全部内嵌在 DSH Web UI 侧栏面板里。",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/alei37/dsh-english-coach.git"
