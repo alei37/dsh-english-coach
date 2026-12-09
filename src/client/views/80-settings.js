@@ -824,11 +824,10 @@ function SettingsView(props) {
   }
 
   function renderAboutCard() {
-    const realReadingPapers = (typeof REAL_READING_DATA === 'object' && REAL_READING_DATA && Array.isArray(REAL_READING_DATA.papers)) ? REAL_READING_DATA.papers.length : 0;
-    const realListeningPapers = (typeof REAL_LISTENING_BANK === 'object' && REAL_LISTENING_BANK && Array.isArray(REAL_LISTENING_BANK.papers)) ? REAL_LISTENING_BANK.papers.length : 0;
-    const realReadingSections = (typeof REAL_READING_DATA === 'object' && REAL_READING_DATA && Array.isArray(REAL_READING_DATA.papers))
-      ? REAL_READING_DATA.papers.reduce(function (sum, paper) { return sum + (Array.isArray(paper.sections) ? paper.sections.length : 0); }, 0)
-      : 0;
+    const realSummary = props.realSummary || {};
+    const realReadingPapers = Number(realSummary.readingPapers) || 0;
+    const realListeningPapers = Number(realSummary.listeningPapers) || 0;
+    const realReadingSections = Number(realSummary.readingSections) || 0;
     const content = [
       { key: 'real-sections', zh: '真题阅读', en: 'Past reading', unitZh: '篇', unitEn: 'passages', count: realReadingSections },
       { key: 'real-papers', zh: '真题套数', en: 'Past sets', unitZh: '套', unitEn: 'sets', count: realReadingPapers },

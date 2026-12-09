@@ -9,46 +9,54 @@ const SHADOWING_SCRIPT_ID = 'stocks-gambling-v3';
 const SHADOWING_RATE_KEY = 'shadowing-rate';
 const SHADOWING_SHOW_ZH_KEY = 'shadowing-show-zh';
 
-const SHADOWING_SECTION_META = (SHADOWING_SCRIPT.sections || []).map(function mapSection(section, sectionIndex) {
-  return {
-    id: section.id,
-    title: section.title,
-    time: section.time || '',
-    index: sectionIndex,
-    total: section.kind === 'qa' ? section.sentences.length : section.sentences.length,
-  };
-});
+let SHADOWING_SCRIPT = { sections: [], counts: {} };
+let SHADOWING_SECTION_META = [];
+let SHADOWING_UNITS = [];
+let SHADOWING_READY = false;
 
-const SHADOWING_UNITS = [];
-(SHADOWING_SCRIPT.sections || []).forEach(function flattenSection(section, sectionIndex) {
-  (section.sentences || []).forEach(function flattenSentence(sentence, sentenceIndex) {
-    SHADOWING_UNITS.push({
-      id: sentence.id,
-      en: sentence.en,
-      zh: sentence.zh || '',
-      zhAll: sentence.zhAll || '',
-      zhShared: sentence.zhShared === true,
-      notes: sentence.notes || [],
-      cues: sentence.cues || [],
-      words: sentence.words || String(sentence.en || '').split(/\s+/).filter(Boolean).length,
-      estimatedSeconds: sentence.estimatedSeconds || 0,
-      sectionId: section.id,
-      sectionTitle: section.title,
-      sectionTime: section.time || '',
-      sectionIndex,
-      indexInSection: sentenceIndex,
-      sectionTotal: (section.sentences || []).length,
+/** Build the per-sentence index from the Host payload (once). */
+function ShadowingPrepare(script) {
+  if (SHADOWING_READY || !script || !Array.isArray(script.sections)) return SHADOWING_READY;
+  SHADOWING_SCRIPT = script;
+  SHADOWING_SECTION_META = script.sections.map(function mapSection(section, sectionIndex) {
+    return {
+      id: section.id,
+      title: section.title,
+      time: section.time || '',
+      index: sectionIndex,
+      total: section.sentences.length,
+    };
+  });
+  SHADOWING_UNITS = [];
+  script.sections.forEach(function flattenSection(section, sectionIndex) {
+    (section.sentences || []).forEach(function flattenSentence(sentence, sentenceIndex) {
+      SHADOWING_UNITS.push({
+        id: sentence.id,
+        en: sentence.en,
+        zh: sentence.zh || '',
+        zhAll: sentence.zhAll || '',
+        zhShared: sentence.zhShared === true,
+        notes: sentence.notes || [],
+        cues: sentence.cues || [],
+        words: sentence.words || String(sentence.en || '').split(/\s+/).filter(Boolean).length,
+        estimatedSeconds: sentence.estimatedSeconds || 0,
+        sectionId: section.id,
+        sectionTitle: section.title,
+        sectionTime: section.time || '',
+        sectionIndex,
+        indexInSection: sentenceIndex,
+        sectionTotal: (section.sentences || []).length,
+      });
     });
   });
-});
-
-SHADOWING_UNITS.forEach(function attachNav(unit, index) {
-  unit.number = index + 1;
-  unit.prevId = index > 0 ? SHADOWING_UNITS[index - 1].id : '';
-  unit.nextId = index < SHADOWING_UNITS.length - 1 ? SHADOWING_UNITS[index + 1].id : '';
-});
-
-const SHADOWING_TOTAL_SENTENCES = SHADOWING_UNITS.length;
+  SHADOWING_UNITS.forEach(function attachNav(unit, index) {
+    unit.number = index + 1;
+    unit.prevId = index > 0 ? SHADOWING_UNITS[index - 1].id : '';
+    unit.nextId = index < SHADOWING_UNITS.length - 1 ? SHADOWING_UNITS[index + 1].id : '';
+  });
+  SHADOWING_READY = true;
+  return true;
+}
 
 function ShadowingUnitOf(id) {
   return SHADOWING_UNITS.find(function findUnit(unit) {
@@ -133,8 +141,9 @@ const SHADOWING_AUDIO_MEDIA_BASE = API_BASE + '/media/listening/';
 /** URLs of the pre-generated standard-pronunciation MP3s for a sentence, or null. */
 function ShadowingLocalAudioUrls(unitId) {
   try {
-    if (typeof SHADOWING_AUDIO === 'undefined' || !SHADOWING_AUDIO || !SHADOWING_AUDIO.units) return null;
-    const entry = SHADOWING_AUDIO.units[unitId];
+    const audio = RealDataGet('shadowingAudio');
+    if (!audio || !audio.units) return null;
+    const entry = audio.units[unitId];
     if (!entry || !Array.isArray(entry.parts) || entry.parts.length === 0) return null;
     return entry.parts.map(function toAudioUrl(part) {
       return SHADOWING_AUDIO_MEDIA_BASE + encodeURIComponent(String(part));
@@ -167,6 +176,19 @@ function ShadowingView(props) {
   const [recognitionActive, setRecognitionActive] = React.useState(false);
   const [clips, setClips] = React.useState({});
   const [message, setMessage] = React.useState('');
+
+  // The script and pre-generated audio are fetched from the Host on first use.
+  const scriptRequest = useRealData('shadowing');
+  const [ready, setReady] = React.useState(SHADOWING_READY);
+  useRealData('shadowingAudio');
+  React.useEffect(function prepareShadowingScript() {
+    if (ready || !scriptRequest.data) return;
+    if (!ShadowingPrepare(scriptRequest.data)) return;
+    setDone(ShadowingDoneRead());
+    setCurrentId(SHADOWING_UNITS.length > 0 ? SHADOWING_UNITS[0].id : '');
+    setExpandedSectionId(SHADOWING_SECTION_META.length > 0 ? SHADOWING_SECTION_META[0].id : '');
+    setReady(true);
+  }, [scriptRequest.data, ready]);
 
   const mountedRef = React.useRef(true);
   const recorderRef = React.useRef(null);
@@ -251,7 +273,7 @@ function ShadowingView(props) {
   const unit = ShadowingUnitOf(currentId) || (SHADOWING_UNITS.length > 0 ? SHADOWING_UNITS[0] : null);
   const clip = unit ? clips[unit.id] : null;
   const doneCount = done.size;
-  const progressPercent = SHADOWING_TOTAL_SENTENCES > 0 ? Math.round((doneCount / SHADOWING_TOTAL_SENTENCES) * 100) : 0;
+  const progressPercent = SHADOWING_UNITS.length > 0 ? Math.round((doneCount / SHADOWING_UNITS.length) * 100) : 0;
 
   function stopStandardAudio() {
     if (standardAudioRef.current) {
@@ -659,6 +681,10 @@ function ShadowingView(props) {
     };
   }, [unit, playingMine, recording, rate, showZh, clips, done]);
 
+  if (!ready) {
+    return h('div', null, h(Loading, { label: L('正在加载跟读稿…', 'Loading the shadowing script…'), rows: 3 }));
+  }
+
   if (!unit) {
     return h('div', null, h(Empty, { icon: 'mic', title: L('还没有演讲稿', 'No script yet'), desc: L('运行 node scripts/build-shadowing.mjs 生成跟读数据', 'Run the build script to generate data') }));
   }
@@ -670,14 +696,14 @@ function ShadowingView(props) {
         h('div', { className: 'ec-shadow-title' }, SHADOWING_SCRIPT.title),
         h('div', { className: 'ec-shadow-sub' },
           (SHADOWING_SCRIPT.subtitle || L('中英对照演讲稿', 'Bilingual speech draft')) + ' · ' +
-            SHADOWING_SECTION_META.length + ' 段 · ' + SHADOWING_TOTAL_SENTENCES + ' 句 · 约 ' +
+            SHADOWING_SECTION_META.length + ' 段 · ' + SHADOWING_UNITS.length + ' 句 · 约 ' +
             (SHADOWING_SCRIPT.counts && SHADOWING_SCRIPT.counts.estimatedMinutes ? SHADOWING_SCRIPT.counts.estimatedMinutes : '10') + ' 分钟'),
       ),
       h('div', { className: 'ec-shadow-progress' },
         h('div', { className: 'ec-shadow-progress-top' },
-          h('div', null, h('span', { className: 'ec-shadow-progress-num' }, doneCount), h('span', { className: 'ec-shadow-progress-total' }, ' / ' + SHADOWING_TOTAL_SENTENCES + ' 句完成')),
+          h('div', null, h('span', { className: 'ec-shadow-progress-num' }, doneCount), h('span', { className: 'ec-shadow-progress-total' }, ' / ' + SHADOWING_UNITS.length + ' 句完成')),
           h('div', { className: 'ec-shadow-progress-pct' }, progressPercent + '%')),
-        h(ProgressBar, { value: doneCount, total: SHADOWING_TOTAL_SENTENCES, tone: progressPercent >= 100 ? 'ok' : 'brand' }),
+        h(ProgressBar, { value: doneCount, total: SHADOWING_UNITS.length, tone: progressPercent >= 100 ? 'ok' : 'brand' }),
         h('div', { className: 'ec-shadow-toolbar' },
           h(Segmented, {
             options: [{ value: 0.8, label: '慢速 0.8x' }, { value: 1, label: '正常 1.0x' }],
@@ -697,7 +723,7 @@ function ShadowingView(props) {
     return h(Card, { className: 'ec-shadow-current' },
       h('div', { className: 'ec-shadow-current-head' },
         h('div', { className: 'ec-shadow-current-meta' },
-          h(Pill, { tone: 'brand' }, L('第 ' + unit.number + ' / ' + SHADOWING_TOTAL_SENTENCES + ' 句', 'Sentence ' + unit.number + ' of ' + SHADOWING_TOTAL_SENTENCES)),
+          h(Pill, { tone: 'brand' }, L('第 ' + unit.number + ' / ' + SHADOWING_UNITS.length + ' 句', 'Sentence ' + unit.number + ' of ' + SHADOWING_UNITS.length)),
           h('span', { className: 'ec-small ec-muted' }, unit.sectionTitle + (unit.sectionTime ? ' · ' + unit.sectionTime : '')),
         ),
         h('div', { className: 'ec-shadow-current-actions' },

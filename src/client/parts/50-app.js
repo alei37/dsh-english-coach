@@ -264,7 +264,6 @@ function App(props) {
     stats: (bootstrap && bootstrap.stats) || null,
     profile: (bootstrap && bootstrap.profile) || null,
     settings: (bootstrap && bootstrap.settings) || {},
-    contentSummary: (bootstrap && bootstrap.contentSummary) || {},
     wordsInfo: (bootstrap && bootstrap.words) || { total: 0, counts: {} },
     ai: (bootstrap && bootstrap.ai) || { available: false, model: '' },
     today: (bootstrap && bootstrap.today) || ymd(new Date()),

@@ -450,6 +450,7 @@ test('store: 默认状态形状完整', () => {
   assert.deepEqual(store.state.streak, { current: 0, best: 0, lastActiveDate: null });
   assert.deepEqual(store.state.practice, { reading: {}, listening: {}, writing: {}, translation: {}, speaking: {} });
   assert.deepEqual(store.state.exam, { history: [] });
+  assert.deepEqual(store.state.realPractice, { reading: {}, listening: {}, shadowing: {}, intensiveRead: {}, migratedAt: null });
   assert.equal(store.state.settings.showTranslation, true);
   assert.equal(store.today(), dayKey(0));
 });
@@ -675,14 +676,15 @@ test('srs: stats 字段齐全且数值自洽', () => {
 
 test('content: 缺失/损坏文件时容错不抛异常', () => {
   const dir = tmpDir('content-bad');
-  fs.writeFileSync(path.join(dir, 'reading-careful.json'), '{ broken json');
+  fs.writeFileSync(path.join(dir, 'real-reading.json'), '{ broken json');
   const tolerant = createContent(dir);
-  assert.deepEqual(tolerant.summary(), { reading: 0, listening: 0, writing: 0, translation: 0, speaking: 0, exam: 0 });
-  assert.deepEqual(tolerant.reading.list(), []);
-  assert.equal(tolerant.reading.get('rc-01'), null);
-  assert.equal(tolerant.exam.get('exam-1'), null);
+  const summary = tolerant.summary();
+  assert.equal(summary.readingPapers, 0);
+  assert.equal(summary.listeningPapers, 0);
+  assert.equal(tolerant.realReading(), null);
+  assert.equal(tolerant.shadowing(), null);
   const result = tolerant.validate();
-  assert.equal(typeof result.ok, 'boolean');
+  assert.equal(result.ok, false);
   assert.ok(result.warnings.length > 0, '应记录 warning');
   assert.ok(Array.isArray(result.errors));
   assert.ok(Array.isArray(tolerant.warnings()));
@@ -707,6 +709,10 @@ test('content: 真实 data/*.json 校验（缺失时打印 warning 并跳过）'
     for (const error of result.errors.slice(0, 20)) console.error(`       - ${error}`);
   }
   assert.equal(result.ok, true, `content.validate() 失败（${result.errors.length} 个错误）`);
+  assert.ok(summary.readingPapers >= 10);
+  assert.ok(summary.readingSections >= 60);
+  assert.ok(summary.listeningPapers >= 20);
+  assert.ok(summary.shadowingSentences >= 100);
 });
 
 // ============================================================
@@ -880,7 +886,8 @@ test('routes: GET /bootstrap 返回完整数据和 JSON 响应头', async () => 
   assert.equal(data.today, dayKey(0));
   assert.ok(Array.isArray(data.tabs));
   assert.ok(data.stats && typeof data.stats.totalWords === 'number');
-  assert.equal(data.contentSummary.reading, 3);
+  assert.equal(data.realSummary.readingPapers, 1);
+  assert.equal(data.realSummary.listeningPapers, 1);
   assert.equal(data.profile.targetScore, 500);
   assert.equal(data.exam.date, routeStore.state.profile.examDate);
 });
@@ -936,6 +943,26 @@ test('routes: POST /words/audio-prefetch 返回批量预热结果', async () => 
   assert.equal(res.json.data.available, true);
   assert.equal(res.json.data.requested, 2);
   assert.equal(res.json.data.cached, 1);
+});
+
+test('routes: 真题数据按需返回并支持 ETag 304', async () => {
+  const first = await callJson(handler, 'GET', '/data/real-reading');
+  assert.equal(first.status, 200);
+  assert.ok(first.headers.etag, 'data response should carry an ETag');
+  assert.equal(first.json.ok, true);
+  assert.ok(first.json.data.papers.length >= 1);
+  const req = makeReq('GET', '/english-coach/api/data/real-reading');
+  req.headers['if-none-match'] = first.headers.etag;
+  const res = makeRes();
+  await handler(req, res);
+  assert.equal(res.statusCode, 304);
+  assert.equal(res.body, '');
+  const manifest = await callJson(handler, 'GET', '/data/listening-answers');
+  assert.equal(manifest.status, 200);
+  assert.equal(typeof manifest.json.data, 'object');
+  const missing = await callJson(handler, 'GET', '/data/nope');
+  assert.equal(missing.status, 404);
+  assert.equal(missing.json.error.code, 'NOT_FOUND');
 });
 
 test('routes: GET /health', async () => {
@@ -1074,80 +1101,6 @@ test('routes: 空生词本时新词队列给出词库推荐，评分自动加入
   }
 });
 
-test('routes: GET /reading/:id 保留答案与解析', async () => {
-  const res = await callJson(handler, 'GET', '/reading/rc-test');
-  assert.equal(res.status, 200);
-  assert.equal(res.json.data.kind, 'careful');
-  assert.equal(res.json.data.questions.length, 5);
-  assert.equal(res.json.data.questions[0].answer, 'ABCDABCD'[1]);
-  assert.ok(res.json.data.questions[0].explanation);
-  assert.equal(res.json.data.record, null);
-  const missing = await callJson(handler, 'GET', '/reading/nope');
-  assert.equal(missing.status, 404);
-});
-
-test('routes: POST /reading/submit 判分 + 记录 + 活动', async () => {
-  const answers = {
-    'rc-test-q1': 'B',
-    'rc-test-q2': 'C',
-    'rc-test-q3': 'D',
-    'rc-test-q4': 'A',
-    'rc-test-q5': 'B',
-  };
-  const res = await callJson(handler, 'POST', '/reading/submit', { id: 'rc-test', answers, seconds: 300 });
-  assert.equal(res.status, 200);
-  assert.equal(res.json.data.total, 5);
-  assert.equal(res.json.data.correct, 5);
-  assert.equal(res.json.data.score, 100);
-  assert.equal(res.json.data.details.length, 5);
-  assert.equal(res.json.data.details[0].qid, 'rc-test-q1');
-  assert.equal(res.json.data.details[0].correct, true);
-  assert.equal(res.json.data.details[0].your, 'B');
-  assert.ok(res.json.data.details[0].answer);
-  assert.ok(res.json.data.details[0].explanation);
-  assert.equal(res.json.data.record.attempts, 1);
-  assert.equal(res.json.data.record.bestCorrect, 5);
-  assert.equal(routeStore.state.practice.reading['rc-test'].bestCorrect, 5);
-  const partial = await callJson(handler, 'POST', '/reading/submit', { id: 'rc-test', answers: { 'rc-test-q1': 'B' }, seconds: 60 });
-  assert.equal(partial.json.data.correct, 1, '只答对 q1');
-  assert.equal(partial.json.data.score, 20);
-  assert.equal(partial.json.data.record.attempts, 2);
-});
-
-test('routes: 模考 start/submit（含 wire key 约定）与历史', async () => {
-  const start = await callJson(handler, 'POST', '/exam/start', { paperId: 'exam-test' });
-  assert.equal(start.status, 200);
-  assert.equal(start.json.data.id, 'exam-test');
-  assert.equal(start.json.data.sections.writing.sampleEssay, undefined, '卷面不得下发范文');
-  assert.equal(start.json.data.sections.reading.careful[0].questions[0].answer, undefined, '卷面不得下发答案');
-  assert.equal(start.json.data.sections.reading.careful[0].questions[0].explanation, undefined);
-  assert.ok(start.json.data.sections.listening.sets[0].script.length > 0);
-  assert.equal(start.json.data.sections.translation.referenceEn, undefined);
-  const submit = await callJson(handler, 'POST', '/exam/submit', {
-    paperId: 'exam-test',
-    answers: {
-      writingText: 'Testing is important. It helps us learn. We should test often. '.repeat(20),
-      translationText: 'Chinese tea culture has a long history in China. '.repeat(8),
-      listening: { 'l-test-q1': 'B', 'l-test-q2': 'C', 'l-test-q3': 'D', 'l-test-q4': 'A' },
-      reading: { 'rc-test-q1': 'B', 'rc-test-q2': 'C', 'rc-test-q3': 'D', 'rc-test-q4': 'A', 'rc-test-q5': 'B' },
-    },
-    seconds: 1800,
-  });
-  assert.equal(submit.status, 200);
-  const data = submit.json.data;
-  assert.equal(typeof data.total, 'number');
-  assert.equal(data.sections.listening, 4);
-  assert.equal(data.sections.reading, 5);
-  assert.equal(data.details.reading.length, 5);
-  assert.equal(data.details.reading[0].qid, 'rc-test-q1');
-  assert.ok(data.scaled.writing >= 0);
-  assert.ok(data.historyItem.id.startsWith('exam-'));
-  assert.equal(data.total, Math.round(data.scaled.writing + data.scaled.translation + data.scaled.listening + data.scaled.reading));
-  const history = await callJson(handler, 'GET', '/exam/history');
-  assert.equal(history.json.data.items.length, 1);
-  assert.equal(history.json.data.items[0].total, data.total);
-});
-
 test('routes: GET /stats /activity /settings /data/export', async () => {
   const stats = await callJson(handler, 'GET', '/stats');
   assert.equal(stats.status, 200);
@@ -1187,8 +1140,6 @@ test('routes: 404 / 405 / BAD_JSON / AI 503', async () => {
   assert.equal(aiWord.status, 503);
   assert.equal(aiWord.json.error.code, 'AI_UNAVAILABLE');
 
-  const noPaper = await callJson(handler, 'POST', '/exam/start', {});
-  assert.equal(noPaper.status, 200, '有模考卷时随机抽卷');
 });
 
 test('routes: /data/import 与 /data/reset', async () => {
@@ -1206,21 +1157,6 @@ test('routes: /data/import 与 /data/reset', async () => {
   assert.equal(new Date(routeStore.state.profile.examDate + 'T12:00:00').getDay(), 6, '默认考试日期应为周六');
 });
 
-
-test('routes: POST /listening/submit 判分', async () => {
-  const res = await callJson(handler, 'POST', '/listening/submit', {
-    id: 'l-test',
-    answers: { 'l-test-q1': 'B', 'l-test-q2': 'C', 'l-test-q3': 'D', 'l-test-q4': 'A' },
-    seconds: 240,
-  });
-  assert.equal(res.status, 200);
-  assert.equal(res.json.data.total, 4);
-  assert.equal(res.json.data.correct, 4);
-  assert.equal(res.json.data.score, 100);
-  assert.equal(res.json.data.record.bestCorrect, 4);
-  assert.equal(res.json.data.record.lastSeconds, undefined, '听力记录不含 lastSeconds');
-  assert.equal(routeStore.state.practice.listening['l-test'].bestCorrect, 4);
-});
 
 test('routes: 真题记录写入 realPractice 并生成统计与活动', async () => {
   const dir = tmpDir('real-practice');
@@ -1282,67 +1218,6 @@ test('routes: 真题记录写入 realPractice 并生成统计与活动', async (
   }
 });
 
-test('routes: cloze/matching 单组练习用序号 1..10 判分', async () => {
-  const clozeAnswers = Object.fromEntries('ABCDEFGHIJ'.split('').map((letter, index) => [String(index + 1), letter]));
-  const cloze = await callJson(handler, 'POST', '/reading/submit', { id: 'rz-test', answers: clozeAnswers, seconds: 120 });
-  assert.equal(cloze.status, 200);
-  assert.equal(cloze.json.data.total, 10);
-  assert.equal(cloze.json.data.correct, 10);
-  assert.equal(cloze.json.data.details[0].qid, '1');
-  assert.equal(cloze.json.data.details[0].answer, 'A');
-  const matching = await callJson(handler, 'POST', '/reading/submit', { id: 'rm-test', answers: clozeAnswers, seconds: 300 });
-  assert.equal(matching.status, 200);
-  assert.equal(matching.json.data.correct, 10);
-  assert.equal(matching.json.data.details[9].qid, '10');
-  assert.equal(matching.json.data.details[9].your, 'J');
-});
-
-test('routes: writing/translation submit 无 AI 时 feedback=null + 本地统计', async () => {
-  const essay = 'Testing is very important for students. It helps them learn new knowledge and find their weaknesses. We should test ourselves often.';
-  const writing = await callJson(handler, 'POST', '/writing/submit', { id: 'w-test', text: essay, seconds: 900 });
-  assert.equal(writing.status, 200);
-  assert.equal(writing.json.data.feedback, null);
-  assert.equal(writing.json.data.ai, false);
-  assert.equal(typeof writing.json.data.local.words, 'number');
-  assert.equal(writing.json.data.local.words, essay.split(/\s+/).length);
-  assert.equal(writing.json.data.local.chars, essay.length);
-  assert.ok(writing.json.data.local.sentences >= 2);
-  assert.equal(writing.json.data.record.lastText, essay);
-  assert.ok(routeStore.state.practice.writing['w-test']);
-
-  const cn = '中国茶文化历史悠久，深受人们喜爱。';
-  const translation = await callJson(handler, 'POST', '/translation/submit', { id: 't-test', text: 'Chinese tea culture has a long history.', seconds: 1200 });
-  assert.equal(translation.status, 200);
-  assert.equal(translation.json.data.feedback, null);
-  assert.equal(translation.json.data.ai, false);
-  assert.equal(translation.json.data.local.words, 7);
-  assert.equal(typeof translation.json.data.local.chars, 'number');
-  assert.ok(cn.length > 0);
-});
-
-test('routes: 混合模考 cloze/matching wire key 约定（passageId:n）', async () => {
-  const start = await callJson(handler, 'POST', '/exam/start', { paperId: 'exam-mix' });
-  assert.equal(start.status, 200);
-  const sections = start.json.data.sections;
-  assert.equal(sections.reading.careful.length, 0);
-  assert.equal(sections.reading.cloze.length, 1);
-  assert.equal(sections.reading.matching.length, 1);
-  assert.deepEqual(sections.reading.cloze[0].blanks[0], { n: 1 }, '卷面 cloze 只保留空号');
-  assert.equal(sections.reading.matching[0].statements[0].answer, undefined, '卷面不下发匹配答案');
-  const reading = {};
-  for (const letter of 'ABCDEFGHIJ') {
-    reading[`rz-test:${'ABCDEFGHIJ'.indexOf(letter) + 1}`] = letter;
-    reading[`rm-test:${'ABCDEFGHIJ'.indexOf(letter) + 1}`] = letter;
-  }
-  const submit = await callJson(handler, 'POST', '/exam/submit', { paperId: 'exam-mix', answers: { reading, listening: {}, writingText: 'A short essay about tests. '.repeat(8), translationText: 'Chinese tea culture has a long history. '.repeat(6) }, seconds: 900 });
-  assert.equal(submit.status, 200);
-  assert.equal(submit.json.data.sections.reading, 20);
-  assert.equal(submit.json.data.details.reading.length, 20);
-  const qids = submit.json.data.details.reading.map((detail) => detail.qid);
-  assert.ok(qids.includes('rz-test:1'));
-  assert.ok(qids.includes('rm-test:10'));
-});
-
 // ============================================================
 // 5b. routes with AI
 // ============================================================
@@ -1357,18 +1232,9 @@ const wordDetailPayload = {
   collocations: ['abandon hope'],
   mnemonic: 'a+band+on',
 };
-const writingFeedbackPayload = {
-  score: 11,
-  dimensions: { content: 12, organization: 11, language: 10 },
-  errors: [{ original: 'He go', corrected: 'He goes', reason: '主谓一致' }],
-  upgrades: [],
-  highlights: ['结构清晰'],
-  summary: '整体不错。',
-  nextSteps: ['注意主谓一致'],
-};
-const aiLlm = makeFakeLlm([JSON.stringify(wordDetailPayload), JSON.stringify(writingFeedbackPayload), JSON.stringify(writingFeedbackPayload)]);
+const aiLlm = makeFakeLlm([JSON.stringify(wordDetailPayload)]);
 const aiModule = createAi({ llm: aiLlm, agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek', model: 'deepseek-chat' }) } });
-const disposeAiRoutes = registerRoutes({
+registerRoutes({
   webServer: aiWebServer,
   store: aiStore,
   words: fakeWords,
@@ -1388,33 +1254,6 @@ test('routes(AI): bootstrap 报告 AI 可用，/ai/word 返回讲解', async () 
   assert.equal(word.json.data.meaning, 'v. 放弃');
   assert.equal(word.json.data.examples[0].en, 'He abandoned the plan.');
   assert.equal(aiLlm.calls.length, 1);
-});
-
-test('routes(AI): writing/submit 返回 AI 批改 + 记录 + /ai/grade', async () => {
-  const essay = 'Testing is important. He go to school every day. We should learn from tests. '.repeat(5);
-  const writing = await callJson(aiHandler, 'POST', '/writing/submit', { id: 'w-test', text: essay, seconds: 900 });
-  assert.equal(writing.status, 200);
-  assert.equal(writing.json.data.ai, true);
-  assert.equal(writing.json.data.feedback.score, 11);
-  assert.equal(writing.json.data.feedback.band, 'B');
-  assert.equal(writing.json.data.feedback.errors[0].corrected, 'He goes');
-  assert.equal(writing.json.data.record.lastScore, 11);
-  assert.equal(writing.json.data.record.band, 'B');
-  assert.equal(aiStore.state.practice.writing['w-test'].lastScore, 11);
-  const graded = await callJson(aiHandler, 'POST', '/ai/grade', { kind: 'writing', text: essay });
-  assert.equal(graded.status, 200);
-  assert.equal(graded.json.data.band, 'B');
-  assert.equal(aiLlm.calls.length, 3);
-});
-
-test('routes(AI): /ai/grade 缺文本 400；注销后清理', async () => {
-  const bad = await callJson(aiHandler, 'POST', '/ai/grade', { kind: 'writing' });
-  assert.equal(bad.status, 400);
-  assert.equal(bad.json.error.code, 'BAD_REQUEST');
-  const badKind = await callJson(aiHandler, 'POST', '/ai/grade', { kind: 'listening', text: 'x' });
-  assert.equal(badKind.status, 400);
-  disposeAiRoutes();
-  assert.equal(aiWebServer.registered.length, 0);
 });
 
 // ============================================================

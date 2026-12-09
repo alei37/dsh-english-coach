@@ -2,11 +2,7 @@
  *
  * Sources concatenated by scripts/build-client.mjs:
  *   parts/10-shared.js
- *   parts/15-real-data.js
- *   parts/16-listening-data.js
- *   parts/17-shadowing-data.js
- *   parts/18-shadowing-audio.js
- *   parts/19-listening-answers.js
+ *   parts/12-real-data.js
  *   parts/20-api.js
  *   parts/25-real-practice.js
  *   parts/30-hooks.js
@@ -21,7 +17,7 @@
  *   views/65-shadowing.js
  *   views/80-settings.js
  *
- * Built at 2026-12-09T14:16:18.696Z
+ * Built at 2026-12-09T14:39:14.164Z
  */
 
 window.__ModuleLoader__.load({
@@ -30,27 +26,18 @@ window.__ModuleLoader__.load({
     'use strict';
     const React = require('react');
     const h = React.createElement;
-    const BUILD_ID = "2026-12-09T14:16:18.696Z";
+    const BUILD_ID = "2026-12-09T14:39:14.164Z";
     try { window.__dshEnglishCoachBuild = BUILD_ID; } catch (error) {}
 
     // ===== parts/10-shared.js ================================================
-// ===== shared constants, locale state, formatting, base stylesheet =====
-// Everything below lives inside the single Client factory closure, so plain
-// top-level const/function declarations are shared by all other sources.
-// Naming rule: shared helpers use short generic names; each view must prefix
-// its own top-level identifiers with the view name (Vocab…, Reading…, …).
-
 const NS = 'dsh-english-coach';
 const PANEL_ID = 'english-coach';
 const PANEL_ORDER = 24; // sidebar order: after remote-monitor (20)
 const API_BASE = '/english-coach/api';
-
-// Word pronunciation audio cached by the host (fetched once, then served locally).
 function wordAudioUrl(word) {
   return API_BASE + '/word-audio/' + encodeURIComponent(String(word || '').trim().toLowerCase());
 }
 const PANEL_HASH = '#english-coach';
-
 const MESSAGES = {
   en: {
     panel: 'English Coach',
@@ -59,8 +46,6 @@ const MESSAGES = {
     panel: '英语教练',
   },
 };
-
-
 /** 内置离线推荐词（ECDICT CET-6 词频靠前、含 collins/oxford 标注），宿主为新版本时优先用服务端推荐。 */
 const OFFLINE_CET6_WORDS = [
   ['environmental', "in.vaiәrәn'mentәl", "a. 周围的, 环境的\\n[经] 环境的, 环保的"],
@@ -112,7 +97,6 @@ const OFFLINE_CET6_WORDS = [
   ['coalition', ".kәuә'liʃәn", "n. 结合体, 结合, 联合\\n[经] 联合, 联盟"],
   ['symptom', "'simptәm", "n. 症状, 征候, 征兆\\n[医] 症状"],
 ];
-
 const TABS = [
   { id: 'dashboard', zh: '总览', en: 'Overview' },
   { id: 'stats', zh: '统计', en: 'Stats' },
@@ -122,20 +106,12 @@ const TABS = [
   { id: 'shadowing', zh: '跟读', en: 'Shadowing' },
   { id: 'settings', zh: '设置', en: 'Settings' },
 ];
-
 /** Stylesheet chunks contributed by every source file, inserted once on mount. */
 const CSS_CHUNKS = [];
-
-// ---------------------------------------------------------------------------
-// Locale
-// ---------------------------------------------------------------------------
-
 let activeLocaleId = 'zh';
-
 function setActiveLocale(localeId) {
   activeLocaleId = localeId === 'en' ? 'en' : 'zh';
 }
-
 function currentLocaleId(locale) {
   try {
     const snapshot = locale.getSnapshot();
@@ -144,12 +120,10 @@ function currentLocaleId(locale) {
     return 'zh';
   }
 }
-
 /** Pick the Chinese or English string for the active locale. */
 function L(zh, en) {
   return activeLocaleId === 'en' ? en : zh;
 }
-
 /** Re-render on locale dictionary/language changes (uSES over the locale face). */
 function useLocaleRevision(locale) {
   const subscribe = React.useCallback((onChange) => {
@@ -168,19 +142,12 @@ function useLocaleRevision(locale) {
   }, [locale]);
   return React.useSyncExternalStore(subscribe, getRevision, () => 0);
 }
-
-// ---------------------------------------------------------------------------
-// Formatting helpers
-// ---------------------------------------------------------------------------
-
 const pad2 = (value) => String(value).padStart(2, '0');
-
 /** Local-time YYYY-MM-DD. */
 function ymd(date) {
   const value = date instanceof Date ? date : new Date(date);
   return `${value.getFullYear()}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}`;
 }
-
 function fmtDate(iso, withYear) {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -189,14 +156,12 @@ function fmtDate(iso, withYear) {
     ? `${date.getFullYear()}/${pad2(date.getMonth() + 1)}/${pad2(date.getDate())}`
     : `${pad2(date.getMonth() + 1)}/${pad2(date.getDate())}`;
 }
-
 function fmtDateTime(iso) {
   if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
   return `${fmtDate(iso, true)} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
-
 function daysBetween(fromIso, toIso) {
   const from = new Date(fromIso);
   const to = new Date(toIso);
@@ -205,7 +170,6 @@ function daysBetween(fromIso, toIso) {
   const end = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
   return Math.round((end - start) / 86400000);
 }
-
 /** mm:ss or h:mm:ss for timers. */
 function fmtClock(totalSeconds) {
   const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
@@ -214,7 +178,6 @@ function fmtClock(totalSeconds) {
   if (hours > 0) return `${hours}:${pad2(minutes)}:${pad2(seconds % 60)}`;
   return `${pad2(minutes)}:${pad2(seconds % 60)}`;
 }
-
 function fmtDuration(totalSeconds) {
   const seconds = Math.max(0, Math.round(Number(totalSeconds) || 0));
   const minutes = Math.floor(seconds / 60);
@@ -222,34 +185,24 @@ function fmtDuration(totalSeconds) {
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
-
 function clampNumber(value, min, max) {
   const number = Number(value);
   if (!Number.isFinite(number)) return min;
   return Math.min(max, Math.max(min, number));
 }
-
 function roundHalf(value) {
   return Math.round((Number(value) || 0) * 2) / 2;
 }
-
 function percentOf(value, total) {
   const denominator = Number(total) || 0;
   if (denominator <= 0) return 0;
   return clampNumber((Number(value) / denominator) * 100, 0, 100);
 }
-
 /** Inline style shortcut: `st({ fontSize: 13 }, { color: 'red' })` → merged object. */
 function st(...styles) {
   return Object.assign({}, ...styles.filter(Boolean));
 }
-
-// ---------------------------------------------------------------------------
-// Local storage helpers (view preferences only; learning data lives on host)
-// ---------------------------------------------------------------------------
-
 const STORAGE_PREFIX = 'dsh-english-coach:';
-
 function readLocal(key, fallback) {
   try {
     const raw = window.localStorage.getItem(STORAGE_PREFIX + key);
@@ -258,19 +211,12 @@ function readLocal(key, fallback) {
     return fallback;
   }
 }
-
 function writeLocal(key, value) {
   try {
     window.localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
   } catch {
-    // storage may be disabled; preferences are not critical
   }
 }
-
-// ---------------------------------------------------------------------------
-// Base stylesheet (theme tokens only — see docs/CLIENT-SPEC.md)
-// ---------------------------------------------------------------------------
-
 CSS_CHUNKS.push(`
 .ec-root {
   --ec-radius: 12px;
@@ -488,37 +434,59 @@ CSS_CHUNKS.push(`
 .ec-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 `);
 
-    // ===== parts/15-real-data.js =============================================
-// AUTO-GENERATED by scripts/build-real-reading.mjs — do not edit by hand.
-// Real CET-6 reading data (AGPL-3.0, astrbot_plugin_cet6 + dsh-cet6-tutor data fixes)
-// and authoritative listening answers (Drhm1224/cet6-all-in-one).
-const REAL_READING_DATA = {"version":2,"source":"astrbot_plugin_cet6 (CET6_Perfect_Verified.json + CET6_Answer.json)","sourceUrl":"https://github.com/202704948-design/astrbot_plugin_cet6","dataFixesFrom":"https://github.com/alei37/dsh-cet6-tutor","license":"AGPL-3.0","generatedAt":"2026-11-24T13:55:05.603Z","counts":{"papers":27,"sections":82,"cloze":20,"matching":18,"careful":44},"skipped":[{"paperId":"2020_07_1","type":"cloze","reason":"parse failed: 2020_07_1 cloze"},{"paperId":"2020_09_1","type":"cloze","reason":"parse failed: 2020_09_1 cloze"},{"paperId":"2020_09_1","type":"matching","reason":"parse failed: 2020_09_1 matching"},{"paperId":"2020_12_1","type":"matching","reason":"parse failed: 2020_12_1 matching"},{"paperId":"2020_12_1","type":"careful","reason":"parse failed: 2020_12_1 careful"},{"paperId":"2021_06_1","type":"cloze","reason":"parse failed: 2021_06_1 cloze"},{"paperId":"2021_06_1","type":"careful","reason":"parse failed: 2021_06_1 careful"},{"paperId":"2021_06_3","type":"matching","reason":"parse failed: 2021_06_3 matching"},{"paperId":"2023_03_3","type":"cloze","reason":"parse failed: 2023_03_3 cloze"},{"paperId":"2023_03_3","type":"matching","reason":"parse failed: 2023_03_3 matching"},{"paperId":"2023_03_3","type":"careful","reason":"parse failed: 2023_03_3 careful"},{"paperId":"2023_03_3","type":"careful","reason":"parse failed: 2023_03_3 careful"},{"paperId":"2023_06_3","type":"matching","reason":"parse failed: 2023_06_3 matching"},{"paperId":"2024_06_2","type":"cloze","reason":"parse failed: 2024_06_2 cloze"}],"papers":[{"id":"2025_06_2","title":"2025.06 第2套","year":2025,"month":"06","setIndex":2,"sections":[{"id":"2025_06_2_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"The slow progress of women in elective office is frustrating for some political observers and experts—including myself. Achieving gender equality in Congress is an important goal. This is because the number of women involved in legislative decisions has significant  "},{"n":26},{"t":"  for all the policies that governments  "},{"n":27},{"t":" . Female legislators are more likely than men to introduce, speak about and work to pass policies that disproportionately affect women and girls, such as paid family leave, pay  "},{"n":28},{"t":"  and gender-based violence.\n\nHaving more women in Congress also fosters a greater sense of connection between female voters and government. In addition, it  "},{"n":29},{"t":"  women's sense that government cares about their concerns and inspires young women to become more politically engaged.\n\nWhile women are underrepresented in governments around the globe, it is a particularly\n\n"},{"n":30},{"t":"   problem in the United States. Currently, the U.S. ranks 73rd in the world when it comes to female representation in government.\n\nBut the reason women are so  "},{"n":31},{"t":"  underrepresented in U.S. government is not because they face resistance from voters or struggle to raise money. On the contrary, decades of research shows that female candidates raise as much money and win as often as male politicians with similar  "},{"n":32},{"t":" .\n\nRather, the slow progress of women in politics is a tale of two political parties.\n\nIn the next Congress , there will be 107 female Democratic lawmakers and 42 female Republican lawmakers in the Senate and House combined.\n\nIn order for women to gain half of the seats in Congress, more women need to run,  "},{"n":33},{"t":"  on Republican tickets. This will require the Republican Party as a whole to  "},{"n":34},{"t":"  recruiting women — and not just for one election cycle, but in a   "},{"n":35},{"t":"   way."}],"wordBank":[{"key":"A","word":"bolsters"},{"key":"B","word":"consequences"},{"key":"C","word":"credentials"},{"key":"D","word":"dramatically"},{"key":"E","word":"enact"},{"key":"F","word":"equity"},{"key":"G","word":"especially"},{"key":"H","word":"evasively"},{"key":"I","word":"formidable"},{"key":"J","word":"impetus"},{"key":"K","word":"lavish"},{"key":"L","word":"prioritize"},{"key":"M","word":"suffices"},{"key":"N","word":"sustained"},{"key":"O","word":"tenured"}],"answers":{"26":"B","27":"E","28":"F","29":"A","30":"I","31":"D","32":"C","33":"G","34":"L","35":"N"}}]},{"id":"2025_06_1","title":"2025.06 第1套","year":2025,"month":"06","setIndex":1,"sections":[{"id":"2025_06_1_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"In her second year, Charlene Duong learned of the use of poisonous, synthetic pesticides on her college campus. Shocked but not surprised, she knew she had to do something. Along with a couple of classmates , Charlene did a quick web search and discovered a small but growing movement led by the organization , Herbicide-Free Campus ( HFC) , to rid college campuses of artificial herbicides N  él ) . They were  "},{"n":26},{"t":"  .\n\nLike many, Charlene experiences climate anxiety — a  "},{"n":27},{"t":" fear of a climate catastrophe — and was, at the time, looking for an  "},{"n":28},{"t":" . When she discovered the HFC movement, she said she felt she “had found a specific are a to focus on that still fit into the larger picture of fighting for a healthier, safer, cleaner  "},{"n":29},{"t":" for all.”\n\nToxic herbicide use in university land care is not unique. Most institutions of higher education rely on synthetic pesticides and fertilizers to achieve  "},{"n":30},{"t":" goals. Having a “ beautiful” campus means green and perfectly maintained lawns along with flower beds and paved sidewalks. But these\n\n"},{"n":31},{"t":"  managed campuses can come at a cost: increased cancer risk,   "},{"n":32},{"t":"  waterways , poisoned\n\nwildlife and lifeless soil.\n\nPesticide use on college campuses also contributes to our global climate crisis. The use of chemicals to get rid of insects or unwanted plant life can increase indirect  "},{"n":33},{"t":"  , as they can include petroleum—based ingredients. Pesticide use also decreases the life in soil,  "},{"n":34},{"t":"  the ability of soils to absorb carbon or retain water and thus reducing campuses  ability to recover quickly from climate—related extreme weather events like droughts and floods.\n\nInstead of using toxic chemicals , students working with HFC help out with  "},{"n":35},{"t":" the campus grounds.\n\n“This work reminds me to be in the present moment as I play my role in reducing herbicide use and keeping my campus safe and healthy ,” says Charlene."}],"wordBank":[{"key":"A","word":"aesthetic"},{"key":"B","word":"chronic"},{"key":"C","word":"contaminated"},{"key":"D","word":"conventionally"},{"key":"E","word":"emissions"},{"key":"F","word":"environment"},{"key":"G","word":"hampering"},{"key":"H","word":"incidentally"},{"key":"I","word":"infringement"},{"key":"J","word":"intrigued"},{"key":"K","word":"juvenile"},{"key":"L","word":"outlet"},{"key":"M","word":"rotating"},{"key":"N","word":"vibrations"},{"key":"O","word":"weeding"}],"answers":{"26":"J","27":"B","28":"L","29":"F","30":"A","31":"D","32":"C","33":"E","34":"G","35":"O"}}]},{"id":"2024_06_2","title":"2024.06 第2套","year":2024,"month":"06","setIndex":2,"sections":[{"id":"2024_06_2_matching","kind":"matching","intro":"These are the habits to avoid if you want to make a behaviorchange","paragraphs":[{"key":"A","text":"According to recent research, behavioral change involves physical changes in the brain. In the past decade, researchers have shown that when it comes to the duration of making a new behavior a deep-rooted habit there is not a simple answer. Even for the most productive and disciplined among us, undoing something that has become an automatic part of who we are takes more than an overnight effort. Once we've successfully made that change, we then have to make other adjustments to our lives to ensure that we continue to maintain it, which is often a whole other challenge in itself."},{"key":"B","text":"At its core, success in changing and maintaining a behavior rarely occurs without the introduction of some sort of system. When there isn't the right framework in place, we face a greater likelihood ofderailing our hard-earned progress. To ensure success in changing and maintaining a behavior, we should stay away from some detrimental habits"},{"key":"C","text":"The first one to avoid is relying on willpower. Think about the last time you vowed to resist a temptation. Perhaps you didn't want to check your phone every 15 minutes, or you were determined not to reach for a chocolate bar at 3 p.m.Think about how difficult it must have been not to glance at your phone when it was within reach, ornot to walk to the vending machine when your afternoon slump hit."},{"key":"D","text":"The research on whether we have finite or infinite willpower is inconclusive, but experts do generally agree that you can't change and sustain a habit if you rely on your willpower alone. The old military saying“You never rise to the occasion, you only sink to the level of training”also applies to behavior change. The idea is simple—you repeat something so many times that it becomes automatic."},{"key":"E","text":"Think about what else you can change about your surrounding that makes it easier for you to perform this change on a daily basis. This is called your“cue.”Basically, it's a trigger to perform that particular habit. If you don't want to reach for a sugary treat at 3 p.m.,have a box of herbal tea ready at your desk. When 3 p.m. comes around, that's your cue to pouryourself a cup of hot water and drink that tea, instead of walking to the vending machine."},{"key":"F","text":"The second one to avoid is focusing on negative goals. Sometimes, it's not your process that lets you down, but the habit that you want to change in the first place. For starters, not eating chocolate to beat your afternoon slump is a harder goal than swapping chocolate for herbal tea when you reach the designated time. Your brain wants to find routines that have succeeded in the past and allow you to repeat those actions again in the future without having to think about them explicitly. However, this habit-learning system isn't so effective when it comes to learning not to do something. That's why rather than giving up something, think about introducing something in its place. Focus on actions you are going to take that will ultimately conflict with the behaviors you want to stop. When your attention is on doing something new, you give your habit system a chance to operate."},{"key":"G","text":"The third one to avoid is using the same strategies in different circumstances. Because we are creatures of habit, it's natural to assume that when we do manage to adopt and sustain a desirable behavior, that same strategy will work when we want to make another behavior change. But that's not always the case. Sometimes, the system that got you to change one behavior might not work for another."},{"key":"H","text":"Sometimes we become accustomed to relying on our guts when it comes to decision-making. This serves us well in certain situations, but can hinder us in others especially when we need to consider metrics and data, rather than letting our instinct override everything. For example, if you want to stop checking your email first thing in the morning, you might decide to substitute another activity in its place. But if you want to stop indulging in video games, simply deciding you will go for a run might not be as effective. You might need to introduce another reinforcement, such as meetinga friend and booking an exercise class together"},{"key":"I","text":"The fourth one to avoid is not forgiving ourselves for slipping up. Of course, even the best-laid plans fail sometimes. You might have stuck to your screen-free nighttime routine for five days, and then a big project landed on your desk and you found yourself in bed with your laptop before you went to sleep. Or you prepared meals on Sunday and stuck to eating healthy dinners at home, but by Friday you found yourself so exhausted and opted to order greasy takeout. Life happens and even if your behavior change is small, every single day can prove pretty inflexible, and at some point your luck may run out, even if just for a day. The perfectionist in you might be screaming to abandon your goals altogether, but try to see it in the bigger picture. Just because you might have temporarily strayed off course doesn't mean you can't start afresh the next day."},{"key":"J","text":"The final one to avoid is discounting small progress. There's a habit that many perfectionists tend to fall into when they try to establish a behavior change. They focus too much on the big goal and don't take the time to celebrate the small progress they make in the process. Your brain responds to rewards. The basal ganglia, the brain region linked to our performance of habits, is most active at the beginning of a behavior, when the habit is cued, and at the end, when it's rewarded. Say your goal is to run five miles three times a week, and this week you ran one mile on Monday, Wednesday, and Friday. Rather than focusing on how far you've gone toward your goal, think about how you can reward yourself for the progress you've made. It doesn't have to be big or expensive; it can be something as simple as making your favorite fruit juice after your run. Whatever yourreward, it has to be more than just the activity itself to get you going."},{"key":"K","text":"Initiating a new behavior usually seems like the hardest part of the process of change. However, people often fail to adequately prepare for maintaining it. One of the reasons for this is because we mistakenly believe the strategies we used to initiate the change will be equally effective in helping us continue the change. But they won't.Where changing a strongly deep-rooted habit requires changing our belief about that habit that penetrates deeply into our lives, continually manifesting that wisdom requires that we maintain a positive outlook. If our mood is low, the wisdom to behave differently seems to disappear and we go back to eating more and exercising less. The key, then, to maintaining new behaviors is to be happy! Which is why it's so hard to maintain new behaviors."},{"key":"L","text":"Remember, overcoming the behavioral inertia that prevents us from implementing new changes, like eating a healthy diet or exercising, can benefit us in the long run and can improve our physical and mental health. No one was born with habits. They were all learned, and can all, therefore, be unlearned. The question is: how badly do you really want to change?"}],"statements":[{"n":36,"text":"There is general consensus among experts that willpower alone cannot guarantee one's success in changing and maintaining a habit."},{"n":37,"text":"One need not abandon their goals completely just because they missed their target temporarily; they can start anew."},{"n":38,"text":"Research shows it is quite another challenge to maintain a behavioral change after you have initiated it."},{"n":39,"text":"It is wrong to assume the strategies we use to start a change of behavior will work equally well in helping maintain it."},{"n":40,"text":"Sometimes, it may not be successful to simply substitute one activity with anotherto effect a change of habit; you may need extra reinforcement"},{"n":41,"text":"One should introduce something new to replace an old habit instead of simply kicking it"},{"n":42,"text":"Perfectionists focus too much on their big target and neglect celebrating the small gains they make in the process. 编者注：“长阅读”题型Directions规定：You may choose a paragraph more than once,即同一个段落可能不止针对一 道题，故会出现本套题第39题和第45题同选K段的情况，请读者知悉。"},{"n":43,"text":"It is of great benefit to us in the long term to conquer the inertia that stops usfrom making behavioral changes."},{"n":44,"text":"The strategy that successfully changed one of your behaviors may not work for some other behavior of yours."},{"n":45,"text":"Without a happy mood, it seems that our wisdom to adopt a different behavior vanishes"}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"D","37":"I","38":"A","39":"K","40":"H","41":"F","42":"J","43":"L","44":"G","45":"K"}},{"id":"2024_06_2_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nThe“American Dream”promises that in the Land of Opportunity, any individual can climb the economic ladder and prosper through hard work and ambition alone. And yet, young Americans today are struggling to earn more thantheir parents did at the same age, and upward mobility in the US actuallycompares unfavourably to that of other industrialised nations.\n\nSo why does the idea of the American Dream persist? A new  study in the American Journal of Political Science identifies one factor that has been overlooked: the influence of reality TV.\n\nRealityshows have come to dominate US television over the past 20 years, notes Eunji Kimfrom Vanderbilt University. And  the  overwhelming  majority  of  these  have  a“rags-to-riches”storyline: they  feature  ordinary Americans whowork hard to achieve great economic success. And while these programmes are regularly among the most-watched shows, news broadcasts—which paint amore realistic view of the economic hardship faced by millions of Americans—get a much smaller proportion of the viewership\n\nRags-to-riches stories are wbiquitous(无处不在的)on TV—but does watching these programmes actually convince people that  economic mobility  is  easily  attainable? To  find  out, Kim's  team had participants watch a 5-minute clip from a reality show with a rags-to-riches storyline. Control participants watched a clip from a reality show that didn't have a rags-to-riches story. After watching the shows, participants rated how much they agreed with four statements relating to the American Dream\n\nThe results showed that those who'd watched a rags-to-riches clip did indeed have a significantly greater belief in the American Dream. Interestingly, when participants were separated by party affliation, this effect was significant among Republicans but not Democrats, suggesting that the kind of messages implicit in these TV shows may play into people's existing socioeconomic beliefs.\n\nKim also conducted a  survey of 3,000 US residents. They also rated the extent to which they believed success  in  life  is  related  to  various  internal  factors  (such  as  ambition)and  external  factors  (such  as  family wealth).Finally, they read a list of TV programmes and indicated which they regularly watched.\n\nParticipants whowere heavy viewers of rags-to-riches programmes or frequent viewers had a stronger belief in the American Dream than those who never watched such shows.\n\nKim concludes that “rags-to-riches entertainment media are an important cultural force that promotes and perpetuates beliefs in upward mobility”.And here's the problem: if people mistakenly believe that hard work is all that is needed for individuals to make a better life for themselves, they may be less supportive of policies that could actually combat inequality.\n\n“In this era of choice, entertainment media are what captures hearts and minds,”Kim writes.“Its political consequences are anythingbut trivial”.","questions":[{"n":46,"stem":"What do we learn from the passage about young Americans of today?","options":[{"key":"A","text":"They have greater ambitions than their parents."},{"key":"B","text":"They find it difficult to achieve upward mobility."},{"key":"C","text":"They have overtaken their parents in terms of earnings"},{"key":"D","text":"They envy the opportunities in other industrialised nations"}],"answer":"B"},{"n":47,"stem":"What does Kim's team find about reality TV shows in America?","options":[{"key":"A","text":"They reinterpret the essence of the popular rags-to-riches culture."},{"key":"B","text":"They urge people to achieve economic success through hard work."},{"key":"C","text":"They help strengthen people's conviction in the American Dream."},{"key":"D","text":"They feature ordinary Americans striving for social recognition"}],"answer":"C"},{"n":48,"stem":"What does the author say about news broadcasts in America?","options":[{"key":"A","text":"They attract far fewer viewers than reality TV."},{"key":"B","text":"They are bent on reporting the dark side of life."},{"key":"C","text":"They stand in striking contrast with reality TV."},{"key":"D","text":"They focus on Americans'economic hardships."}],"answer":"A"},{"n":49,"stem":"What can we infer from the passage about Republicans in general?","options":[{"key":"A","text":"They believe strongly in the American Dream."},{"key":"B","text":"They strive to climb the socio-economic ladder"},{"key":"C","text":"They have a very strong affiliation with their party."},{"key":"D","text":"They tend to watch more rags-to-riches TV shows."}],"answer":"A"},{"n":50,"stem":"What is stated about people who believe in upward mobility?","options":[{"key":"A","text":"They are likely to blame the government for their plight."},{"key":"B","text":"They regard political consequences as anything but trivial."},{"key":"C","text":"They respect individuals striving to climb the social ladder"},{"key":"D","text":"They are less likely to approve of policies to fight inequality."}],"answer":"D"}],"qnums":[46,47,48,49,50]},{"id":"2024_06_2_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nWhen someone asks us 'what do you do?'we nearly always reply with our occupation. Work, for many of us, is much more than a job. It is the defining aspect of our identity. For many of us it is through our job that we  can define ourselves.\n\n“Without myjob I don't know who I am,”is a sentence that has been uttered on more than a handful of occasions from my office chair. Indeed, it can be one of the most challenging aspects I work on with clients who have lost or been forced into changing their jobs. This loss provokes an identity crisis much greater than the loss of thejob itself.\n\nOne of the things I have come to understand, however, is that our identity is much more complex than we recognise at first glance. If we take the time to reflect we might recognise that as well as our work we can also identify as a friend, a spouse, a sonor daughter, a parent, a member of a sports team or religious community. We may recognise that we feel and act differently in these roles and relationships than we do at work. The passive daughter becomes an assertive leader at work. Furthermore, our identities at work are not static. They change over time. I myself have been  a  shop  assistant, a waitress, a  student, a  graduate, and  a  clinical psychologist. At each stage my ability to adapt to and develop my career identity has been crucial to my wellbeing. Whilst we like to eliminate uncertainty in our lives at some level we have to manage uncertainty, especially in today's volatile and ever-shifting job market.\n\nHow we see ourselves is central to the issue ofour identity. When we tell ourselves “I'm good at starting   projects but not so great at seeing them through”it can become part ofour belief system. But if you have the unfortunate experience of an enforced job change you will need to examine those beliefs to see how grounded in reality they are. You will be required to ask yourself how helpful these beliefs are and consider personal change We can change our beliefs, behaviours and emotional experience at any time through experimentation, practice and conscious self-discipline. In an age where career progression may lead us into new sectors it is ever more important to challenge our sense of self and explore whether you can create a new experience ofyour identity by changing the beliefs you hold about yourself in orderto expand your career options. Ultimately it is you who define who you are. You are only your job ifyou let it be so.","questions":[{"n":51,"stem":"What do we learn from the passage about one's loss of a job?","options":[{"key":"A","text":"It compels them to visit a clinical psychologist."},{"key":"B","text":"It offers them a chance to play different roles."},{"key":"C","text":"It renders them puzzled about who they are."},{"key":"D","text":"It forces them to redefine their life's goals."}],"answer":"C"},{"n":52,"stem":"What has the author come to understand about our identity?","options":[{"key":"A","text":"It is crucial to our emotional wellbeing."},{"key":"B","text":"Itplays a big role in many facets of life"},{"key":"C","text":"It reflects our changing status in society."},{"key":"D","text":"It is more complicated than it appears"}],"answer":"D"},{"n":53,"stem":"What does thepassage say about our identities at work?","options":[{"key":"A","text":"They are essential to our self-esteem"},{"key":"B","text":"They evolve with the passage of time."},{"key":"C","text":"They overrule all other self-perceptions."},{"key":"D","text":"They are key to understanding ourselves."}],"answer":"B"},{"n":54,"stem":"What do we have to do in today's ever-changing job market?","options":[{"key":"A","text":"Strive to develop our social identity."},{"key":"B","text":"Prepare for different career paths."},{"key":"C","text":"Try to be assertive at all times."},{"key":"D","text":"Learn to manage uncertainty."}],"answer":"D"},{"n":55,"stem":"What should we do to expand our career options?","options":[{"key":"A","text":"Alter our perceptions of ourselves."},{"key":"B","text":"Compare various job opportunities."},{"key":"C","text":"Look into newly emerging sectors"},{"key":"D","text":"Exercise self-discipline consciously."}],"answer":"A"}],"qnums":[51,52,53,54,55]}]},{"id":"2024_06_1","title":"2024.06 第1套","year":2024,"month":"06","setIndex":1,"sections":[{"id":"2024_06_1_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"It's  quite remarkable how  different  genres  of music  can  spark  unique  feelings, emotions, and  memories.  Studies have shown that music can reduce stress and anxiety before surgeries and we are all attracted toward our own unique life soundtrack.\n\nIf you're looking to          "},{"n":26},{"t":"stress, you might want to give classical music a try.\n\nThe sounds of classical music produce a calming effect letting      "},{"n":27},{"t":"    pleasure-inducing   dopamine(多巴 胺 )in the brain that helps control attention, learning and emotional responses. It can also turn down the body's stress response, resulting in an overall happier mood. It turns out a pleasant mood can lead to         "},{"n":28},{"t":"in a person's thinking.\n\nAlthough there are many great       "},{"n":29},{"t":"    of classical  music  like  Bach, Beethoven and Handel, none of these\n\nartists'music  seems  to  have  the  same  health  effects  as  Mozart's  does. According  to  researchers, listening  to\n\nMozart can increase brain wave activity and improve "},{"n":30},{"t":"         function. Another study found that the distinctive features of Mozart's music trigger parts of the brain that are responsible  for high-level mental functions. Even maternity "},{"n":31},{"t":"        use Mozart to help newborn babies adapt to life outside of the mother's belly.\n\nIt has been found that listening to classical music        "},{"n":32},{"t":"    _reduces  a  person's blood pressure. Researchers believe that the calming sounds of classical music may help your heart "},{"n":33},{"t":"         from  stress. Classical  music  can also be a great tool to help people who have trouble sleeping. One study found that students who had trouble  sleeping slept better while they were listening to classical music.\n\nWhether classical music is something that you listen to on a regular basis or not, it wouldn't          "},{"n":34},{"t":" totake  time out of your day to listen to music that you find       "},{"n":35},{"t":"    .You will be surprised at how good it makes you feel and the potentially positive change in your health"}],"wordBank":[{"key":"A","word":"alleviate"},{"key":"B","word":"clarity"},{"key":"C","word":"cognitive"},{"key":"D","word":"composers"},{"key":"E","word":"hurt"},{"key":"F","word":"inhibiting"},{"key":"G","word":"interrogation"},{"key":"H","word":"intrinsically"},{"key":"I","word":"loose"},{"key":"J","word":"majestic"},{"key":"K","word":"mandatory"},{"key":"L","word":"recover"},{"key":"M","word":"significantly"},{"key":"N","word":"soothing"},{"key":"O","word":"wards"}],"answers":{"26":"A","27":"I","28":"B","29":"D","30":"C","31":"O","32":"M","33":"L","34":"E","35":"N"}},{"id":"2024_06_1_matching","kind":"matching","intro":"The Curious Case of the Tree That Owns Itself","paragraphs":[{"key":"A","text":"In the city of Athens, Georgia, there exists a rather curious local landmark—a large white oak that is almost universally stated to own itself. Because of this, it is considered one of the most famous trees in the world. So how did this treecome to own itself and the land around it?"},{"key":"B","text":"Sometime in the 19th century a Georgian called Colonel William Jackson reportedly took a liking to the said tree and endeavored to protect it from any danger. As to why he loved it so, the earliest documented account of this story is an anonymously written front page article in the Athens Weekly Banner published on August 12,1890.It states,“Col. Jackson had watched the tree grow from his childhood, and grew to love it almost as he would a human. Its luxuriant leaves and sturdy limbs had often protected him from the heavy rains, and out of its highest branches he had many a time gotten the eggs of the feathered singers. He watched its growth, and when reaching a ripe old age he saw the tree standing in its magnificent proportions, he was pained to think that after his death it would fall into the hands of those who might destroy it.”"},{"key":"C","text":"Towards this end, Jackson transferred by means of a deed ownership of the tree and a little land around it to the tree itself. The deed read,“W. Jackson for and in consideration of the great affection which he bears the said tree, and his great desire to see it protected has conveyed unto the said oak tree entire possession of itself and of all land within eight feet of it on all sides.”"},{"key":"D","text":"In time, the tree came to be something of a tourist attraction, known as The Tree That Owns Itself. However, in the early 20th century, the tree started showing signs of its slow death, with little that could be done about it. Father time comes for us all eventually, even our often long lived, tall and leafy fellow custodians(看管者) of Earth. Finally, on October 9,1942,the over 30 meter tall and 200-400 year old tree fell, rumor has it, as a result of a severe windstorm and/or via having previously died and its roots rotted."},{"key":"E","text":"About four years later, members of the Junior Ladies Garden Club(who'd tended to the tree before its unfortunate death)tracked down a small tree grown from a nut taken from the original tree. And so it was that on October 9,1946,under the direction of Professor Roy Bowden of the College of Agriculture at the University of Georgia, this little tree was transplanted to the location of its ancestor. A couple of months later, an official ceremony was held featuring none other than the Mayor of Athens, Robert L Mc Whorter, to commemorate the occasion."},{"key":"F","text":"This new tree became known as The Son of the Tree That Owns Itself and it was assumed that, as the original tree's heir, it naturally inherited the land it stood on. Of course, there are many dozens of other trees known to exist descending from the original, as people taking a nut from it to grow elsewhere was a certainty. That said, to date, none of the original tree's other children have petitioned the courts for their share of the land, so it seems all good. In any event, The Son of the Tree That Owns Itself still stands today, though often referred to simply as The Tree That Owns Itself."},{"key":"G","text":"Thisall brings us around to whether Jackson ever actually gave legal ownership of the tree to itself in the first place and whether such a deed is legally binding."},{"key":"H","text":"Well, to begin with, it turns out Jackson only spent about three years of his life in Athens, starting at the age of 43 from 1829 to 1832,sort of dismissing the idea that he loved the tree from spending time under it as a child and watching it grow, and then worrying about what would happen to it after he died. Further, an extensive search of land ownership records in Athens does not seem to indicate Jackson ever owned the land the tree sits on."},{"key":"I","text":"He did live on a lot of land directly next to it for those three years, but whether he owned that land or not isn't clear. Whatever the case, in 1832 a four acre parcel, which included the land the tree was on and the neighboring land Jackson lived on, among others, was sold to University professor Malthus A Ward. In the transaction, Wardwas required to pay Jackson a sum of $1,200(about $31,000 today),either for the property itself or simply in compensation for improvements Jackson had made on the lot. In the end, whether he ever owned the neighboring lot or was simply allowed to use it while he allegedly worked at the University, he definitely never owned the lot the tree grew on, which is the most important bit for the topic at hand."},{"key":"J","text":"After Professor Ward purchased the land, Jackson and his family purchased a 655 acre parcel a few miles away and moved there. Ten years later, in 1844,Jackson seemed to have come into financial difficulties and had his little plantation seized by the Clarke County Sheriff's office and auctioned off to settle the mortgage. Thus, had he owned some land in Athens itself, including the land the tree sat on, presumably he would have sold it to raise funds or otherwise had it takenas well."},{"key":"K","text":"And whatever the case there, Jackson would have known property taxes needed to be paid on the deeded land for the tree to be truly secure in its future. Yet no account or record indicates any trust or the like was set up to facilitate this"},{"key":"L","text":"On top of all this, there is no hard evidence such a deed ever existed, despite the fact that deed records in Athens go back many decades before Jackson's death in 1876 and that it was supposed to have existed in 1890 in the archives according to the original anonymous news reporter who claims to have seen it."},{"key":"M","text":"As you might imagine from all of this, few give credit to this side of the story. So how did all of this come about then?"},{"key":"N","text":"It is speculated to have been invented by the imagination of the said anonymous author at the Athens Weekly Banner in the aforementioned 1890 front page article titled“Deeded to Itself”,which by the way contained several elements that are much more easily proved to be false. As to why the author would do this, it's speculated perhaps it was a 19th century version of a click-bait thought exercise on whether it would be legalfor someone to deed such a non-conscious living thing to itselfor not."},{"key":"O","text":"Whatever the case, the next known instance of the Tree That Owns Itselfbeing mentioned wasn't until 1901 in the Centennial Edition of that same paper, the Athens Weekly Banner. This featured another account very clearly just copying the original article published about a decade before, only slightly reworded. The next account was in 1906,again in the Athens Weekly Banner, again very clearly copying the original account, only slightly reworded, the 19th century equivalent of re-posts when the audience has forgotten about the original."}],"statements":[{"n":36,"text":"Jackson was said to have transferred his ownership of the oak tree to itself in order to protect it from being destroyed."},{"n":37,"text":"No proof has been found from an extensive search that Jackson had ever owned the land where the oak tree grew"},{"n":38,"text":"When it was raining heavily, Jackson often took shelter under a big tree that is said to own itself."},{"n":39,"text":"There is no evidence that Jacksonhad made arrangements to pay property taxes for the land on which the oak tree sat."},{"n":40,"text":"Professor Ward paid Jackson over one thousand dollars when purchasing a piece ofland from him."},{"n":41,"text":"It is said the tree that owned itself fell in a heavy windstorm."},{"n":42,"text":"The story of the oak tree is suspected to have been invented as a thought exercise."},{"n":43,"text":"Jackson's little plantation was auctioned off to settle his debt in the mid-19th century"},{"n":44,"text":"An official ceremony was held to celebrate the transplantingof a small tree to where its ancestor had stood."},{"n":45,"text":"The story of the Tree That Owns Itself appeared in the local paper several times, with slight alterations in wording."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"C","37":"H","38":"B","39":"K","40":"I","41":"D","42":"N","43":"J","44":"E","45":"O"}},{"id":"2024_06_1_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nIt is irrefutable that employees know the difference between right and wrong. So why don't more employees intervene when they see someone exhibiting at-risk behavior in the workplace?\n\nThere are a number of factors that influence whether people intervene. First, they need to be able to see a   risky situation beginning to unfold. Second, the company's culture needs to make them feel safe to speak up. And third, they need to have the communication skills to say something effectively.\n\nThis is not strictly a workplace problem; it's a growing problem off the job too. Every day people witness   things on the street and choose to stand idly by. This is known as the bystander effect—the more people who witness an event, the less likely anyone in that group is to help the victim. The psychology behind this is called diffusion of responsibility. Basically, the larger the  crowd, the more people assume that someone else will take care of it—meaning no one effectively intervenes or acts in a moment of need.\n\nThis  crowd  mentality  is  strong  enough  for  people  to  evade  their  known  responsibilities. But  it's  not  only frontline workers who don't make safety interventions in the workplace. There are also instances where supervisors do not intervene either.\n\nWhen a group of employees sees unsafe behavior not being addressed at a leadership level it creates the precedent that this is how these situations should be addressed, thus defining the safety culture for everyone.\n\nDespite the fact that workers are encouraged to intervene when they observe unsafe operations, this happens less than half of the time. Fear is the ultimate factor in not intervening. There is a fear of penalty, a fear that they'll have to do more work if they intervene. Unsuccessful attempts in the past are another strong contributing factor to why people don't intervene—they tend to prefer to defer that action to someone else for all future situations.\n\nOn many worksites, competent workers must be appointed. Part of theirjob is to intervene when workers perform a taskwithoutthe proper equipment or if the conditions are unsafe. Competentworkers are alsorequired to stop work from continuing when there's a danger.\n\nSupervisors also play a critical role. Even if a competent person isn't required, supervisors need a broad set of skills to not only identify and alleviate workplace hazards but also build a safety climate within theirteam that supports intervening and open communication among them.\n\nBeyond competent workers and supervisors, it's important to educate everyone within the organization that they are obliged to intervene if they witness a possible unsafe act, whether you're adesignated competent person, a supervisoror a frontline worker","questions":[{"n":46,"stem":"What is one of the factors contributing to failure of intervention in face of riskybehavior in the workplace?","options":[{"key":"A","text":"Slack supervision style"},{"key":"B","text":"Unfavorable workplace culture."},{"key":"C","text":"Unforeseeable risk."},{"key":"D","text":"Blocked communication."}],"answer":"B"},{"n":47,"stem":"What does the author mean by“diffusion of responsibility”(Line 4,Para.3)?","options":[{"key":"A","text":"The more people are around, the more they need to worry about their personal safety."},{"key":"B","text":"The more people who witness an event, the less likely anyone will venture to participate."},{"key":"C","text":"The more people idling around on the street, the more likely they need taking care of."},{"key":"D","text":"The more people are around, the less chance someone will step forward to intervene."}],"answer":"D"},{"n":48,"stem":"What happens when unsafe behavior at the workplace is not addressed by the leaders?","options":[{"key":"A","text":"No one will intervene when they see similar behaviors."},{"key":"B","text":"Everyone will see it as the easiest way to deal with crisis."},{"key":"C","text":"Workers have to take extra caution executing their duties"},{"key":"D","text":"Workers are left to take care of the emergency themselves."}],"answer":"A"},{"n":49,"stem":"What is the ultimate reason workers won't act when they see unsafe operations?","options":[{"key":"A","text":"Preference of deferring the action to others."},{"key":"B","text":"Anticipation of leadership intervention."},{"key":"C","text":"Fear of being isolated by coworkers"},{"key":"D","text":"Fear of having to do more work"}],"answer":"D"},{"n":50,"stem":"What is critical to ensuring workplace safety?","options":[{"key":"A","text":"Workers be trained to operate their equipment properly"},{"key":"B","text":"Workers exhibiting at-risk behavior be strictly disciplined."},{"key":"C","text":"Supervisors create a safety environment for timely intervention."},{"key":"D","text":"Supervisors conduct effective communication with frontline workers."}],"answer":"C"}],"qnums":[46,47,48,49,50]},{"id":"2024_06_1_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nThe term“environmentalist”can mean different things. It used to refer to people trying to protect wildlife and natural ecosystems. In the 21st century, the term has evolved to capture the need to combat human-made climate change.\n\nThe distinction between these two strands of environmentalism is the cause of a split within the scientific community about nuclear energy\n\nOn one side are purists who believe nuclear power isn't worth the risk and the exclusive solution to the   climate crisis is renewable energy. The opposing side agrees that renewables are crucial, but says society needs an  amount  of power  available  to  meet  consumers'basic  demands  when  the  sun  isn't  shining  and  the  wind isn't  blowing. Nuclear  energy, being   far  cleaner  than  oil, gas   and  coal, is   a  natural   option, especially  where hydroelectric capacity is limited\n\nLeon  Clarke, who  helped  author  reports  for  the  UN's  Intergovernmental  Panel  on  Climate  Change, isn't   an uncritical supporter of nuclear energy, but says it's a valuable option to have if we're serious about reaching carbon neutrality.\n\n“Core to  all  of this  is  the  degree to which you think we  can  actually  meet  climate  goals  with  100%   renewables,”he said.“If you don't believe we can do it, and you care about the climate, you are forced to think about something like nuclear.”\n\nThe  achievability  of  universal   100%renewability   is  similarly  contentious. Cities  such  as  Burlington,   Vermont, have  been“100%renewable”for  years. But  these  cities  often  have  small  populations, occasionally still rely on fossil fuel energy and have significant renewable resources at their immediate disposal. Meanwhile, countries that manage to run off renewables typically do so thanks to extraordinary hydroelectric capabilities.\n\nGermany  stands  as  the  best  case  study  for  a  large, industrialized  country  pushing  into  green  energy Chancellor Angela Merkel in 2011 announced Energiewende, an energy transition that would phase out nuclear and coal while phasing in renewables. Wind and solar power generation has increased over 400%since 2010, and renewables provided 46%of the country's electricity in 2019.\n\nBut progress has halted in recent years. The instability of renewables doesn't just mean energy is often   not produced at night, but also that solar and wind can overwhelm the grid during the day, forcing utilities to pay customers to use their electricity. Lagging grid infrastructure struggles to transport this overabundance of green energy from Germany's north to its industrial south, meaning many factories still run on coal and gas. The political limit has also been reached in some places, with citizens meeting the construction of new wind turbines with loud protests.\n\nThe result is that Germany's greenhouse gas emissions have fallen by around  11.5%since 2010—slower than the EU average of 13.5%.","questions":[{"n":51,"stem":"What accounts for the divide within the scientific community about nuclear energy?","options":[{"key":"A","text":"Attention to combating human-made climate change."},{"key":"B","text":"Emphasis on protecting wildlife and natural ecosystems."},{"key":"C","text":"Evolution of the term ‘green energy'over the last century"},{"key":"D","text":"Adherence to different interpretations of environmentalism."}],"answer":"D"},{"n":52,"stem":"What is the solution to energy shortage proposed by purists'opponents?","options":[{"key":"A","text":"Relying on renewables firmly and exclusively."},{"key":"B","text":"Using fossil fuel and green energy alternately."},{"key":"C","text":"Opting for nuclear energy when necessary"},{"key":"D","text":"Limiting people's non-basic consumption."}],"answer":"C"},{"n":53,"stem":"What point does the author want to make with cities like Burlington as an example?","options":[{"key":"A","text":"It is controversial whether the goal of the whole world's exclusive dependence on renewables is attainable"},{"key":"B","text":"It is contentious whether cities with large populations have renewable resources at their immediate disposal."},{"key":"C","text":"It is arguable whether cities that manage to run off renewables have sustainable hydroelectric capabilities."},{"key":"D","text":"It is debatable whether traditional fossil fuel energy can be done away with entirely throughout the world."}],"answer":"A"},{"n":54,"stem":"What do we learn about Germany regarding renewable energy?","options":[{"key":"A","text":"It has increased its wind and solar power generation four times over the last two decades."},{"key":"B","text":"It represents a good example of a major industrialized country promoting green energy."},{"key":"C","text":"It relies on renewable energy to generate more than half ofits electricity."},{"key":"D","text":"It has succeeded in reaching the goal of energy transition setby Merkel."}],"answer":"B"},{"n":55,"stem":"What may be one of the reasons for Germany's progress having halted in recent years?","options":[{"key":"A","text":"Its grid infrastructure's capacityhas fallen behind its development of greenenergy"},{"key":"B","text":"Its overabundance of green energy has forced power plants to suspend operation during daytime."},{"key":"C","text":"Its industrial south is used to running factories on conventional energy supplies"},{"key":"D","text":"Its renewable energy supplies areunstable both at night and during the day"}],"answer":"A"}],"qnums":[51,52,53,54,55]}]},{"id":"2023_12_3","title":"2023.12 第3套","year":2023,"month":"12","setIndex":3,"sections":[{"id":"2023_12_3_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"Our brains respond to language expressing facts differently than they do to words conveying possibility, scientists at New York University have recently found. Their work offers new insights into the impact word choice has on how we    "},{"n":26},{"t":"   between  statements  expressing  what  is  real  versus what is merely possible. The researchers assert their findings are important because we are presented with false information all the time. Some of this is .  "},{"n":27},{"t":"   ,as is the case with deceptive advertisements, but  the  problem  is      "},{"n":28},{"t":"   by individuals who believe they are  sharing correct  information. Thus, it is more important than ever to separate the factual from the possible or merely  "},{"n":29},{"t":"   in how we communicate. This is especially true as the  study makes clear that information  presented as fact     "},{"n":30},{"t":"special responses in our brains, which are distinct from when we process the same content with clear indicators of _"},{"n":31},{"t":"     .\n\nIn their new study, the scientists intended to  "},{"n":32},{"t":"     how the brain computes possibilities as expressed by  words  such  as“may,”“might,”and“if.”The  researchers  compared  brain  responses  to statements expressing factual     "},{"n":33},{"t":"  and those  expressing possibility.“There is a monster under\n\n2023年12月英语六级真题第1套第3 页 共 9 页 by: 君举考研\n\nmy  bed”exemplifies  a  factual  statement.\"I  will   stay  home,\"is   also  factual. This  is   opposed  to statements that express possibility, like“There might be a monster under my bed,\"or \"If it rains, I  will stay home.”The results of the study showed that factual language    "},{"n":34},{"t":"  a rapid increase in  brain  activity, with  the  brain  responding  more  powerfully  and  showing  more  engagement  with  factual phrases compared to those communicating possibility. Thus, facts rule when it comes to the  brain. Brain  regions  involved  in  processing     "},{"n":35},{"t":"   rapidly distinguish facts from possibilities.  Further, these regions respond in a much more robust fashion to factual statements."}],"wordBank":[{"key":"A","word":"activated"},{"key":"B","word":"aggravated"},{"key":"C","word":"ascertain"},{"key":"D","word":"deliberate"},{"key":"E","word":"differentiate"},{"key":"F","word":"discourse"},{"key":"G","word":"evokes"},{"key":"H","word":"inhibit"},{"key":"I","word":"manuscript"},{"key":"J","word":"marvels"},{"key":"K","word":"remnants"},{"key":"L","word":"scenarios"},{"key":"M","word":"speculative"},{"key":"N","word":"unanimous"},{"key":"O","word":"uncertainty"}],"answers":{"26":"G","27":"M","28":"A","29":"F","30":"E","31":"B","32":"I","33":"D","34":"K","35":"C"}}]},{"id":"2023_06_3","title":"2023.06 第3套","year":2023,"month":"06","setIndex":3,"sections":[{"id":"2023_06_3_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"Scientists recently examined studies on dog intelligence and compared them with research into the minds of other intelligent animals, The researchers found that dogs are among the more intelligent carnivores (食肉动物), social huntets and domestic animals, but that their intelligence does not   "},{"n":26},{"t":"   other intelligent animals in any of those categories. Though a significant body of research has examined dog cognition   "},{"n":27},{"t":"  ,\t the authors of this new study found little to warrant the   "},{"n":28},{"t":"   of work that has been devoted to the topic.\n\nStephen Lea, lead author of the new study, argues that many researchers seem to have designed their studies to   "},{"n":29},{"t":"   how clever dogs are, rather than simply to study dogs’ brains. Lea and a colleague examined more than 300 studies of dog cognition, comparing the studies’ results with those from research into other animals. The researchers made specific comparisons between the different species in different categories of intelligence. These comparisons   "},{"n":30},{"t":"\t   that dogs are intelligent, but their intelligence is not as   "},{"n":31},{"t":"\t   as some researchers might have believed.\n\nIn many areas, though, comparisons were not possible. For example, the researchers noted that both dogs and cats are known to be able to recognize and   "},{"n":32},{"t":"   human voices. But the investigators could not find any data to indicate which species can remembef a greater number of   "},{"n":33},{"t":"   human voices, so it was impossible to compare the two on that front. However, not all researchers agree   "},{"n":34},{"t":"   with the findings of this study. Zachary Silver, an American researcher, believes the authors of the new study   "},{"n":35},{"t":"   the idea that anexcessive amount of research hasbeen devoted to dogs, as the field of dog cognition is young, and there is much to be learned about how dogs think."}],"wordBank":[{"key":"A","word":"affirmed"},{"key":"B","word":"approximately"},{"key":"C","word":"completely"},{"key":"D","word":"differentiate"},{"key":"E","word":"distinct"},{"key":"F","word":"domain"},{"key":"G","word":"formidable"},{"key":"H","word":"outperformed"},{"key":"I","word":"overstated"},{"key":"J","word":"pledge"},{"key":"K","word":"previously"},{"key":"L","word":"prospective"},{"key":"M","word":"prove"},{"key":"N","word":"surpass"},{"key":"O","word":"volume"}],"answers":{"26":"L","27":"I","28":"A","29":"K","30":"D","31":"C","32":"G","33":"E","34":"H","35":"F"}},{"id":"2023_06_3_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nTechnology is never a neutral tool for achieving human ends. Technological innovations reshape people as they use these innovations to control their environment. Artificial intelligence, for example, is altering humanity.\n\nWhile the term AI conjures up anxieties about killer robots or catastrophic levels of unemployment, there are other, deeper implications. As AI increasingly shapes the human experience, how does this change what it means to be human? Gentral to the problem is a person’s capacity to make choices, particularly judgments that have moral implications.\n\nAristotle argued that the capacity for making practical judgments depends on regularly making them—on habit and practice. We see the emergence of machines as substitute judges in a variety of everyday contexts as a potential threat to people learning how to effectively exercise judgment themselves.\n\nIn the workpiace, managers routinely make decisions about whom to hire or fire and which loan to approve, to name a few. These areareas where algorithmic (算法的) prescription is replacing human judgment, and so people who might have had the chance to develop practical judgment in these areas no longer will.\n\nRecommendation engines, which are increasingly prevalent intermediaries in people’s consumption of culture, may serve to constrain choice and minimize luck. By presenting consumers with algorithmically selected choices of what to watch, read, stream and visit next, companies are replacing human taste with machine taste. In one sense, this is helpful. After all, machines can survey a wider range of choices than any individual is likely to have the time or energy to do on their own.\n\nAt the same time, though, this selection is optimizing for what people are likely to prefer based on what they’ve preferred in the past. We think there is some risk that people’s options will be constrained by their past in a new and unanticipated way.\n\nAs machine learning algorithms improve and as they train on more extensive data sets, larger parts of everyday life are likely to become utterly predictable. The predictions are going to get better and better, and they will ultimately make common experiences more efficient and pleasant.\n\nAlgorithms could soon—if they don’t already—have a better idea about which show you’d like to watch next and which job candidate you should hire than you do. One day, humans may even finda way for machines to make these decisions without some of the biases that humans typically display.\n\nBut to the extent that unpredictability is part of how people understand themselves and part of what people like about themselves, humanity is in the process of losing something significant. As they become more and more predictable, the creatures inhabiting the increasingly AI-mediated world will become less and less like us.","questions":[{"n":46,"stem":"What do we learn about the deeper implications of AI?","options":[{"key":"A","text":"It is causing catastrophic levels of unemployment."},{"key":"B","text":"It is doing physical harm to human operators."},{"key":"C","text":"It is altering moral judgments."},{"key":"D","text":"It is reshaping humanity."}],"answer":"A"},{"n":47,"stem":"What is the consequence of algorithmic prescription replacing human judgment?","options":[{"key":"A","text":"People lose the chance to cultivate the ability to make practical judgments."},{"key":"B","text":"People are prevented from participating in making major decisions in the workplace."},{"key":"C","text":"Managers no longer have the chance to decide which loan to approve."},{"key":"D","text":"Managers do not need to take the trouble to determine who to hire or fire."}],"answer":"D"},{"n":48,"stem":"What may result from increasing application of recommendation engines in our consumption of culture?","options":[{"key":"A","text":"Consumers will have much limited choice."},{"key":"B","text":"Consumers will actually enjoy better luck."},{"key":"C","text":"It will be easier to decide on what to enjoy."},{"key":"D","text":"Humans will develop tastes similar to machines’."}],"answer":"A"},{"n":49,"stem":"What is likely to happen to larger parts of our daily life as machine learning algorithms improve?","options":[{"key":"A","text":"They will turn out to be more pleasant."},{"key":"B","text":"They will repeat our past experience."},{"key":"C","text":"They can be completely anticipated."},{"key":"D","text":"They may become better and better."}],"answer":"C"},{"n":50,"stem":"Why does the author say the creatures living in the more and more AI-mediated world will become increasingly unlike us?","options":[{"key":"A","text":"They will have lost the most significant human element of being intelligent."},{"key":"B","text":"They will no longer possess the human characteristic of being unpredictable."},{"key":"C","text":"They will not be able to understand themselves as we can do today."},{"key":"D","text":"They will be deprived of what their predecessors were proud of about themselves."}],"answer":"D"}],"qnums":[46,47,48,49,50]},{"id":"2023_06_3_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nPhonics, which involves sounding out words syllable (音节) by syllable, is the best way to teach children to read. But in many classrooms, this can be a dirty word. So much so that some teachers have had to sneak phonics teaching materials into the classroom. Most American children are taught to read in a way that study after study has found to be wrong.\n\nThe consequences of this are striking. Less than half of all American adults were proficient readers in 2017. American fourth graders rank 15th on the Progress in International Literacy Study, an international exam.\n\nAmerica is stuck in a debate about teaching children to read that has been going on for decades. Some advocate teaching symbol-sound relationships (the sound k can be spelled as c, k, ck, or ch ), known as phonics. Others support an immersive approach (using pictures of a cat to learn the word cat), known as “whole language”. Most teachers today, almost three out of four according to a survey by the Ed Week Research Centre in 2019, use a mix called “balanced literacy”. This combination of methods is ineffective. “You can’t sprinkle in a little phonics,” says Tenette Smith, executive director of elementary education and reading at Mississippi’s education department. “It has to be systematic and explicitly taught.”\n\nMississippi, often behind in social policy, has set an example here. In a state once notorious for its low reading scores, the Mississippi state legislature passed new literacy standards in 2013. Since then Mississippi has seen remarkable gains. Its fourth graders have moved from 49th (out of 50 states) to 29th on the National Assessment of Educational Progress, a nationwide exam. In 2019 it was the only state to improve its scores. For the first time since measurement began, Mississippi’s pupils are now average readers, a remarkable achievement in such a poor state.\n\nMississippi’s success is attributed to implementing reading methods supported by a body of research known as the science of reading. In 1997 Congress requested the National Institute of Child Health and Human Development and the Department of Education to convene a National Reading Panel to end the “areading wars” and synthesize the evidence. The panel found that phonics, along with explicit instruction in phonemic (音位的) awareness, fluency and comprehension, worked best.\n\nYet over two decades on, “balanced literacy” is still being taught in classrooms. But advances in statistics and brain imaging have disproved the whole-language method. To the teacher who is a proficient reader, literacy seems like a natural process that requires educated guessing, rather than the deliberate process emphasized by phonics. Teachers can imagine that they learned to read through osmosis (潜移默化) when they were children. Without proper training, they bring this to classrooms.","questions":[{"n":51,"stem":"What do we learn about phonics in many American classrooms?","options":[{"key":"A","text":"It is ill reputed."},{"key":"B","text":"It is mostly misapplied."},{"key":"C","text":"It is arbitrarily excluded."},{"key":"D","text":"It is misrepresented."}],"answer":"C"},{"n":52,"stem":"What has America been witnessing for decades?","options":[{"key":"A","text":"An obsession with innovating teaching methodologies of reading."},{"key":"B","text":"An enduring debate over the approach to teaching children to read."},{"key":"C","text":"An increasing concern with many children’s inadequacy in literacy."},{"key":"D","text":"An ever-forceful advocacy of a combined method for teaching reading."}],"answer":"D"},{"n":53,"stem":"Why does Tenette Smith think a combination of teaching methods is ineffective?","options":[{"key":"A","text":"Elementary school children will be frustrated when taught with several methods combined."},{"key":"B","text":"Phonics has to be systematically applied and clearly taught to achieve the desired effect."},{"key":"C","text":"Sprinkling in a little phonics deters the progress of even adequately motivated children."},{"key":"D","text":"Balanced literacy fails to sustain children’s interest in developing a good reading habit."}],"answer":"A"},{"n":54,"stem":"What does the author say Mississippi’s success is attributed to?","options":[{"key":"A","text":"Convening a National Reading Panel to synthesize research evidence."},{"key":"B","text":"Placing sufficient emphasis upon both fluency and comprehension."},{"key":"C","text":"Adopting scientifically grounded approaches to teaching reading."},{"key":"D","text":"Obtaining support from Congress to upgrade teaching methods."}],"answer":"B"},{"n":55,"stem":"What have advances in statistics and brain imaging proved ineffective?","options":[{"key":"A","text":"The teaching of symbol-sound relationships."},{"key":"B","text":"Explicit instruction in phonemic awareness."},{"key":"C","text":"Efforts to end the reading wars."},{"key":"D","text":"The immersive approach."}],"answer":"B"}],"qnums":[51,52,53,54,55]}]},{"id":"2022_06_3","title":"2022.06 第3套","year":2022,"month":"06","setIndex":3,"sections":[{"id":"2022_06_3_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"The city of Bath was founded by the Romans almost two thousand years ago. It has been famous for its   "},{"n":26},{"t":"   pleasing architecture and healing thermal springs ever since.\n\nThere are three hot springs in Bath; one is the King’s Spring, upon which the Roman Baths and a temple were   \t\t\t"},{"n":27},{"t":"  . The other two are the Cross Spring and the Hetling Spring, close to each other in Hot Bath Street. Although Bath is   "},{"n":28},{"t":"   known as a Roman and Georgian city, many people came in the intervening centuries to make use of the   "},{"n":29},{"t":"   waters.\n\nWhile the Georgians made ‘taking the waters’ or bathing particularly fashionable, it was   "},{"n":30},{"t":"   generations who paved the way, creating greater interest in Bath and its springs. Charles II , desperate for an heir and unable to produce a   "},{"n":31},{"t":"   son, came to Bath to take the waters in the hope that their magical powers would do something to   "},{"n":32},{"t":"\t\t\t\t\t\t\t the situation. Craving for a male heir, James and Mary both came to Bath and soon after produced a son, which bred many conspiracy theories about who was the real father of their \t  "},{"n":33},{"t":"  . Regardless, the ‘miracle’ created something of a boom in tourism for Bath and once Queen Anne had paid a visit in 1702, sealing it as the place to be, the whole    nation   "},{"n":34},{"t":"   to the city.\n\nAfterwards, the spas (矿泉疗养浴场) in Bath continued to go in and out of fashion for more than 150 years until they closed completely. The new Bath Spa, which opened in 2006,  \t  "},{"n":35},{"t":"   modern architecture with the ancient spring, now the New Royal Bath."}],"wordBank":[{"key":"A","word":"aesthetically"},{"key":"B","word":"constructed"},{"key":"C","word":"designates"},{"key":"D","word":"extract"},{"key":"E","word":"flocked"},{"key":"F","word":"incorporates"},{"key":"G","word":"legitimate"},{"key":"H","word":"natural"},{"key":"I","word":"offspring"},{"key":"J","word":"previous"},{"key":"K","word":"principally"},{"key":"L","word":"remedy"},{"key":"M","word":"rhetorically"},{"key":"N","word":"sneaked"},{"key":"O","word":"versatile"}],"answers":{"26":"G","27":"B","28":"F","29":"A","30":"N","31":"C","32":"M","33":"D","34":"L","35":"E"}},{"id":"2022_06_3_matching","kind":"matching","intro":"The Doctor Will Skype You Now","paragraphs":[{"key":"A","text":"Fazila is a young woman that has been dealing with eczema (湿疹) , a common skin condition, for the past five years, but never got it treated. The nearest hospital is an hour away, by boat and bus, and her skin condition didn’t seem serious enough to make the trek, so she ignored it—until a new technology brought the doctor to her. Fazila lives on one of the remote river islands in northern Bangladesh. These islands are low-lying, temporary sand islands that are continuously formed and destroyed through sand buildup and erosion. They are home to over six million people, who face repeated displacement from flooding and erosion—which may be getting worse because of climate change—and a range of health risks, including poor nutrition, malaria (疟疾) and other water-borne diseases."},{"key":"B","text":"The most dangerous thing for these remote island dwellers is land erosion. The second is lack of access to medical supplies and doctors. There are no doctors within miles, and while child mortality and maternal death have gone down in the rest of the country, this is not the case for the islands. The medical situation is so bad that it really takes away from the quality of their life. Yet for many island inhabitants—some of Bangladesh’s poorest—paying for health care is a costly ordeal. Victims of erosion lose their houses, agricultural land and jobs as farmers, fishermen and day laborers. Though government hospitals are free, many people hesitate to go, citing long commutes, endless lines and questionable diagnoses. For convenience’s sake, one-third of rural households visit unqualified village doctors, who rely on unscientific methods of treatment, according to a 2016 study in the peer-reviewed journal Global Health Action."},{"key":"C","text":"On the islands, there’s even a colloquial (口头的) expression for the idea of making medical care your lowest priority: It’s known as “rog pushai rakha” in Bengali, which roughly translates to “stockpiling their diseases”—waiting to seek medical attention until a condition becomes extremely serious. Now, a new virtual medical service called Teledaktar (TD) is trying to make health care more easily accessible. Every week, TD’s medical operators travel to the islands by boat, carrying a laptop, a portable printer for prescriptions and tools to run basic medical screenings such as blood pressure, blood sugar, body temperature and weight. They choose an are a of the island with the best Internet reception and set up a makeshift (临时凑合的) medical center which consists of plastic stools and small tables borrowed from the locals’ homes, a tent in case of rain and a sheet that is strung up to give the patients privacy during their session."},{"key":"D","text":"Launched in October 2018, TD has eight centers in towns and villages across rural Bangladesh and on three islands. It is funded by a nonprofit organization founded by Bangladeshi entrepreneurs, finance and technology professionals. Inside the center, the laptop screen lights up to reveal Dr. Tina Mustahid, TD’s head physician, live-streamed (网络直播) from the capital city of Dhaka for free remote medical consultations. Affectionately called Doctor Apa— “older sister” in Bengali—by her patients, she is one of three volunteer doctors at TD."},{"key":"E","text":"“I diagnose them through conversation,” says Dr. Mustahid. “Sometimes it’s really obvious things that local doctors don’t have the patience to talk through with their patients. For example, a common complaint mothers come in with is that their children refuse to eat their meals. The mothers are concerned they are dealing with indigestion, but it’s because they are feeding the children packaged chips which are cheap and convenient. I tell them it is ruining their appetite and ask them to cut back on unhealthy snacks.” Dr. Mustahid says building awareness about health and nutrition is important for island patients who are cut off from mainland resources."},{"key":"F","text":"Even off the islands, Bangladesh faces a critical deficit of health services. The country has half the doctors-per-person ratio recommended by the World Health Organization: roughly one doctor per 2,000 people, instead of one doctor per 1,000 people. And of those physicians, many are concentrated in cities: 70% of the country’s population live in rural areas, yet less than 20% of health workers practice there. Over 70% of TD’s 3,000 patients are female, in part because many are not comfortable speaking with local doctors who tend to be male. The rural women are mostly not literate or confident enough to travel on their own to the nearest town to visit medical facilities. Many have spent their entire lives rebuilding their homes when the islands flood. Early marriage and young motherhood, which are prevalent in these parts of Bangladesh, also contribute to the early onset of health problems."},{"key":"G","text":"For most TD patients on the islands, Dr. Mustahid is the first big-city doctor that they’ve ever consulted. TD doctors are not meant to treat serious illnesses or conditions that require a doctor to be physically present, such as pregnancy. But they can write prescriptions, diagnose common ailments—including digestive issues, joint pain, skin diseases, fever and the common cold—and refer patients to doctors at local hospitals. The visit is also an opportunity for the patients, especially women, to air their concerns about aging, motherhood and reproductive health according to Dr. Mustahid. The doctors also offer health, dietary and lifestyle advice where necessary, including insight on everything from recognizing postnatal (产后的) depression to daily exercise. Dr. Mustahid regularly recommends her patients to take a daily thirty-minute morning walk before the sun gets too intense."},{"key":"H","text":"After a few sessions about general health issues Fazila finally opened up about something else that was bothering her: her persistent skin condition. It can get expensive to travel to the doctor, so usually the women living on the islands describe their illness to their husbands. The husbands then go to the pharmacy, try to describe the issue and return home with some random medicines. Nothing worked for Fazila until she started seeing Dr. Apa."},{"key":"I","text":"Other nonprofits are also starting to provide health services on the islands. A local non-governmental organization called Friendship operates floating boat hospitals that provide health services to islands all over Bangladesh, docking at each for two months at a time. Friendship also runs satellite clinics in which one doctor and one clinic aide who are residents of the community disperse health and hygiene information."},{"key":"J","text":"TD still has a few major challenges. Many residents complain the medicines they are prescribed are sometimes unaffordable, but the government isn’t doing enough for them. Patients often ask why the medicine isn’t free along with the consultation from the doctors. The organizations are linked to local pharmacies and offer discounts to the patients and make sure to prescribe the most cost-effective brands, but still many residents can’t afford even that."},{"key":"K","text":"Nevertheless, TD’s remote consultations seem to be popular: Of 3,000 patients, at least 200 have returned for follow-ups, according to TD. The reason, explains one resident, might be the simple gesture of treating the island inhabitants with respect. “Dr. Apa is patient,” he says, “At government hospitals, the doctors treat us very badly, but here they listen to us, I can repeat myself many times and no one gets annoyed.”"}],"statements":[{"n":36,"text":"Some children on the remote islands won’t eat their meals because they are fed cheap junk food."},{"n":37,"text":"Unlike other parts of Bangladesh, the number of women who die from giving birth remains high on the river islands."},{"n":38,"text":"One big problem many islanders have is that they can’t afford the prescribed medicines, even with discounts offered."},{"n":39,"text":"TD is a virtual medical service financially supported by one of the nation’s nonprofit organizations."},{"n":40,"text":"TD doctors are welcome to the islanders because they treat the sick with respect and patience."},{"n":41,"text":"Women islanders tend to have health problems early partly because they get married and give birth early."},{"n":42,"text":"TD doctors make weekly visits to the remote islands to provide services at a temporary medical center."},{"n":43,"text":"TD doctors provide the islanders with online diagnoses and treatments for common diseases."},{"n":44,"text":"The residents of the river islands have to keep moving their homes because of floods and land erosions."},{"n":45,"text":"Women islanders usually rely on their husbands to get some medicines for them without diagnoses and prescriptions."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"F","37":"B","38":"H","39":"D","40":"K","41":"C","42":"G","43":"A","44":"J","45":"E"}},{"id":"2022_06_3_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nSelective colleges and universities in the U.S. are under fire for being too elite and too expensive, and for not training graduates for the world of work. Such charges ignore the fact that these institutions continue to prepare students for success in their work, for thoughtful engagement in civic life, for lifelong learning, and for understanding the world and those with whom they live.\n\nThese colleges and universities must be doing something right. Applications are at record highs, and their financial aid programs make them more accessible than ever. This model of education has long played a central role in creating opportunity, driving economic growth, and spurring innovation.\n\nYet, there is growing skepticism about the value of this model. The recent tax reform bill is a wake-up call that our strongest colleges and universities are under assault by some in government. The initial proposals would have made education unaffordable for many by taxing tuition waivers for graduate students and ending deductions for student loan interest. Thankfully, these provisions were ultimately stripped from the bill, but lawmakers let stand a new tax on the investment income of some colleges and universities.\n\nWhile these attacks are motivated by misguided ideas, we need to do a better job of explaining why these claims are false and why what we do is valuable. We cannot take for granted that any of this is obvious.\n\nIt is often said that elite colleges and universities do not train students, particularly those who study the liberal arts, for the workforce. But this can be refuted by scholarly research. The data are clear: a liberal arts education is great career preparation, both for excellent lifetime earnings and for satisfaction with the work. This education develops the skills of critical thinking, rigorous analysis of data and facts, communication with the written and spoken word, understanding of cultural differences and issues, and the ability to keep learning. In fact, liberal arts graduates do extremely well in every imaginable field.\n\nAccess to an education at selective colleges and universities is now more available than ever to low-and middle-income families. We have built endowments from donations by alumni (校友) and parents who understand and appreciate our mission to provide access and opportunity, and a significant portion of the returns from these endowments is used to fund financial aid.\n\nIronically, the new tax on endowments drains financial aid funds from the very schools most able to offer opportunity to those who have earned a spot but cannot otherwise afford this education. Beyond the virtue of access to those who have earned a place at these schools, the diversity of economic backgrounds enhances the education and experience of all of our students.","questions":[{"n":46,"stem":"What fact does the author emphasize concerning selective colleges and universities?","options":[{"key":"A","text":"They have been ignoring the training of graduates for the world of work."},{"key":"B","text":"They have been doing well in ensuring their students a successful future."},{"key":"C","text":"They have been constantly attacked for being too elite and too expensive."},{"key":"D","text":"They have been actively engaged in civic life beyond the school campus."}],"answer":"B"},{"n":47,"stem":"What does the author say in arguing for the model of education in the U.S.?","options":[{"key":"A","text":"It has contributed substantially to the nation’s overall development."},{"key":"B","text":"It has succeeded in maintaining sustainable financial aid programs."},{"key":"C","text":"It has given priority to innovative programs for graduate studies."},{"key":"D","text":"It has played a central role in attracting international applicants."}],"answer":"A"},{"n":48,"stem":"What do we learn about the initial proposals concerning the recent tax reform bill?","options":[{"key":"A","text":"They would have stripped many students of life’s chances."},{"key":"B","text":"They would have deducted graduate student loan interest."},{"key":"C","text":"They would have added to many students’ financial burden."},{"key":"D","text":"They would have increased the number of tuition waivers."}],"answer":"A"},{"n":49,"stem":"What do the data show about elite colleges and universities?","options":[{"key":"A","text":"Their graduates lack the rigor required for doing statistical analysis."},{"key":"B","text":"Their students prove to be inadequately prepared for their future careers."},{"key":"C","text":"Their focus on research is conducive to developing students’ critical thinking."},{"key":"D","text":"Their liberal arts education enables graduates to excel in whatever field they are in."}],"answer":"D"},{"n":50,"stem":"What is an advantage of providing financial aid for students?","options":[{"key":"A","text":"Every student can choose the institution they wish to attend."},{"key":"B","text":"All students can benefit from a diversified student population."},{"key":"C","text":"All students will be able to earn a place on university campus."},{"key":"D","text":"Less privileged students will be more competitive at elite schools."}],"answer":"B"}],"qnums":[46,47,48,49,50]},{"id":"2022_06_3_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nWhen a group of Australians was asked why they believed climate change was not happening, about 36% said it was “common sense”, according to a report published last year by the Commonwealth Scientific and Industrial Research Organization. This was the most popular reason for their opinion, with only 11% saying their belief that climate change was not happening was based on scientific research.\n\nBut what do we mean by an appeal to common sense? Presumably it’s an appeal to rationality of some sort that forms the basis of more complex reasoning. The appeal to common sense, however, is usually nothing more than an appeal to thinking that just feels right, but what feels right to one person may not feel right to another. Whether it feels right is usually a reflection of the world view and ideologies we have internalised, and that frames how we interact with new ideas. When new ideas are in accord with what we already believe, they are more readily accepted. When they are not, they, and the arguments that lead to them, are more readily rejected.\n\nWe often mistake this automatic compatibility testing of new ideas with existing beliefs as an application of common sense, but, in reality, it is more about judging than thinking. As Nobelist Daniel Kahneman notes in Thinking, Fast and Slow, when we arrive at conclusions in this way, the outcomes also feel true, regardless of whether they are. We are not psychologically well equipped to judge our own thinking.\n\nWe are also highly susceptible to a range of cognitive biases such as giving preference to the first things that come to mind when making decisions or giving weight to evidence.\n\nOne way we can check our internal biases and inconsistencies is through the social verification of knowledge, in which we test our ideas in a rigorous and systematic way to see if they make sense not just to us, but to other people. The outstanding example of this socially shared cognition is science.\n\nThat does not mean that individuals are not capable of excellent thinking, nor does it mean no individual is rational. But the extent to which individuals can do this on their own is a function of how well integrated they are with communities of systematic inquiry in the first place. You can’t learn to think well by yourself.\n\nIn matters of science at least, those who value their common sense over methodological, collaborative investigation imagine themselves to be more free in their thinking, unbound by involvement with the group, but in reality they are tightly bound by their capabilities and perspectives. We are smarter together than we are individually, and perhaps that’s just common sense.","questions":[{"n":51,"stem":"What does the author intend to show by citing the findings from the report published last year?","options":[{"key":"A","text":"People seldom appeal to rationality in their thinking."},{"key":"B","text":"It is often the case that truth lies in the hands of a few."},{"key":"C","text":"Common sense and science are the two sides of a coin."},{"key":"D","text":"Few people know if climate change is really happening."}],"answer":"B"},{"n":52,"stem":"What is the appeal to common sense according to the author?","options":[{"key":"A","text":"It is the basis for the internalisation of individuals’ ideologies."},{"key":"B","text":"It is a series of conceptions formulated from complex reasoning."},{"key":"C","text":"It is collective wisdom that helps people interact with new ideas."},{"key":"D","text":"It is something subjective based on what one perceives to be right."}],"answer":"C"},{"n":53,"stem":"What does Daniel Kahneman think is the problem of testing new ideas with existing beliefs?","options":[{"key":"A","text":"It may lead to incorrect judgment."},{"key":"B","text":"It makes no use of common sense."},{"key":"C","text":"It fails to correct mistakes through serious reasoning."},{"key":"D","text":"It can produce psychologically unacceptable outcomes."}],"answer":"D"},{"n":54,"stem":"What can we do to be less susceptible to cognitive biases?","options":[{"key":"A","text":"Give equal weight to evidence of both sides in a conflict."},{"key":"B","text":"Provide convincing examples in developing an argument."},{"key":"C","text":"Establish socially shared cognition via scientific methods."},{"key":"D","text":"Avoid inconsistencies when addressing controversial issues."}],"answer":"C"},{"n":55,"stem":"What message does the author try to convey at the end of the passage?","options":[{"key":"A","text":"Multiple perspectives stimulate people’s interest in exploring the unknown."},{"key":"B","text":"Individuals can enhance their overall capabilities by interacting with others."},{"key":"C","text":"Individuals should think freely to break from the restrictions of common sense."},{"key":"D","text":"Collaborative efforts can overcome individuals limitations in scientific inquiry."}],"answer":"D"}],"qnums":[51,52,53,54,55]}]},{"id":"2022_06_2","title":"2022.06 第2套","year":2022,"month":"06","setIndex":2,"sections":[{"id":"2022_06_2_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"Directionsr： In this section, there is a passage with ten blanks. You are required to select one\n\npassage through carefully before making your choices, Each choice in the bank is identified\n\nby a letter. Please mark the corresponding letterfor each item on Answer Sheet 2 with a single\n\nline through the centre. You may not use any of the words in the bank more than once.\n\nThinking kind thoughts about yourself and your loved ones can prove beneficial for\n\nYour  overall  wellbeing,  empirical  evidence has  shown. Researchers carried out an\n\ninvestigation to explore the      "},{"n":26},{"t":"      between having kind thoughts and a person's\n\npsychological state.\n\nFor the study, five groups of participants were presented with a different set of audio\n\ninstructions, some of which encouraged the participants to think    "},{"n":27},{"t":"   about themselves\n\nand others which persuaded them to think in a self^critical manner. After listening to the\n\naudio instructions, the participants were asked to answer a series of questions. These\n\nincluded whether they felt agitated, how likely they were to show kindness to themselves\n\nand how    "},{"n":28},{"t":"     they felt to other individuals.\n\nThe participants who were instructed to think kindly about themselves were more\n\nlikely to exhibit a bodily response associated with being relaxed and feeling safe. Their\n\nheart rates also dropped, which is a healthy sign of a heart that can respond flexibly to\n\nsituations. Yet,   "},{"n":29},{"t":"     , those who listened to the critical audio clips were noted as having\n\na higher heart rate and sweat response afterwards, both of which    "},{"n":30},{"t":"    feelings of threat\n\nand distress.\n\nHaving the ability to switch offthe body's natural threat response can   "},{"n":31},{"t":"   a person's\n\nimmune system. This, in turn, gives them a greater likelihood of recovering quickly from\n\nillness. These findings help us to further understand some of our clinical trials research\n\nfindings, where we show that individuals with   "},{"n":32},{"t":"   depression benefit particularly from\n\nself-awareness-based    "},{"n":33},{"t":"    therapy. They essentially learn to become more sympathetic\n\nto themselves.\n\nThe sense is that for people "},{"n":34},{"t":" to depression, meeting their negative thoughts\n\nand feelings with "},{"n":35},{"t":" is a radically different way; that these thoughts are not facts. It\n\nintroduces a different way of being and knowing that is quite transformative for many\n\npeople."}],"wordBank":[{"key":"A","word":"adversely"},{"key":"B","word":"amiably"},{"key":"C","word":"boost"},{"key":"D","word":"cognitive"},{"key":"E","word":"compassion"},{"key":"F","word":"connected"},{"key":"G","word":"correlation"},{"key":"H","word":"fascinated"},{"key":"I","word":"indignantly"},{"key":"J","word":"insulation"},{"key":"K","word":"lavish"},{"key":"L","word":"prone"},{"key":"M","word":"recurrent"},{"key":"N","word":"signify"},{"key":"O","word":"surpass"}],"answers":{"26":"G","27":"B","28":"F","29":"A","30":"N","31":"C","32":"M","33":"D","34":"L","35":"E"}},{"id":"2022_06_2_matching","kind":"matching","intro":"Each statement contains information given in one o f the paragraphs. Identify the paragraph\n\nfrom which the information is derived. You may choose a paragraph more than once. Each\n\nparagraph is marked with a letter. Answer the questions by marking the corresponding letter on\n\nAnswer Sheet 2.\n\nSaving Our Planet","paragraphs":[{"key":"A","text":"In the long view, the human relationship with forests has been one of brutal destruction, but even it carries elements of slow hope. In the Middle Ages, there was no shortage of timber in most parts of the world, and few saw cutting down forests as a problem. Yet in 1548 the people of Venice estimated that an important timber supply would last only 30 years at their current rate of usage- but different forest management would make it possible to meet the demand for many centuries to come. The idea of preserving resources came out of a concern for the future: a fear of using up resources faster than they could be replenished (补充)."},{"key":"B","text":"Economic interests were at the core of this understanding of trees and forests. It would take more than three centuries before scientists began to understand that timber production is not the only, and possibly not the most important, function of forests. The late 19th and early 20th century saw an increasing recognition that forests serve as habitats for countless animal and plant species that all rely on each other. They take over protective functions against soil erosion and landslides (塌 方 )；they make a significant contribution to the water balance as they prevent surface runoff; they filter dirt particles, greenhouse gases and radioactive substances from the air; they produce oxygen; they provide spaces for recreation and they preserve historic and prehistoric remains. As a result, forests around the world have been set aside as parks or wilderness areas."},{"key":"C","text":"Recent years have seen a big change in our view of forests. Peter Wohlleben's book The Hidden Life o f Trees (2015), an international bestseller, suggests that trees can warn each other of danger through a “wood wide web“ of roots and fungi (真 菌 ).They support each other through sharing of nutrients and information, and they even keep ancient stumps alive by feeding them solutions of sugars. Such insights have made us aware of deep ecological relationships between humans and the more-than-human world."},{"key":"D","text":"Awareness of ecologies is a recent phenomenon. It was not until the 1940s that the concept of the “environment“ embracing all living and nonliving things developed. In the 1970s, the term “environment\" gained currency, becoming widely adopted in the English and Romance languages, and as “UmwelC (\"'surrounding world^^) in German. The emergence of the idea led to the rise of environmental agencies, regulations and environmental studies, and to environmental science as new, integrated academic disciplines. It was in 1956 that the very first bachelor of science in environmental studies was awarded, at the State University of New York College of Forestry at Syracuse. Since the 1970s- with the rise of “environmentalism\"- environmental studies programmes have sprung up at hundreds of universities. There is (slow) hope in the fact that scholars from many different disciplines have adopted the term “environment\" over the past decades. They are exploring intricate connections within and between complex ecologies, as well as the impact that human environment-making (through techno-industrial, economic and other manipulative developments) has had on the biosphere."},{"key":"E","text":"The rise of the idea of the environment and a scholarly understanding of ecological processes has influenced new technologies and also politics. We have come to ask questions about vulnerability and risk, world ecologies, and the relationship between nature and power. The search for an adequate response to climate change occupies centre stage in international diplomacy."},{"key":"F","text":"Social and environmental activists, scientists and indigenous groups have called the Paris Agreement of the United Nations Climate Change Conference in December 2015 insufficient, weak, or compromised. To some extent, they are right: climate change has already destroyed tens of thousands of livelihoods, and the situation will worsen in the near future for millions of mostly poorer people, who will join the ranks of those who have already been displaced by climate change and extreme weather events. But the Paris Conference nevertheless marked a historic step toward the recognition of the need for action on climate change, the cutting of carbon emissions, and world cooperation. There were 195 nations that came to the table in Paris and agreed to limits on emissions. Historically, nothing comparable had happened prior to this. Before the 20th century, a handful of scientists had been interested in the theoretical relationship between greenhouse gases and climate change, but only the empirical evidence accumulated since the late 20th century established a clear connection between the burning of fossil fuels and a vastly accelerated rise in global temperatures."},{"key":"G","text":"The current crisis is not the first that humans have encountered, and a look at the struggles with pollution in recent history reveals transformations that once seemed unimaginable. The \"London fog”that came to define the capital through British novels and thrillers is in reality smog or smoke, a legacy of industrialisation. After a century of ignorance, London was hit by the Great Smog of December 1952- the worst air-pollution event in the history of the United Kingdom which caused the deaths of approximately 12,000 people. Shortly thereafter, public initiatives and political campaigns led to strict regulations and new laws, including the Clean Air Act (1956). Today, London has effectively reduced traffic emissions through the introduction of a Congestion Charge Zone in 2003, and an Ultra Low Emission Zone in 2019."},{"key":"H","text":"Scientific evidence that we are living in an era of climate change, resource exhaustion and potential ecological disaster is overwhelming. How do we motivate a public exhausted by never-ending scenarios of doom and disaster, when the challenges seem so huge and so impossible to solve? Statistics about extinction and the gloom of decline will not in themselves get us out of our often self^created ecological traps: instead, they are more likely to result in paralysis and inaction."},{"key":"I","text":"We need stories and histories of change and transformation: ecological stories that make us confront the fact that human power is potentially destructive, and that the survival of our species on this planet depends on the preservation of soil and water, and the habitats and ecological systems."},{"key":"J","text":"It is time that we showed successes and accelerations in ecological awareness, action and restoration: stories that include past successes and future visions about the rise of urban gardening and of renaturalised riverscapes, of successful protests against polluted air and water, of the rise of regional markets and slow food, and the planting of trees around the globe, of initiatives and enterprises that work towards ecological restoration. The reality of ecological curses seems far greater than the power of the hopes left at the bottom of Pandora's box. But if we believe that nothing can be changed, then we are giving up our opportunity to act."},{"key":"K","text":"Today’s saving powers will not come from a deus ex machina (解 围 之 神).In an ever-more complex and synthetic world, our saving powers won't come from a single source, and certainly not from a too-big-to-fail approach or from those who have been drawn into the whirlpool of our age of speed. Hope can work as a wakeup call. It acknowledges setbacks. The concept of slow hope suggests that we can't expect things to change overnight. If the ever-faster exhaustion of natural resources (in ecological terms) and the \"'shrinking of the present^^ (in social terms) are urgent problems of humans, then cutting down on exhaustive practices and working towards a \"stretching of the present\" will be ways to move forward."}],"statements":[{"n":36,"text":"Climate change has wrought havoc on the lives of tens of thousands of people."},{"n":37,"text":"It took scientists a long time to realise that the function of forests goes far beyond providing humans with timber."},{"n":38,"text":"There is abundant evidence that we are now facing a possible ecological disaster."},{"n":39,"text":"Environmental science became academic disciplines only some sixty years ago."},{"n":40,"text":"Things cannot change overnight, but reducing the consumption of natural resources will help solve the ecological crisis."},{"n":41,"text":"Human perception of forests has undergone a tremendous change in the past years."},{"n":42,"text":"Recent history shows reduction of pollution, once seemingly impossible, can actually be accomplished."},{"n":43,"text":"People began to consider preserving natural resources when they feared they would have nothing to use in the future."},{"n":44,"text":"If we doubt our ability to reverse ecological deterioration, we are throwing away the chance to take action."},{"n":45,"text":"How to respond effectively to climate change has become the focus of international diplomacy."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"F","37":"B","38":"H","39":"D","40":"K","41":"C","42":"G","43":"A","44":"J","45":"E"}}]},{"id":"2022_06_1","title":"2022.06 第1套","year":2022,"month":"06","setIndex":1,"sections":[{"id":"2022_06_1_careful1","kind":"careful","passageNo":1,"passage":"or unfinished statements. For each o f them there are four choices marked\nA) , B), C) and\nD) .\n\nYou should decide on the best choice and mark the corresponding letter on Answer Sheet 2\n\nwith a single line through the centre.\n\n【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nSelective colleges and universities in the U.S. are under fire for being too elite and too\n\nexpensive, and for not training graduates for the world of work. Such charges ignore the\n\nfact that these institutions continue to prepare students for success in their work, for\n\nthoughtful engagement in civic life, for lifelong learning, and for understanding the world\n\nand those with whom they live.\n\nThese colleges and universities must be doing something right. Applications are at\n\nrecord highs, and their financial aid programs make them more accessible than ever. This\n\nmodel of education has long played a central role in creating opportunity, driving economic\n\ngrowth, and spurring innovation.\n\nYet, there is growing skepticism about the value of this model. The recent tax reform\n\nbill is a wake-up call that our strongest colleges and universities are under assault by some\n\nin government. The initial proposals would have made education unaffordable for many by\n\ntaxing tuition waivers for graduate students and ending deductions for student loan interest.\n\nThankfully, these provisions were ultimately stripped from the bill, but lawmakers let stand\n\na new tax on the investment income of some colleges and universities.\n\nWhile these attacks are motivated by misguided ideas, we need to do a better job of\n\nexplaining why these claims are false and why what we do is valuable. We cannot take for\n\ngranted that any of this is obvious.\n\nIt is often said that elite colleges and universities do not train students, particularly\n\nthose who study the liberal arts, for the workforce. But this can be refuted by scholarly\n\nresearch. The data are clear: a liberal arts education is great career preparation, both for\n\nexcellent lifetime earnings and for satisfaction with the work. This education develops the\n\nskills of critical thinking, rigorous analysis of data and facts, communication with the\n\nwritten and spoken word, understanding of cultural differences and issues, and the ability to\n\nkeep learning. In fact, liberal arts graduates do extremely well in every imaginable field.\n\nAccess to an education at selective colleges and universities is now more available\n\nthan ever to low-and middle-income families. We have built endowments from donations\n\nby alumni (校友)and parents who understand and appreciate our mission to provide access\n\nand opportunity, and a significant portion of the returns from these endowments is used to\n\nfund financial aid.\n\nIronically, the new tax on endowments drains financial aid funds from the very schools\n\nmost able to offer opportunity to those who have earned a spot but cannot otherwise afford\n\nthis education. Beyond the virtue of access to those who have earned a place at these\n\nschools, the diversity of economic backgrounds enhances the education and experience of\n\nall of our students.","questions":[{"n":46,"stem":"What fact does the author emphasize concerning selective colleges and universities?","options":[{"key":"A","text":"They have been ignoring the training of graduates for the world of work."},{"key":"B","text":"They have been doing well in ensuring their students a successful future."},{"key":"C","text":"They have been constantly attacked for being too elite and too expensive."},{"key":"D","text":"They have been actively engaged in civic life beyond the school campus."}],"answer":"B"},{"n":47,"stem":"What does the author say in arguing for the model of education in the U.S.?","options":[{"key":"A","text":"It has contributed substantially to the nation's overall development."},{"key":"B","text":"It has succeeded in maintaining sustainable financial aid programs."},{"key":"C","text":"It has given priority to innovative programs for graduate studies."},{"key":"D","text":"It has played a central role in attracting international applicants."}],"answer":"A"},{"n":48,"stem":"What do we learn about the initial proposals concerning the recent tax reform bill?","options":[{"key":"A","text":"They would have stripped many students of life's chances."},{"key":"B","text":"They would have deducted graduate student loan interest."},{"key":"C","text":"They would have added to many students’financial burden."},{"key":"D","text":"They would have increased the number of tuition waivers."}],"answer":"C"},{"n":49,"stem":"What do the data show about elite colleges and universities?","options":[{"key":"A","text":"Their graduates lack the rigor required for doing statistical analysis."},{"key":"B","text":"Their students prove to be inadequately prepared for their future careers."},{"key":"C","text":"Their focus on research is conducive to developing students‘ critical thinking."},{"key":"D","text":"Their liberal arts education enables graduates to excel in whatever field they are in."}],"answer":"D"},{"n":50,"stem":"What is an advantage of providing financial aid for students?","options":[{"key":"A","text":"Every student can choose the institution they wish to attend."},{"key":"B","text":"All students can benefit from a diversified student population."},{"key":"C","text":"All students will be able to earn a place on university campus."},{"key":"D","text":"Less privileged students will be more competitive at elite schools."}],"answer":"B"}],"qnums":[46,47,48,49,50]},{"id":"2022_06_1_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nWhen a group of Australians was asked why they believed climate change was not\n\nhappening, about 36% said it was “common sense”, according to a report published last\n\nyear by the Commonwealth Scientific and Industrial Research Organization. This was the\n\nmost popular reason fbr their opinion, with only 11% saying their belief that climate change\n\nwas not happening was based on scientific research.\n\nBut what do we mean by an appeal to common sense? Presumably it's an appeal to\n\nrationality of some sort that forms the basis of more complex reasoning. The appeal to\n\ncommon sense, however, is usually nothing more than an appeal to thinking that just feels\n\nright, but what feels right to one person may not feel right to another. Whether it feels right\n\nis usually a reflection of the world view and ideologies we have internalised, and that\n\nframes how we interact with new ideas. When new ideas are in accord with what we\n\nalready believe, they are more readily accepted. When they are not, they, and the arguments\n\nthat lead to them, are more readily rejected.\n\nWe often mistake this automatic compatibility testing of new ideas with existing beliefs\n\nas an application of common sense, but, in reality, it is more about judging than thinking.\n\nAs Nobelist Daniel Kahneman notes in Thinking, Fast and Slow, when we arrive at\n\nconclusions in this way, the outcomes also feel true, regardless of whether they are. We are\n\nnot psychologically well equipped to judge our own thinking.\n\nWe are also highly susceptible to a range of cognitive biases such as giving preference\n\nto the first things that come to mind when making decisions or giving weight to evidence.\n\nOne way we can check our internal biases and inconsistencies is through the social\n\nverification of knowledge, in which we test our ideas in a rigorous and systematic way to\n\nsee if they make sense not just to us, but to other people. The outstanding example of this\n\nsocially shared cognition is science.\n\nThat does not mean that individuals are not capable of excellent thinking, nor does it\n\nmean no individual is rational. But the extent to which individuals can do this on their own\n\nis a function of how well integrated they are with communities of systematic inquiry in the\n\nfirst place. You can't learn to think well by yourself.\n\nIn matters of science at least, those who value their common sense over methodological,\n\ncollaborative investigation imagine themselves to be more free in their thinking, unbound\n\nby involvement with the group, but in reality they are tightly bound by their capabilities and\n\nperspectives. We are smarter together than we are individually, and perhaps that's just\n\ncommon sense.","questions":[{"n":51,"stem":"What does the author intend to show by citing the findings from the report published last year?","options":[{"key":"A","text":"People seldom appeal to rationality in their thinking."},{"key":"B","text":"It is often the case that truth lies in the hands of a few."},{"key":"C","text":"Common sense and science are the two sides of a coin."},{"key":"D","text":"Few people know if climate change is really happening."}],"answer":"A"},{"n":52,"stem":"What is the appeal to common sense according to the author?","options":[{"key":"A","text":"It is the basis for the internalisation of individuals‘ideologies."},{"key":"B","text":"It is a series of conceptions formulated from complex reasoning."},{"key":"C","text":"It is collective wisdom that helps people interact with new ideas."},{"key":"D","text":"It is something subjective based on what one perceives to be right."}],"answer":"D"},{"n":53,"stem":"What does Daniel Kahneman think is the problem of testing new ideas with existing beliefs?","options":[{"key":"A","text":"It may lead to incorrect judgment."},{"key":"B","text":"It makes no use of common sense."},{"key":"C","text":"It fails to correct mistakes through serious reasoning."},{"key":"D","text":"It can produce psychologically unacceptable outcomes."}],"answer":"A"},{"n":54,"stem":"What can we do to be less susceptible to cognitive biases?","options":[{"key":"A","text":"Give equal weight to evidence of both sides in a conflict."},{"key":"B","text":"Provide convincing examples in developing an argument."},{"key":"C","text":"Establish socially shared cognition via scientific methods."},{"key":"D","text":"Avoid inconsistencies when addressing controversial issues."}],"answer":"C"},{"n":55,"stem":"What message does the author try to convey at the end of the passage?","options":[{"key":"A","text":"Multiple perspectives stimulate people's interest in exploring the unknown."},{"key":"B","text":"Individuals can enhance their overall capabilities by interacting with others."},{"key":"C","text":"Individuals should think freely to break from the restrictions of common sense."},{"key":"D","text":"Collaborative efforts can overcome individuals limitations in scientific inquiry."}],"answer":"D"}],"qnums":[51,52,53,54,55]}]},{"id":"2021_06_3","title":"2021.06 第3套","year":2021,"month":"06","setIndex":3,"sections":[{"id":"2021_06_3_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"At 43,  I've reached the stage where women are warned to watch out for the creeping sadness of middle age.  We're served up an endless stream of advice on \"how to survive your 40s\", as if we're in the endurance stage of a slow limp toward    "},{"n":26},{"t":"   .  This is the age women start to become \"invisible\"-our value, attractiveness and power supposedly    "},{"n":27},{"t":"     by the vanishing of youth .  But I don't feel like I'm fading into    "},{"n":28},{"t":"    . I feel more seen than I ever have, and for. the first time in my life, I have a clear-eyed view of myself that is    "},{"n":29},{"t":"    , compassionate and accepting.\n\nWhen I look in the mirror,  I'm proud of who I am-even those \"broken\" parts that for so long seemed impossible to love . So when advertisers try to sell me ways to \"turn back the clock\", I have to \t"},{"n":30},{"t":"    a laugh . I wouldn't go back to the crippling self-consciousness of my youth if you paid me .  This hard-won sense of self-acceptance is one of the joys of being an older woman . But it's a narrative often\n\n"},{"n":31},{"t":"    out by the shame that marketers rely on to peddle us their diet pills, miracle face creams and breathable yoga pants-as if self-love is a    "},{"n":32},{"t":"    commodity.\n\n六级 2021 年 6 月     47\n\nFor some women I know, this sense of trust and self-belief later in life gave them the courage to leave dysfunctional relationships or     "},{"n":33},{"t":"     on new career paths.  Others talked about enjoying their own company,  of  growth  through     "},{"n":34},{"t":"   ,  deepening  bonds  of  friendships,  the  ability  to  be  more compassionate, less judgmental and to listen more and appreciate the small pleasures .  Life past 40 is far from smooth sailing, but it's so much more than the reductive    "},{"n":35},{"t":"    we see in women's magazines and on the Hollywood big screen."}],"wordBank":[{"key":"A","word":"adversity"},{"key":"B","word":"authentic"},{"key":"C","word":"convey"},{"key":"D","word":"depictions"},{"key":"E","word":"diminished"},{"key":"F","word":"drowned"},{"key":"G","word":"embark"},{"key":"H","word":"fragility"},{"key":"I","word":"neglected"},{"key":"J","word":"obscurity"},{"key":"K","word":"outlines"},{"key":"L","word":"prevalent"},{"key":"M","word":"purchasable"},{"key":"N","word":"submit"},{"key":"O","word":"suppress"}],"answers":{"26":"H","27":"E","28":"J","29":"B","30":"O","31":"F","32":"M","33":"G","34":"A","35":"D"}},{"id":"2021_06_3_careful1","kind":"careful","passageNo":1,"passage":"best choice and mark the corresponding letter on Answer Sheet 2 with a single line through the centre . Passage One\n\nQuestions 46 to 50 are based on the foilowing passage.\n\nYou can't see it, smell it, or hear it,  and people disagree on how precisely to define it,  or where exactly it comes from.  It isn't a school subject or an academic discipline, but it can be learned .  It is a quality that is required of artists, but it is also present in the lives of scientists and entrepreneurs . All of us benefit from it and we thrive mentally and spiritually when we are able to wield it . It is a delicate thing, easily stamped out; in fact, it flourishes most fully when people are playful and childlike .  Meanwhile, it works best in conjunction with deep knowledge and expertise.\n\nThis mysterious-but teachable-quality is creativity,  the subject of a recently-published report by Durham· Commission on Creativity and Education; The report concludes that · creativity -should not inhabit the school curriculum only as it relates to drama, music, art and other obviously creative subjects, but that creative thinking ought to run through all of school life,  infusing (充满) the way humanities and natural sciences are learned.\n\nThe authors, who focus on education in England, offer a number of sensible recommendations, some of which are an attempt to alleviate the uninspiring and fact-based approach to education that has crept into policy in recent years.  When children are regarded as vessels to be filled with facts, creativity does not prosper; nor does it when teachers' sole objective is coaching children towards exams . One suggestion from the commission is a network of teacher-led \"creativity collaboratives\",  along the lines of existing maths hubs . (中心) , with the aim of supporting teaching for creativity through the school curriculum.\n\nNevertheless, it is arts subjects through which creativity can most obviously be fostered.  The value placed on them by the independent education sector is clear. One only has to look at the remarkable arts facilities at Britain's top private schools to comprehend this. But in the state sector the excessive focus on English, maths and science threatens to crush arts subjects;  meanwhile,  reduced school budgets mean diminishing extracurricular activities .  There has been a 28.1% decline in students taking creative subjects at high schools since 2014, though happily, art and design have seen a recent increase.\n\nThis discrepancy between state and private education is a matter of social justice .  It is simply wrong and unfair that most children have a fraction of the access to choirs, orchestras, art studios and drama that\n\n六级 2021 年 6 月     50\n\ntheir more privileged peers enjoy .  As lives are affected by any number of looming challenges-climate crisis, automation in the workplace-humans are going to need creative thinking more than ever . For all of our sakes, creativity in education, and for all, must become a priority .","questions":[{"n":46,"stem":"What do we learn from the passage about creativity?","options":[{"key":"A","text":"It develops best when people are spiritually prepared."},{"key":"B","text":"It is most often wielded by scientists and entrepreneurs ."},{"key":"C","text":"It is founded on scientific knowledge and analytical skills."},{"key":"D","text":"It contributes to intellectual growth but can easily be killed ."}],"answer":"D"},{"n":47,"stem":"What is the conclusion of a recently-published report?","options":[{"key":"A","text":"Natural sciences should be learned the way humanities courses are ."},{"key":"B","text":"Cultivation of creativity should permeate the entire school curriculum ."},{"key":"C","text":"Art courses should be made compulsory for all students ."},{"key":"D","text":"Students should learn more obviously creative subjects ."}],"answer":"B"},{"n":48,"stem":"What does the report say is detrimental to the fostering of creativity?","options":[{"key":"A","text":"Alleviation of pressure ."},{"key":"B","text":"Teacher-led school activities ."},{"key":"C","text":"Test-oriented teaching ."},{"key":"D","text":"Independent learning."}],"answer":"C"},{"n":49,"stem":"What do we learn about the private schools in the UK?","options":[{"key":"A","text":"They encourage extracurricular activities ."},{"key":"B","text":"They attach great importance to arts education ."},{"key":"C","text":"They prioritize arts subjects over maths and sciences ."},{"key":"D","text":"They cater to students from different family backgrounds ."}],"answer":"B"},{"n":50,"stem":"What should be done to meet the future challenges?","options":[{"key":"A","text":"Increasing government investment in school education ."},{"key":"B","text":"Narrowing the existing gap between the rich and the poor ."},{"key":"C","text":"Providing all children with equal access to arts education."},{"key":"D","text":"Focusing on meeting the needs of under-privileged students."}],"answer":"C"}],"qnums":[46,47,48,49,50]},{"id":"2021_06_3_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nEmulating your conversation partner's actions is a common human behavior classified as \"mirroring\" and has been known and studied by psychologists for years . We all tend to subconsciously copy gestures of people we like . But why do we act like this?\n\nAs a rule,  mirroring means that conversationalists enjoy their communication and that there's a certain level of agreement between them. The topic of discussion is equally interesting for both and they know their interests meet .\n\nRepeating someone's behavior is typical of talented communicators, not always because the person is sympathetic, but because there is a goal to be achieved. This way new idols have been brought to the stage: politicians, celebrities, and other big names. Popular culture makes people want to look popular, and act and speak like popular people .\n\nNowadays celebrities steal lyrics from each other and struggle with copyright violation accusations or\n\nstraightforwardly claim themselves to be the authors, even though all the work was done by other people .\n\ncalled \"ghostwriting\" can take various forms:  books,  articles,  autobiographies,  and even social media posts .\n\nWho is a true copycat (抄袭者) and who gets copycatted? Sometimes, it is a hard nut to crack without an expert's help . But new authorship defending methods based on identifying individual writing patterns are already here . Their aim is to protect intellectual property . Using scientific methods, some of them can\n\n六级 2021      6 月     51\n\ndefine authorship with 85% accuracy.\n\nWriting is not an easy craft to master. If you want to write like a professional without plagiarism （抄袭) , there are a few lessons to learn and the first one is: \"Copy from one, it's plagiarism; copy from two, it's research .\" The correct interpretation of this statement is not about copying, but rather about creating your own style. When you study an author's writing style, don't stop on a single one, but explore numerous styles instead. Examine types of sentences they use, pay attention to their metaphors, and focus on stories you feel you could write a pretty cool sequel (续篇） to .\n\nImitation is rather paradoxical. As an integral part of learning, it brings about positive changes, making people develop and grow. However, it may do a lot of harm. Copying someone's thoughts, ideas or inventions is completely unacceptable. It infringes on intellectual property rights of others.\n\nStill, many things we do are about copying others one way .or another . So if you want to compliment someone on the work they have done and imitate it, just make sure you do it the right way to avoid committing plagiarism.","questions":[{"n":51,"stem":"What do people tend to do while engaging in a conversation?","options":[{"key":"A","text":"Repeat what their partners say one way or another."},{"key":"B","text":"Focus as much as possible on topics of mutual interest."},{"key":"C","text":"Imitate their partners' gestures without their knowing it."},{"key":"D","text":"Observe carefully how their partners make use of gestures."}],"answer":"C"},{"n":52,"stem":"When does mirroring usually take place in a conversation?","options":[{"key":"A","text":"When both sides are sympathetic with each other ."},{"key":"B","text":"When both sides have a lot of things in common ."},{"key":"C","text":"When both sides make interesting contributions ."},{"key":"D","text":"When both sides try to seek common ground."}],"answer":"B"},{"n":53,"stem":"What do we learn about popular culture?","options":[{"key":"A","text":"It encourages people to imitate."},{"key":"B","text":"It appeals mostly to big names ."},{"key":"C","text":"I.t acquaints young people with their idols."},{"key":"D","text":"It .can change people's mode of cognition ."}],"answer":"A"},{"n":54,"stem":"Why is the saying \"copy from two, it's research\" a lesson to learn?","options":[{"key":"A","text":"It facilitates the creation of one's own writing style."},{"key":"B","text":"lt helps to prottxt _ont'S intellectµal pr9perty rights."},{"key":"C","text":"It fosters correct interpretation of professional writing.."},{"key":"D","text":"It enables one to write intriguing sequels to famous stories ."}],"answer":"A"},{"n":55,"stem":"Why does the author say imitation is rather paradoxical?","options":[{"key":"A","text":"It is liable to different interpretations."},{"key":"B","text":"It is by and large a necessary evil."},{"key":"C","text":"Jt can give rise to endless disputes."},{"key":"D","text":"It may do harm as well as good ."}],"answer":"D"}],"qnums":[51,52,53,54,55]}]},{"id":"2021_06_2","title":"2021.06 第2套","year":2021,"month":"06","setIndex":2,"sections":[{"id":"2021_06_2_matching","kind":"matching","intro":"statement contains information given in one of the paragraphs .  Identify the paragraph from which the\n\ninformation is derived .  You may choose a paragraph more than once .  Each paragraph is marked with a\n\nletter . Answer the questions by marking the corresponding letter on Answer Sheet 2.\n\nFrance's beloved cathedral only minutes away from complete destruction","paragraphs":[{"key":"A","text":"Notre Dame Cathedral in the heart of Paris was within \"15 to 30 minutes\" of complete destruction as firefighters battled to stop flames reaching its bell towers on Monday evening, French authorities have revealed. A greater disaster was averted by members of the Paris fire brigade, who risked their lives to remain inside the burning monument to create a wall of water between the raging fire and the two towers on the west of the building."},{"key":"B","text":"The revelation of how close. France came to losing its most famous cathedral emerged as police investigators questioned workers involved in the restoration of the monument to try to estfl. blish the cause of the devastating blaze. Paris prosecutor Remy Heitz said that an initial fire alert was sounded at 6:20 pm on Monday evening but no fire was found. The second alert was sounded at 6:43 pm, and the blaze was discovered on the roof."},{"key":"C","text":"More than € 650 million was raised in a few hours on Tuesday as French business leaders and global corporations announced they would donate to a restoration campaign launched by the president, Emmanuel Macron. But as the . emergency services picked through the burnt debris, a row was resurfacing over accusations that the beloved cathedral, immortalised in Victor Hugo's novel, was already crumbling before the fire."},{"key":"D","text":"The cathedral is owned by the French state and has been at the centre of a years-long dispute over who should finance restoration work of the collapsing staircases, crumbling statues and cracked walls. Jean­ Michel Leniaud, the president of the scientific council at the N_ational Heritage Institute, said: \"What happened was bound to happen. .The lack of adequate maintenance and daily attention to such a majestic building is the cause of this catastrophe.\" After the blaze was declared completely extinguished, 15 hours after it started, the junior interior minister, Laurent Nunez, said the structure had been saved but remained vulnerable. He praised the actions of the firefighters but admitted the fate of the cathedral had been uncertain. \"They saved the main structure, but it all came down to 15 - 30 minutes,\" Nunez said."},{"key":"E","text":"In a surprise televised address on Tuesday evening, Macron said he wanted to see the cathedral rebuilt within five years. \"The fire at Notre Dame reminds us that we will always have challenges to overcome,\" Macron said, \"Notre Dame is our history, our literature, the centre of ourlife . It is the standard by which we measure our distances. It's so many books, so many paintings. It's the cathedral 六级 2021 年 6 月 27 of every French person, even those who have never visited it . This history is ours and so we will rebuild Notre Dame. It is what the French people expect; it is what our history deserves. It is our deep destiny. We will rebuild Notre Dame so it is even more beautiful than before . I want it done in the next five years . We can do it . After the time of testing comes a time of reflection and then of action.\""},{"key":"F","text":"The fire, which had started at the base of the 93-metre spire (尖塔) at about 6: 40 pm on Monday, spread through the cathedral's roof, made up of hundreds of oak beams, some dating back to the 13th century. These beams, known as la foret (the forest) because of their density, formed the cross­ shaped roof that ran the length of the central part of the cathedral. As hundreds of tourists and Parisians stood and watched the flames leaping from the roof, there was shock and tears as the cathedral spire caught fire, burned and then collapsed into itself ."},{"key":"G","text":"A collection of dramatic videos and photos quickly spread across social media, showing the horrifying destruction, and attracting emotional responses from people all over the world. Indeed, within minutes the fire occupied headlines of every major global newspaper and television network. This is not surprising given Notre Dame Cathedral, meaning \"Our Lady\", is one of the most recognised symbols of the city of Paris attracting millions of tourists every year."},{"key":"H","text":"While the world looked on, the 500 firefighters at the scene then battled to prevent the flames from reaching the two main towers, where the cathedral bells hang. If the wooden frame of the towers had caught fire, it could have sent the bells-the largest of which, the Emmanuel Bell, weighs 13 tons­ crashing down, potentially causing the collapse of both towers. Police and fire services will spend the next 48 hours assessing the \"security and safety\" of the 850-year-old·structure . Nunez said: \"We have identified vulnerabilities throughout the structure, all of which still need securing .\" As a result, residents of five buildings around the northern side of the cathedral were being temporarily evacuated, he added. Architects have identified three main holes in the structure, in the locations of the spire, the main hall and the upper rooms to the north of the central aisle. Most of the wooden roof beams have been burned, and parts of the concrete holding up the roof have collapsed ."},{"key":"I","text":"The interior minister, Christophe Castaner, visited the cathedral on Tuesday afternoon to see the extent of the devastation. Ash covered the marble diamond-patterned floor and floated in large pools of grey water from the fire hoses . Behind a heap of blackened oak beams that lay piled up where they had fallen, daylight from vast holes in the cathedral roof lit a golden cross over a statue by Nicolas Coustou, which appeared to have escaped- damage . Preliminary inspections also suggested -the three ornate (装饰华丽的) stained glass \"rose\" windows appeared to have survived the fire, officials said. However, fire officers have said a complete inventory of the damage will not be possible until the cathedral structure has been deemed safe."},{"key":"J","text":"The culture minister, Franck Riester, said religious relics saved from the cathedral were being securely held at the Hotel de Ville, and works of art that sustained smoke damage were being taken to the Louvre, the world's largest art museum, where they would be dried out, repaired and stored . Sixteen copper statues that decorated the spire had been removed for restoration only a few days before the fire. Relics at the top of the spire are believed lost as the spire was destroyed. As well as damage from the heat, which firefighters said reached more than 800 ·c , experts also need to assess damage from the vast quantities of water firefighters poured into the cathedral. One casualty of this was The Great Organ constructed in the 1730s, which was said to have escaped the flames but been significantly damaged by water."},{"key":"K","text":"French political commentators noted the devastating fire had succeeded where Macron had failed in uniting the country . But criticism over the original state of the building is likely to intensify over coming days. Leniaud told La Croix newspaper: \"This is not about looking for people to blame . The responsibility is collective because this is the most loved monument in the country.\" Alexandre Gady, an art historian, agreed. \"We've been saying for years that the budget for maintaining historic 六级 2021 年 6 月 28 monuments is too low,\" Gady said. The Paris prosecutor's office has opened an inquiry into \"involuntary destruction by fire\", indicating they believe the cause of the blaze was accidental rather than criminal ."}],"statements":[{"n":36,"text":"The total amount of 1amage to Notre Dame Cathedral can be assessed only when its structure is considered safe ."},{"n":37,"text":"Once again people began to argue whether Notre Dame Cathedral was going to collapse even without the fire ."},{"n":38,"text":"The Notre Dame Cathedral catastrophe was said to have helped unite the French nation ."},{"n":39,"text":"The roof of Notre Dame Cathedral was built with large numbers of densely laid-out wood beams ."},{"n":40,"text":"Renovation workers of Notre Dame Cathedral were questioned to find out the cause of the accident ."},{"n":41,"text":"Had the bell towers' wooden frames burned down, the heavy bells would have crashed down."},{"n":42,"text":"The timely action of the firefighters prevented the fire from reaching the Cathedral's bell towers ."},{"n":43,"text":"Apart from the fire, the water used to extinguish it also caused a lot of damage to Notre Dame Cathedral."},{"n":44,"text":"There has been argument over the years as to who should pay for the restoration of Notre Dame Cathedral ."},{"n":45,"text":"News of the Notre Dame Cathedral catastrophe instantly caught media attention throughout the world ."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"I","37":"C","38":"K","39":"F","40":"B","41":"H","42":"A","43":"J","44":"D","45":"G"}},{"id":"2021_06_2_careful1","kind":"careful","passageNo":1,"passage":"best choice and mark the corresponding letter on Answer Sheet 2 with a single line through the centre .\n\n【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nWe often think of drawing as something that takes inborn talent, but this kind of thinking stems from our misclassification of drawing as, primarily, an art form rather than a tool for learning .\n\nResearchers, teachers, and artists are starting to see how drawing can positively impact a wide variety of skills and disciplines .\n\nMost of us have spent some time drawing before, but at some point, most of us stop drawing . There are people who don't, obviously, and thank god for that: a world without designers and artists would be a\n\nvery shabby one indeed .\n\nSome argue that so many adults have abandoned drawing because we've miscategorized it and given it a very narrow definition . In his book, Stick Figures: Drawing as a Human Practice, Professor\nD) B . Dowd argues that we have misfiled the significance of drawing because we see it as a professional skill instead of a personal capacity. We mistakenly think of \"good\" drawings as those which work as recreations of the real world, as realistic illusions . Rather, drawing should be recategorized as a symbolic tool .\n\nHuman beings have been drawing for 73,OOO years. It's part of what it means to be human. We don't have the strength of chimpanzees  (大猩猩) because we've given up animal strength to manipulate subtle instruments, like hammers, spears, and-later-pens and pencils. The human hand is an extremely dense network of nerve endings . In many ways, human beings are built to draw.\n\nSome researchers  argue  that  doodling  ( 涂  )  activates  the  brain's  so-called  default  circuit- essentially, the areas of the brain responsible for maintaining a baseline level of activity in the absence of other stimuli. Because of this, some believe that doodling during a boring lecture can help students pay attention . In one study, participants were asked to listen to a list of names while either doodling or sitting still.  Those who doodled remembered 29 percent more of the names than those who did not.\n\nThere's also evidence that drawing talent is based on how accurately someone perceives the world . The human visual system tends to misjudge size, shape, color,  and angles but artists perceive these\n\n六级 2021 年 6 月     29\n\nqualities more accurately than non-artists .  Cultivating drawing talent can become an essential tool to improve people's observational skills in fields where the visual is important.\n\nRather than ·think of drawing as a talent that some creative people are gifted in, we should consider it as a tool for seeing and understanding the world better-one that just so happens to double as an art form . Both absent-minded doodling and copying from life have been shown to positively affect your memory and visual perception, so complain loudly the next time your school board slashes the art department's budget .","questions":[{"n":46,"stem":"What do people generally think about drawing?","options":[{"key":"A","text":"It is a gift creative people are endowed with."},{"key":"B","text":"It is a skill that is acquired with practice ."},{"key":"C","text":"It is an art form that is appreciated by all."},{"key":"D","text":"It is an ability everyone should cultivate ."}],"answer":"A"},{"n":47,"stem":"What do we learn about designers and artists?","options":[{"key":"A","text":"They are declining gradually in number ."},{"key":"B","text":"They are keen on changing shabby surroundings ."},{"key":"C","text":"They add beauty and charm to the world ."},{"key":"D","text":"They spend most of their lives drawing ."}],"answer":"C"},{"n":48,"stem":"What does Professor D .","options":[{"key":"A","text":"Everybody is born with the capacity to draw ."},{"key":"B","text":"Dowd argue in his book?"},{"key":"C","text":"The value of drawing tends to be overestimated ."},{"key":"D","text":"Drawing should be redefined as a realistic illusion ."}],"answer":"A"},{"n":49,"stem":"What have some researchers found from one study about doodling?","options":[{"key":"A","text":"It is a must for maintaining a base level of brain activity ."},{"key":"B","text":"It can turn something boring into something interesting ."},{"key":"C","text":"It is the most reliable stimulant to activate the brain ."},{"key":"D","text":"It helps improve concentration and memory ."}],"answer":"D"},{"n":50,"stem":"What is characteristic of people with drawing talent?","options":[{"key":"A","text":"Sensitivity to cognitive stimulation ."},{"key":"B","text":"Subtlety of representation ."},{"key":"C","text":"Accuracy in categorization ."},{"key":"D","text":"Precision in visual perception ."}],"answer":"D"}],"qnums":[46,47,48,49,50]},{"id":"2021_06_2_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to SS are based on the following passage.\n\nThe car has reshaped our cities .  It seems to offer autonomy for everyone . There is something almost delightful in the detachment from reality of advertisements showing mass-produced cars marketed as symbols of individuality and of freedom when most of their lives will be spent making short journeys on choked roads .\n\nFor all the fuss made about top speeds, cornering ability and acceleration, the most useful gadgets on a modern car are those which work when you're going very slowly: parking sensors, sound systems,  and navigation apps which will show a way around upcoming traffic jams .  This seems to be  one of the few areas where the benefit of sharing personal information comes straight back to the sharer: because these apps know where almost all the users are, and how fast they are moving almost all the time, they can spot traffic congestion (堵塞) very quickly and suggest ways round it .\n\nThe problem comes when everyone is using a  navigation app which tells them to avoid everyone else using the same gadget .  Traffic jams often appear where no one has enough information to avoid them . When a lucky few have access to the knowledge, they will benefit greatly . But when everyone has perfect information, traffic jams simply spread onto the side roads that seem to offer a way round them .\n\nThis new congestion teaches us two things .  The first is that the promises of technology will never be realised as fully as we hope; they will be limited by their unforeseen and unintended consequ, ences . Sitting in a more comfortable car in a different traffic jam is pleasant but hardly the liberation that once seemed to be promised . The second is that self-organisation will not get us where we want to go.  The efforts of\n\n六级 2021  6 月     30\n\nmillions of drivers to get ahead do not miraculously produce a situation in which everyone does better than before’ but one in which almost everyone does rather worse. Central control and collective organisation can produce smoother and fairer outcomes’though even that much is never guaranteed .\n\nSimilar limits can be foreseen for the much greater advances promised by self~driving cars.  Last week’ one operated by the taxi company Uber struck and killed a woman pushing her bicycle across a wide road in Arizona .  This was the first recorded death involving a car which was supposed to be fully\n\nautonomous. Bxperts have said that it suggests a \"catastrophic failure\" of technology .\n\nIncreasingly’ even Silicon Valley has to acknowledge the costs of the intoxicating (令人 陶 醉 的) hurry that characterises its culture . What traffic teaches us is that reckless and uncontrolled change is as likely to harm us as it is to benefit us’and that thoughtful regulation is necessary for a better future .","questions":[{"n":51,"stem":"What does the author say about car advertisements?","options":[{"key":"A","text":"They portray drivers who enjoy speed on the road ."},{"key":"B","text":"They present a false picture of the autonomy cars provide ."},{"key":"C","text":"They pursue individuality and originality in design concept."},{"key":"D","text":"They overestimate the potential market of autonomous cars."}],"answer":"B"},{"n":52,"stem":"What does the author imply about the various gadgets on cars?","options":[{"key":"A","text":"They can help to alleviate traffic jams."},{"key":"B","text":"Most of them are as effective as advertised."},{"key":"C","text":".Only some can be put to use under current traffic conditions ."},{"key":"D","text":"They are constantly upgraded to make driving easier and safer ."}],"answer":"C"},{"n":53,"stem":"What does the author say about the use of navigation apps?","options":[{"key":"A","text":"It is likely to create traffic jamsin other places."},{"key":"B","text":"It helps a great deal in easing traffjc congestion ."},{"key":"C","text":"It sharply reduces the incidence of traffic accidents ."},{"key":"D","text":"；It benefits those who are learning to drive ."}],"answer":"A"},{"n":54,"stem":"What does the author say about technology?","options":[{"key":"A","text":"Its consequences are usually difficult to assess ."},{"key":"B","text":"It seldom delivers all the benefits as promised ."},{"key":"C","text":"It depends on the required knowledge for application ."},{"key":"D","text":"Its benefits are guaranteed by collective wisdom ."}],"answer":"B"},{"n":55,"stem":"What key message does the author try to convey in the passage?","options":[{"key":"A","text":"The consequences of technological innovation need not be exaggerated ."},{"key":"B","text":"There is always a price to pay to develop techn，ology for a better world ."},{"key":"C","text":"Technological innovation should be properly re Eulated ."},{"key":"D","text":"The culture of Silicon Valley ought not to be emulated."}],"answer":"C"}],"qnums":[51,52,53,54,55]}]},{"id":"2021_06_1","title":"2021.06 第1套","year":2021,"month":"06","setIndex":1,"sections":[{"id":"2021_06_1_matching","kind":"matching","intro":"How Marconi Gave Us the Wireless World","paragraphs":[{"key":"A","text":"A hundred years before iconic figures like Bill Gates and Steve Jobs permeated our lives, an Irish­ Italian inventor laid the foundation of the communication explosion of the 21st century. Guglielmo Marconi was arguably the first truly global figure in modern communication. Not only was he the first to communicate globally, he was the first to think globally about communication. Marconi may not have been the greatest inventor of his time, but more than anyone else, he brought about a fundamental shift in the way we communicate."},{"key":"B","text":"Today's globally networked media and conimunication system has its origins in the 19th century, when, for the first time, messages were sent electronically across great distances. The telegraph, the -telephone, and radio were the obvious predecessors of the-Internet, -i Potls, and-mobile phones. What made the link from then to now was the development of wireless communication. Marconi was the first to develop and perfect this system, using the recently-discovered \"air waves\" that make up the electromagnetic spectrum."},{"key":"C","text":"Between 1896, when he applied for his first patent in England at the age of 22, and his death in Italy in 1937, Marconi was at the center of every major innovation in electronic communication. He was also a skilled and sophisticated organizer, an entrepreneurial innovator, who mastered the use of corporate strategy, media relations, government lobbying, international diplomacy, patents, and prosecution. Marconi was really interested in only one thing: the extension of mobile, personal, long­ distance communication to the ends of the earth (and beyond, if we can believe some reports) . Some like to refer to him as a genius, but if there was any genius to Marconi it was this vision."},{"key":"D","text":"In 1901 he succeeded in signaling across the Atlantic, from the west coast of England to Newfoundland in the USA, despite the claims of science that it could not be done. In 1924 he convinced the British government to encircle the world with a chain of wireless stations using the latest technology that he had devised, shortwave radio. There are some who say Marconi lost his edge when commercial broadcasting came along; he didn't see that radio could or should be used to frivolous (::JGJMJ(ID) ends. In one of his last public speeches, a radio broadcast to the United States in March 1937, he deplored that broadcasting had become a one-way means of communication and foresaw it moving in another 六级 2021 年 6 月 4 direction, toward communication as a means of exchange. That was visionary genius."},{"key":"E","text":"Marconi's career was devoted to making wireless communication happen cheaply, efficiently, smoothly, and with an elegance that would appear to be intuitive and uncomplicated to the user-user­ friendly, if you will. There is a direct connection from Marconi to today's social media, search engines, and program streaming that can best be summed up by an admittedly provocative exclamation: the 20th century did not exist. In a sense, Marconi's vision jumped from his time to our own."},{"key":"F","text":"Marconi invented the idea of global communication-or, more straightforwardly, globally networked, mobile, wireless communication. Initially, this was wireless Morse code telegraphy ( 电报通讯） , the principal communication technology of his day. Marconi was the first to develop a practical method for wireless telegraphy using radio waves. He borrowed technical details from many sources, but what set him apart was a self-confident vision of the power of communication technology on the one hand, and, on the other, of the steps that needed to be taken to consolidate his own position as a player in that field. Tracing Marconi's lifeline leads us into the story of modern communication itself. There were other important figures, but Marconi towered over them all in reach, power, and influence, as well as in the grip he had on the popular imagination of his time. Marconi was quite simply the central figure in the emergence of a modern understanding of communication."},{"key":"G","text":"In his lifetime, Marconi foresaw the development of television and the fax machine, GPS, radar, and the portable hand-held telephone. Two months before he died, newspapers were reporting that he was working on a \"death ray,\" and that he had \"killed a rat with an intricate device at a distance of three feet.\" By then, anything Marconi said or did was newsworthy. Stock prices rose or sank according to his pronouncements. If Marconi said he thought it might rain, there was likely to be a run on umbrellas."},{"key":"H","text":"Marconi's biography is also a story about choices and the motivations behind them. At one level, Marconi could be fiercely autonomous and independent of the constraints of his own social class. On another scale, he was a perpetual outsider. Wherever he went, he was never \"of\" the group; he .was always the \"other,\" considered foreign in Britain, British in Italy, and \"not American\" in the United States. At the same time, he also suffered tremendously from a need for acceptance that drove, and sometimes stained, every one of his relationships."},{"key":"I","text":"Marconi placed a permanent stamp on the way we live. He was the first person to imagine a practical application for the wireless spectrum, and to develop it successfully into a global communication system-in both terms of the word; that is, worldwide and all-inclusive. He was able to do this because of a combination of factors-most important, timing and opportunity-but the single-mindedness and determination with which he carried out his self-imposed mission was fundamentally character-based; millions of Marconi's contemporaries had the same class, gender, race, and colonial privilege as he, but only a handful did anything with it. Marconi needed to achieve the goal that was set in his mind as an adolescent; by the time he reached adulthood, he understood, intuitively, that in order to have an impact he had to both develop an independent economic base and align himself with political power. Disciplined, uncritical loyalty to political power became his compass. for the choices he had to make."},{"key":"J","text":"At the same time, Marconi was uncompromisingly independent intellectually. Shortly after Marconi's death, the nuclear physicist Enrico Fermi-soon to be the developer of the Manhattan Project-wrote that Marconi proved that theory and experimentation were complementary features of progress. \"Experience can rarely, unless guided by a theoretical concept, arrive at results of any great significance...on the other hand, an excessive ·trust in theoretical conviction would have prevented Marconi from persisting in experiments which were destined t0 bring about a revolution in the technique of radio-communications.\" In other words, Marconi had the advantage of not being burdened by preconceived assumptions. 六级 2021 6 月 5"},{"key":"K","text":"The most controversial aspect of Marconi's life-and the reason why there has been no satisfying biography of Marconi until now-was his uncritical embrace of Benito Mussolini . At first this was not problematic for him . But as the regressive ( fftliJH1g) nature of Mussolini's ·regime became clear, he began to suffer a crisis of conscience . However, after a lifetime of moving within the circles of power, he was unable to break with authority, and served Mussolini faithfully ( as president of Italy's national research council and royal academy, as well as a member of the Fascist Grand Council) until the day he died-conveniently-in 1937, shortly before he would have had to take a stand in the conflict that consumed a world that he had, in part, created ."}],"statements":[{"n":36,"text":"Marconi was central to our present-day understanding of communication ."},{"n":37,"text":"As an adult, Marconi had an intuition that he had to be loyal to politicians in order to be influential ."},{"n":38,"text":"Marconi disapproved of the use of wireless communication for commercial broadcasting ."},{"n":39,"text":"Marconi's example demonstrates that theoretical concepts and experiments complement each other in making progress in science and technology ."},{"n":40,"text":"Marconi's real interest lay in the development of worldwide wireless communication:"},{"n":41,"text":"Marconi spent his whole life making wireless communication simple to use ."},{"n":42,"text":"Because of his long-time connection with people in power, Marconi was unable to cut himself off from the fascist regime in Italy."},{"n":43,"text":"In his later years, Marconi exerted a tremendous influence on all aspects of people's life ."},{"n":44,"text":"What connected the 19th century and our present time was the development of wireless communication ."},{"n":45,"text":"Despite his autonomy, Marconi felt alienated and suffered from a lack of acceptance ."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"F","37":"I","38":"D","39":"J","40":"C","41":"E","42":"K","43":"G","44":"B","45":"H"}},{"id":"2021_06_1_careful1","kind":"careful","passageNo":1,"passage":"best choice and mark the corresponding letter on Answer Sheet 2 with a single line through the centre . Passage One\n\nQuestions 46 to 50 are based on the following passage.\n\nHumans are fascinated by the source of their failings and virtues . This preoccupation inevitably leads\n\nto an old debate: whether nature or nurture moulds us more . A revolution in genetics has poised this as a\n\nmodern political question about the character of our society:    personalities are hard-wired into our genes'\n\nwhat can governments do to help us? It feels morally questionable,  yet claims of genetic selection by intelligence are making headlines .\n\nThis is down to\"hereditarian\" （遗传论的) science and a recent paper claimed \"differences in exam performance between pupils attending selective and non-selective schools mirror the genetic differences between them\" .  With such an assertion, the work was predictably greeted by a lot of absurd claims about \"genetics determining academic success\" . What the research revealed was the rather less surprising result: the educational  benefits  of  selective  schools  largely  disappear  once pupils'  inborn  ability  and  socio­ economic background were taken into account .  It is a glimpse of the blindingly obvious-and there's nothing to back strongly either a hereditary or environmental argument.\n\nYet the paper does say children are \"unintentionally genetically selected \" by the school system . Central to hereditarian science is a tall claim: that identifiable variations in genetic sequences can predict an individual's aptness to learn, reason and solve problems . This is problematic on many levels. A teacher could not seriously tell a parent their child has a low genetic tendency to study when external factors clearly exist .  Unlike-minded academics say the inheritability of human traits is scientifically unsound . At best there is a weak statistical association and not a causal link between DNA and intelligence .  Yet sophisticated statistics are used to create an intimidatory atmosphere of scientific certainty.\n\nWhile there's an undoubted genetic basis to individual difference, it is wrong to think that socially\n\n六级 2021     6 月      6\n\ndefined groups can be genetically accounted for .  The fixation on genes as destiny is surely false too . Medical predictability can rarely be based on DNA alone;  the environment matters too .  Something as complex as intellect is likely to be affected by many factors beyond genes . If hereditarians want to advance their cause it will require more balanced interpretation and not just acts. of advocacy .\n\nGenetic selection is a way of exerting influence over others, \"the ultimate collective control of human destinies,\" as writer H .  G .  Wells put it.  Knowledge becomes power and power requires a sense of responsibility . In understanding cognitive ability, we must not elevate discrimination to a science; allowing people to climb the ladder of life only as far as their cells might suggest .  This will need a more sceptical eye on the science . As technology progresses, we all have a duty to make sure that we shape a future that we would want to find ourselves in.","questions":[{"n":46,"stem":"What did a recent research paper claim?","options":[{"key":"A","text":"The type of school students attend makes a difference to their future ."},{"key":"B","text":"Genetic differences between students are far greater than supposed ."},{"key":"C","text":"The advantages of selective schools are too obvious to ignore ."},{"key":"D","text":"Students' academic performance is determined by their genes ."}],"answer":"D"},{"n":47,"stem":"What does the author think of the recent research?","options":[{"key":"A","text":"Its result was questionable."},{"key":"B","text":"Its implication was positive ."},{"key":"C","text":"Its influence was rather negligible ."},{"key":"D","text":"Its conclusions were enlightening ."}],"answer":"A"},{"n":48,"stem":"What does the author say about the relationship between DNA and intelligence?","options":[{"key":"A","text":"It is one of scientific certainty ."},{"key":"B","text":"It is not one of cause and effect ."},{"key":"C","text":"It is subject to interpretation of statistics ."},{"key":"D","text":"It is not fully examined by gene scientists."}],"answer":"B"},{"n":49,"stem":"What do hereditarians need to do to make their claims convincing?","options":[{"key":"A","text":"Take all relevant factors into account in interpreting their data ."},{"key":"B","text":"Conduct their research using more sophisticated technology ."},{"key":"C","text":"Gather gene data from people of all social classes ."},{"key":"D","text":"Cooperate with social scientists in their research ."}],"answer":"A"},{"n":50,"stem":"What does the author warn against in the passage?","options":[{"key":"A","text":"Exaggerating the power of technology in shaping the world ."},{"key":"B","text":"Losing sight of professional ethics in conducting research ."},{"key":"C","text":"Misunderstanding the findings of human cognition research ."},{"key":"D","text":"Promoting discrimination in the name of science ."}],"answer":"D"}],"qnums":[46,47,48,49,50]}]},{"id":"2020_12_3","title":"2020.12 第3套","year":2020,"month":"12","setIndex":3,"sections":[{"id":"2020_12_3_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"Social distancing is putting people out of work, canceling school and tanking the stock market. It has been   "},{"n":26},{"t":"   by fear, and it is creating even more fear as money problems and uncertainty grow. However, at its core is love, and a sacrifice to protect those most   "},{"n":27},{"t":"   to the coronavirus (冠状病毒)effects — the elderly, people with compromised immune systems, and those whose life-saving resources would be used up by a   "},{"n":28},{"t":"   epidemic.\n\nAmericans make life-saving decisions every day as a matter of course. We cut food into bite-sized pieces, we wear seatbelts, and we take care not to exceed the speed limit. But social distancing       is   "},{"n":29},{"t":"   in that it is completely self-sacrificing. Those who will benefit may be the elderly relatives of the   "},{"n":30},{"t":"   person we didn’t pass in Starbucks, on the subway, or in the elevator.\n\nSocial distancing is millions of people making hundreds of sacrifices to keep the elderly alive. It doesn’t include the   "},{"n":31},{"t":"   to run from society or make an excuse to avoid one’s obligations — such as life-saving medical work or the parental obligation to buy groceries. What it does include is applying love through caution. And in doing so, it offers an   "},{"n":32},{"t":"   opportunity for those who care about the elderly to find new ways to love them.\n\nIf we’re not   "},{"n":33},{"t":"   as much in our normal work or school, we have extra time to call parents and grandparents. We can also ask elderly relatives how to best support them   "},{"n":34},{"t":"   and use our sacrifices as an opportunity to bring us, our community and the world   "},{"n":35},{"t":"  ."}],"wordBank":[{"key":"A","word":"amazing"},{"key":"B","word":"closer"},{"key":"C","word":"driven"},{"key":"D","word":"engaged"},{"key":"E","word":"malignant"},{"key":"F","word":"oppressing"},{"key":"G","word":"premises"},{"key":"H","word":"random"},{"key":"I","word":"sentimentally"},{"key":"J","word":"spiritually"},{"key":"K","word":"temptations"},{"key":"L","word":"thriftier"},{"key":"M","word":"tickled"},{"key":"N","word":"unique"},{"key":"O","word":"vulnerable"}],"answers":{"26":"C","27":"O","28":"E","29":"N","30":"H","31":"K","32":"A","33":"D","34":"J","35":"B"}},{"id":"2020_12_3_matching","kind":"matching","intro":"Why Lifelong Learning Is the International Passport to Success","paragraphs":[{"key":"A","text":"Picture yourself at a college graduation day, with a fresh cohort (一群)of students about to set sail for new horizons. What are they thinking while they throw their caps in the air? What is it with this thin sheet of paper that makes it so precious? It’s not only the proof of acquired knowledge but plays into the reputation game of where you were trained. Being a graduate from Harvard Law School carries that extra glamour, doesn’t it? Yet take a closer look, and the diploma is the perfect ending to the modern tragedy of education."},{"key":"B","text":"Why? Because universities and curricula are designed along the three unities of French classical tragedy: time, action, and place. Students meet at the university campus (unity of place) for classes (unity of action) during their 20s (unity of time). This classical model has traditionally produced prestigious universities, but it is now challenged by the digitalisation of society—which allows everybody who is connected to the internet to access learning — and by the need to acquire skills in step with a fast-changing world. Universities must realise that learning in your 20s won’t be enough. If technological diffusion and implementation develop faster, workers will have to constantly refresh their skills."},{"key":"C","text":"The university model needs to evolve. It must equip students with the right skills and knowledge to compete in a world ‘where value will be derived largely from human interaction and the ability to invent and interpret things that machines cannot’，as the English futurist Richard Watson puts it. By teaching foundational knowledge and up-to-date skills, universities will provide students with the future-proof skills of lifelong learning, not just get them ‘job-ready’."},{"key":"D","text":"Some universities already play a critical role in lifelong learning as they want to keep the value of their diplomas. This new role comes with a huge set of challenges, and needs largely to be invented. One way to start this transformation process could be to go beyond the ‘five-year diploma model’ to adapt curricula to lifelong learning. We call this model the lifelong passport."},{"key":"E","text":"The Bachelor’s degree could be your passport to lifelong learning. For the first few years, students would ‘learn to learn’ and get endowed with reasoning skills that remain with them for the rest of their lives. For instance, physics allows you to observe and rationalise the world, but also to integrate observations into models and, sometimes, models into theories or laws that can be used to make predictions. Mathematics is the language used to formulate the laws of physics or economy, and to make rigorous computations that turn into predictions. These two disciplines naturally form the foundational pillars of education in technical universities."},{"key":"F","text":"Recent advances in computational methods and data science push us into rethinking science and engineering. Computers increasingly become principal actors in leveraging data to formulate questions, which requires radically new ways of reasoning. Therefore, a new discipline blending computer science, programming, statistics and machine learning should be added to the traditional foundational topics of mathematics and physics. These three pillars would allow you to keep learning complex technical subjects all your life because numeracy (计算)is the foundation upon which everything else is eventually built."},{"key":"G","text":"According to this new model, the Master of Science (MSc) would become the first stamp in the lifelong learning journey. The MSc curriculum should prepare students for their professional career by allowing them to focus on acquiring practical skills through projects."},{"key":"H","text":"Those projects are then interwoven with fast-paced technical modules (模块)learned ‘on-the-fly ’ and ‘at will’ depending on the nature of the project. If, for instance, your project is developing an integrated circuit, you will have to take a module on advanced concepts in microelectronics. The most critical skills will be developed before the project even starts, in the form of boot camps (短期强化训练)，while the rest can be fostered along with the project, putting them to immediate use and thus providing a rich learning context."},{"key":"I","text":"In addition to technical capabilities, the very nature of projects develops social and entrepreneurial skills, such as design thinking, initiative taking, team leading, activity reporting or resource planning. Not only will those skills be actually integrated into the curriculum but they will be very important to have in the future because they are difficult to automate."},{"key":"J","text":"After the MSc diploma is earned, there would be many more stamps of lifelong learning over the years. If universities decide to engage in this learning model, they will have to cope with many organisational challenges that might shake their unity of place and action. First, the number of students would be unpredictable. If all of a university’s alumni (往届毕业生)were to become students again, the student body would be much bigger than it is now, and it could become unsustainable for the campus in terms of both size and resources. Second, freshly graduated students would mix with professionally experienced ones. This would change the classroom dynamics, perhaps for the best. Project-based learning with a mixed team reflects the reality of the professional world and could therefore be a better preparation for it."},{"key":"K","text":"Sound like science fiction? In many countries, part-time studying is not exceptional: on average across OECD countries, part-time students in 2016 represented 20 per cent of enrolment in tertiary education. In many countries, this share is higher and can exceed 40 per cent in Australia, New Zealand and Sweden."},{"key":"L","text":"If lifelong learning were to become a priority and the new norm, diplomas, just like passports, could be revalidated periodically. A time-determined revalidation would ease administration for everybody. Universities as well as employers and employees would know when they have to retrain. For instance, graduates from the year 2000 would have to come back in 2005."},{"key":"M","text":"This could fix the main organisational challenges for the university, but not for the learners, due to lack of time, family obligations or funds. Here, online learning might be an option because it allows you to save your ‘travel time’, but it has its limits. So far, none of the major employers associated with online learning platforms such as Coursera and Udacity has committed to hire or even interview graduates of their new online programmes."},{"key":"N","text":"Even if time were not an issue, who will pay for lifelong learning? That’s the eternal debate: should it be the learner’s responsibility, that of his employer, or of the state? For example, in Massachusetts, the healthcare professions require continuing education credits, which are carefully evidenced and documented. Yet the same state’s lawyers don’t require continuing legal education, although most lawyers do participate in it informally. One explanation is that technology is less of a factor in law than it is in healthcare."},{"key":"O","text":"Europe has many scenarios, but the French and Swiss ones are interesting to compare. In France, every individual has a right to lifelong learning organised via a personal learning account that is credited as you work. In Switzerland, lifelong learning is a personal responsibility and not a government one. However, employers and the state encourage continuing education either by funding parts of it or by allowing employees to attend it. P) Universities have a fundamental role to play in this journey, and higher education is in for a change. Just like classical theatre, the old university model produced talent and value for society. We are not advocating its abolition but rather calling for the adaptation of its characteristics to meet the needs of today."}],"statements":[{"n":36,"text":"Students should develop the key skills before they start a project."},{"n":37,"text":"By acquiring reasoning skills in the first few years of college, students can lay a foundation for lifelong learning."},{"n":38,"text":"The easy access to learning and rapid technological changes have brought the traditional model of education under challenge."},{"n":39,"text":"Unbelievable as it may seem, part-time students constitute a considerable portion of the student body in many universities across the world."},{"n":40,"text":"Some social and managerial skills, which are not easily automated, will be of great importance to students’ future careers."},{"n":41,"text":"A new model of college education should provide students with the knowledge and skills that will make them more inventive and capable of lifelong learning."},{"n":42,"text":"A mixed student body may change the classroom dynamics and benefit learning."},{"n":43,"text":"The question of who will bear the cost of lifelong learning is a topic of constant debate."},{"n":44,"text":"To the traditional subjects of math and physics should be added a new discipline which combines computer science with statistics and other components."},{"n":45,"text":"Students who are burdened with family duties might choose to take online courses."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"H","37":"E","38":"B","39":"K","40":"I","41":"C","42":"J","43":"N","44":"F","45":"M"}},{"id":"2020_12_3_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nWhy does social media trigger feelings of loneliness and inadequacy? Because instead of being real life, it is, for the most part, impression management, a way of marketing yourself, carefully choosing and filtering the pictures and words to put your best face forward.\n\nOnline “friends” made through social media do not follow the normal psychological progression of an interpersonal relationship. You share neither physical time nor emotional conversations over the Internet. You simply communicate photographs and catchy posts to a diverse group of people whom you have “friended” or “followed” based on an accidental interaction. This is not to say that your social media friends can’t be real friends. They absolutely can, but the two are not synonymous.\n\nGenerally speaking, there are no unfiltered comments or casually taken photos on our social media pages. And, rightfully so, because it wouldn’t feel safe to be completely authentic and vulnerable with some of our “ friends ” whom we don’t actually know or with whom trust has yet to be built.\n\nSocial media can certainly be an escape from the daily grind, but we must be cautioned against the negative effects, such as addiction, on a person’s overall psychological well-being.\n\nAs humans, we yearn for social connection. Scrolling (滚动)through pages of pictures and comments, however, does not provide the same degree of fulfillment as face-to-face interactions do. Also, we tend to idealize others’ lives and compare our downfalls to their greatest accomplishments, ending in feelings of loneliness and inadequacy.\n\nSocial media can lead people on the unhealthy quest for perfection. Some people begin to attend certain events or travel to different places so that they can snap that “ perfect ” photo. They begin to seek validation through the number of people who “ like ” their posts. In order for it to play a psychologically healthy role in your social life, social media should supplement an already healthy social network. Pictures and posts should be byproducts of life’s treasured moments and fun times, not the planned and calculated image that one is putting out into cyberspace in an attempt to fill insecurities or unmet needs.\n\nUltimately, social media has increased our ability to connect with various types of people all over the globe. It has opened doors for businesses and allowed us to stay connected to people whom we may not otherwise get to follow. However, social media should feel like a fun experience, not one that contributes to negative thoughts and feelings. If the latter is the case, increasing face-to-face time with trusted friends, and minimizing time scrolling online, will prove to be a reminder that your social network is much more rewarding than any “ like,” “ follow ” or “ share ” can be.","questions":[{"n":46,"stem":"What does the author imply social media may do to our life?","options":[{"key":"A","text":"It may facilitate our interpersonal relationships."},{"key":"B","text":"It may filter our negative impressions of others."},{"key":"C","text":"It may make us feel isolated and incompetent."},{"key":"D","text":"It may render us vulnerable and inauthentic."}],"answer":"C"},{"n":47,"stem":"Why do people post comments selectively on social media?","options":[{"key":"A","text":"They do not find all their online friends trustworthy."},{"key":"B","text":"They want to avoid offending any of their audience."},{"key":"C","text":"They do not want to lose their followers."},{"key":"D","text":"They are eager to boost their popularity."}],"answer":"A"},{"n":48,"stem":"What are humans inclined to do according to the passage?","options":[{"key":"A","text":"Exaggerate their life’s accomplishments."},{"key":"B","text":"Strive for perfection regardless of the cost."},{"key":"C","text":"Paint a rosy picture of other people’s lives."},{"key":"D","text":"Learn lessons from other people’s downfalls."}],"answer":"C"},{"n":49,"stem":"What is the author’s view of pictures and posts on social media?","options":[{"key":"A","text":"They should record the memorable moments in people’s lives."},{"key":"B","text":"They should be carefully edited so as to present the best image."},{"key":"C","text":"They should be shown in a way that meets one’s security needs."},{"key":"D","text":"They should keep people from the unhealthy quest for perfection."}],"answer":"A"},{"n":50,"stem":"What does the author advise people to do when they find their online experience unconstructive?","options":[{"key":"A","text":"Use social media to increase their ability to connect with various types of people."},{"key":"B","text":"Stay connected to those whom they may not otherwise get to know and befriend."},{"key":"C","text":"Try to prevent negative thoughts and feelings from getting into the online pages."},{"key":"D","text":"Strengthen ties with real-life friends instead of caring about their online image."}],"answer":"D"}],"qnums":[46,47,48,49,50]},{"id":"2020_12_3_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nImagine that an alien species landed on Earth and, through their mere presence, those aliens caused our art to vanish, our music to homogenize, and our technological know-how to disappear. That is effectively what humans have been doing to our closest relatives — chimps (大猩猩).\n\nBack in 1999, a team of scientists led by Andrew Whiten showed that chimps from different parts of Africa behave very differently from one another. Some groups would get each other’s attention by rapping branches with their knuckles (指关节)，while others did it by loudly ripping leaves with their teeth. The team identified 39 of these traditions that are practiced by some communities but not   others — a pattern that, at the time, hadn’t been seen in any animal except humans. It was evidence, the team said, that chimps have their own cultures.\n\nIt took a long time to convince skeptics that such cultures exist, but now we have plenty of examples of animals learning local traditions from one another.\n\nBut just when many scientists have come to accept the existence of animal cultures, many of those cultures might vanish. Ammie Kalan and her colleagues have shown, through years of intensive fieldwork, that the very presence of humans has eroded the diversity of chimp behavior. Where we flourish, their cultures wither. It is a bitterly ironic thing to learn on the 20th anniversary of Whiten’s classic study.\n\n“ It’s amazing to think that just 60 years ago, we knew next to nothing of the behavior of our sister species in the wild,” Whiten says. “ But now, just as we are truly getting to know our primate(灵长类)cousins, the actions of humans are closing the window on all we have discovered.”\n\n“ Sometimes in the rush to conserve the species, I think we forget about the individuals,” says Cat Hobaiter, a professor at the University of St. Andrews. “ Each population, each community, even each generation of chimps is unique. An event might only have a small impact on the total population of chimps, but it may wipe out an entire community — an entire culture. No matter what we do to restore habitat or support population growth, we may never be able to restore that culture.”\n\nNo one knows whether the destruction of chimp culture is getting worse. Few places have tracked chimp behavior over long periods, and those that have are also more likely to have protected their animals from human influence.\n\nObviously, conservationists need to think about saving species in a completely new way—by preserving animal traditions as well as bodies and genes. “ Instead of focusing only on the conservation of genetically based entities like species, we now need to also consider culturally based entities,” says Andrew Whiten.","questions":[{"n":51,"stem":"What does the author say we humans have been doing to chimps?","options":[{"key":"A","text":"Ruining their culture."},{"key":"B","text":"Accelerating their extinction."},{"key":"C","text":"Treating them as alien species."},{"key":"D","text":"Homogenizing their living habits."}],"answer":"A"},{"n":52,"stem":"What is the finding of Andrew Whiten’s team?","options":[{"key":"A","text":"Chimps demonstrate highly developed skills of communication."},{"key":"B","text":"Chimps rely heavily upon their body language to communicate."},{"key":"C","text":"Chimps behave in ways quite similar to those of human beings."},{"key":"D","text":"Different chimp groups differ in their way of communication."}],"answer":"D"},{"n":53,"stem":"What did Ammie Kalan and her colleagues find through their intensive fieldwork?","options":[{"key":"A","text":"Whiten’s classic study has little impact on the diversity of chimp behavior."},{"key":"B","text":"Chimp behavior becomes less varied with the increase of human activity."},{"key":"C","text":"Chimps alter their culture to quickly adapt to the changed environment."},{"key":"D","text":"It might already be too late to prevent animal cultures from extinction."}],"answer":"B"},{"n":54,"stem":"What does Cat Hobaiter think we should do for chimp conservation?","options":[{"key":"A","text":"Try to understand our sister species’ behavior in the wild."},{"key":"B","text":"Make efforts to preserve each individual chimp community."},{"key":"C","text":"Study the unique characteristics of each generation of chimps."},{"key":"D","text":"Endeavor to restore chimp habitats to expand its total population."}],"answer":"B"},{"n":55,"stem":"What does the author suggest conservationists do?","options":[{"key":"A","text":"Focus entirely on culturally-based entities rather than genetically-based ones."},{"key":"B","text":"Place more stress on animal traditions than on their physical conservation."},{"key":"C","text":"Conserve animal species in a novel and all-round way."},{"key":"D","text":"Explore the cultures of species before they vanish."}],"answer":"C"}],"qnums":[51,52,53,54,55]}]},{"id":"2020_12_2","title":"2020.12 第2套","year":2020,"month":"12","setIndex":2,"sections":[{"id":"2020_12_2_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"Virtually every activity that entails or facilitates in-person human interaction seems to be in the midst of a total meltdown as the coronavirus (冠状病毒)outbreak erases Americans’ desire to travel. Amtrak says bookings are down 50 percent and cancelations are up 300 percent. Hotels in San Francisco are experiencing   "},{"n":26},{"t":"   rates between 70 and 80 percent. Broadway goes dark on Thursday night. Universities, now emptying their campuses, have never tried online learning on this   "},{"n":27},{"t":" _. White-collar companies like Amazon, Apple, and the New York Times are asking employees to work from home for the   "},{"n":28},{"t":"   future.\n\nBut what happens after the coronavirus?\n\nIn some ways, the answer is: All the old normal stuff. The pandemic(大流行病)will take      lives,   "},{"n":29},{"t":"   economies and destroy routines, but it will pass. Americans will never stop going to basketball games. They won’t stop going on vacation. They’ll meet to do business. No decentralizing technology so far — not telephones, not television, and not the internet — has dented that human desire to shake hands, despite technologists’   "},{"n":30},{"t":"   to the contrary.\n\nYet there are real reasons to think that things will not return to the way they were last week.  Small   "},{"n":31},{"t":"   create small societal shifts; big ones change things for good. The New York transit strike of 1980 is   "},{"n":32},{"t":"   with prompting several long-term changes in the city, including bus and bike lanes, and women wearing sports shoes to work. The Spanish flu pandemic of 1918 prompted the development of national health care in Europe.\n\nHere and now, this might not even be a question of   "},{"n":33},{"t":"   . It’s not clear that the cruise industry will   "},{"n":34},{"t":"  . Or that public transit won’t go broke without   "},{"n":35},{"t":"   assistance. The infrastructure might not even be in place to do what we were doing in 2019."}],"wordBank":[{"key":"A","word":"credentials"},{"key":"B","word":"credited"},{"key":"C","word":"cumulative"},{"key":"D","word":"disruptions"},{"key":"E","word":"federal"},{"key":"F","word":"foreseeable"},{"key":"G","word":"predictions"},{"key":"H","word":"preference"},{"key":"I","word":"scale"},{"key":"J","word":"strangle"},{"key":"K","word":"subtle"},{"key":"L","word":"summoned"},{"key":"M","word":"survive"},{"key":"N","word":"vacancy"},{"key":"O","word":"wedge"}],"answers":{"26":"N","27":"I","28":"F","29":"J","30":"G","31":"D","32":"B","33":"H","34":"M","35":"E"}},{"id":"2020_12_2_matching","kind":"matching","intro":"Slow Hope","paragraphs":[{"key":"A","text":"Our world is full of—mostly untold—stories of slow hope, driven by the idea that change is possible. They are ‘slow’ in their unfolding, and they are slow because they come with setbacks."},{"key":"B","text":"At the beginning of time—so goes the myth—humans suffered, shivering in the cold and dark until the titan (巨人)Prometheus stole fire from the gods. Just as in the myth, technology—first fire and stone tools, and later farming, the steam engine and industry, fossil fuels, chemicals and nuclear power—has allowed us to alter and control the natural world. The myth also reminds us that these advances have come at a price: as a punishment for Prometheus’ crime, the gods created Pandora, and they gave her a box filled with evils and curses. When Pandora’s box was opened, it unleashed swarms of diseases and disasters upon humankind."},{"key":"C","text":"Today we can no longer ignore the ecological curses that we have released in our search for warmth and comfort. In engineering and exploiting and transforming our habitat, we have opened tens of thousands of Pandora’s boxes. In recent decades, environmental threats have expanded beyond regional boundaries to have global reach and, most hauntingly, are multiplying at a dizzying rate. On a regular basis, we are reminded that we are running out of time. Year after year, faster and faster, consumption outpaces the biological capacity of our planet. Stories of accelerated catastrophe multiply. We fear the breakdown of the electric grid, the end of non-renewable resources, the expansion of deserts, the loss of islands, and the pollution of our air and water."},{"key":"D","text":"Acceleration is the signature of our time. Populations and economic activity grew slowly for much of human history. For thousands of years and well into early modern times, world economies saw no growth at all, but from around the mid-19th century and again, in particular, since the mid-20th, the real GDP has increased at an enormous speed, and so has human consumption. In the Middle Ages, households in Central Europe might have owned fewer than 30 objects on average; in 1900, this number had increased to 400, and in 2020 to 15,000. The acceleration of human production, consumption and travel has changed the animate and inanimate spheres. It has echoed through natural processes on which humans depend. Species extinction, deforestation, damming of rivers, occurrence of floods, the depletion of ozone, the degradation of ocean systems and many other areas are all experiencing acceleration. If represented graphically, the curve for all these changes looks rather like that well-known hockey stick: with little change over millennia (数千年) and a dramatic upswing over the past decades."},{"key":"E","text":"Some of today’s narratives about the future seem to suggest that we too, like Prometheus, will be saved by a new Hercules, a divine engineer, someone who will mastermind, manoeuvre and manipulate our planet. They suggest that geoengineering, cold fusion or faster-than-light spaceships might transcend once and for all the terrestrial constraints of rising temperatures, lack of energy, scarcity of food, lack of space, mountains of waste, polluted water—you name it."},{"key":"F","text":"Yet, if we envisage our salvation to come from a deus ex machina (解围之神)，from a divine engineer or a tech solutionist who will miraculously conjure up a new source of energy or another cure-all with revolutionary potency, we might be looking in the wrong place. The fact that we now imagine our planet as a whole does not mean that the ‘rescue’ of our planet will come with one big global stroke of genius and technology. It will more likely come by many small acts. Global heating and environmental degradation are not technological problems. They are highly political issues that are informed by powerful interests. Moreover, if history is a guide, then we can assume that any major transformations will once again be followed by a huge set of unintended consequences. So what do we do?"},{"key":"G","text":"This much is clear: we need to find ways that help us flatten the hockey-stick curves that reflect our ever-faster pace of ecological destruction and social acceleration. If we acknowledge that human manipulation of the Earth has been a destructive force, we can also imagine that human endeavours can help us build a less destructive world in the centuries to come. We might keep making mistakes. But we will also keep learning from our mistakes."},{"key":"H","text":"To counter the fears of disaster, we need to identify stories, visions and actions that work quietly towards a more hopeful future. Instead of one big narrative, a story of unexpected rescue by a larger-than-life hero, we need multiple stories: we need stories, not only of what Rob Nixon of Princeton University has called the ‘slow violence’ of environmental degradation (that is, the damage that is often invisible at first and develops slowly and gradually), but also stories of what I call ‘slow hope’."},{"key":"I","text":"We need an acknowledgement of our present ecological plight but also a language of positive change, visions of a better future. In The Principle of Hope (1954-1959), Ernst Bloch, one of the leading philosophers of the future, wrote that ‘the most tragic form of loss...is the loss of the capacity to imagine that things could be different’. We need to identify visions and paths that will help us imagine a different, more just and more ecological world. Hope, for Bloch, has its starting point in fear, in uncertainty, and in crisis: it is a creative force that goes hand in hand with utopian (乌托邦的)‘wishful images’. It can be found in cultural products of the past — in fairy tales, in fiction, in architecture, in music, in the movie — in products of the human mind that contain ‘the outlines of a better world’. What makes us ‘authentic’ as humans are visions of our ‘potential’. In other words: living in hope makes us human."},{"key":"J","text":"The power of small, grassroots movements to make changes that spread beyond their place of origin can be seen with the Slow Food movement, which began in Italy in the 1980s. The rise of fast-food restaurants after the Second World War produced a society full of cheap, industrially made foodstuffs. Under the leadership of Carlo Petrini, the Slow Food movement began in Piedmont, a region of Italy with a long history of poverty, violence and resistance to oppression. The movement transformed it into a region hospitable to traditional food cultures — based on native plants and breeds of animals. Today, Slow Food operates in more than 160 countries, poor and rich. It has given rise to thousands of projects around the globe, representing democratic politics, food sovereignty, biodiversity and sustainable agriculture."},{"key":"K","text":"The unscrupulous (无所顾忌的)commodification of food and the destruction of foodstuffs will continue to devastate soils, livelihoods and ecologies. Slow Food cannot undo the irresistible developments of the global food economy, but it can upset its theorists, it can‘speak differently’, and it can allow people and their local food traditions and environments to flourish. Even in the United States—the fast-food nation—small farms and urban gardens are on the rise. The US Department of Agriculture provides an Urban Agriculture Toolkit and, according to a recent report, American millennials (千禧一代)are changing their diets. In 2017, 6 per cent of US consumers claimed to be strictly vegetarian, up from 1 per cent in 2014. As more people realise that ‘eating is an agricultural act’, as the US poet and environmental activist Wendell Berry put it in 1989, slow hope advances."}],"statements":[{"n":36,"text":"It seems some people today dream that a cutting-edge new technology might save them from the present ecological disaster."},{"n":37,"text":"According to one great thinker, it is most unfortunate if we lose the ability to think differently."},{"n":38,"text":"Urgent attention should be paid to the ecological problems we have created in our pursuit of a comfortable life."},{"n":39,"text":"Even in the fast-food nation America, the number of vegetarians is on the rise."},{"n":40,"text":"The deterioration of the ecological system is accelerating because of the dramatic increase of human production and consumption."},{"n":41,"text":"It is obvious that solutions must be found to curb the fast worsening environment and social acceleration."},{"n":42,"text":"Many people believe changing the world is possible, though it may take time and involve setbacks."},{"n":43,"text":"It might be wrong to expect that our world would be saved at one stroke with some miraculous technology."},{"n":44,"text":"It is human nature to cherish hopes for a better world."},{"n":45,"text":"Technology has given us humans the power to change the natural world, but we have paid a price for the change."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"E","37":"I","38":"C","39":"K","40":"D","41":"G","42":"A","43":"F","44":"I","45":"B"}},{"id":"2020_12_2_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nVegetarians would prefer not to be compelled to eat meat. Yet the reverse compulsion (强迫)is hidden in the proposals for a new plant-based “planetary diet.” Nowhere is this more visible than in India.\n\nEarlier this year, the EAT-Lancet Commission released its global report on nutrition and called for a global shift to a more plant-based diet and for “substantially reducing consumption of animal source foods.” In countries like India, that call could become a tool to aggravate an already tense political situation and stress already undernourished populations.\n\nThe EAT report presumes that “traditional diets” in countries like India include little red meat, which might be consumed only on special occasions or as minor ingredients in mixed dishes.\n\nIn India, however, there is a vast difference between what people would wish to consume and what they have to consume because of innumerable barriers around class, religion, culture, cost, geography, etc. Policymakers in India have traditionally pushed for a cereal-heavy “vegetarian diet” on a meat-eating population as a way of providing the cheapest sources of food.\n\nCurrently, under an aggressive Hindu nationalist government, Muslims, Christians, disadvantaged classes and indigenous communities are being compelled to give up their traditional foods.\n\nNone of these concerns seem to have been appreciated by the EAT-Lancet Commission’s representative, Brent Loken, who said “India has got such a great example” in sourcing protein from plants.\n\nBut how much of a model for the world is India’s vegetarianism? In the Global Hunger Index 2019, the country ranks 102nd out of 117. Data from the National Family Health Survey indicate that only 10 percent of infants of 6 to 23 months are adequately fed.\n\nWhich is why calls for a plant-based diet modeled on India risk offering another whip with which to beat already vulnerable communities in developing countries.\n\nA diet directed at the affluent West fails to recognize that in low-income countries undernourished children are known to benefit from the consumption of milk and other animal source foods, improving cognitive functions, while reducing the prevalence of nutritional deficiencies as well as mortality.\n\nEAT-Lancet claimed its intention was to “spark conversations” among all Indian stakeholders. Yet vocal critics of the food processing industry and food fortification strategies have been left out of the debate. But the most conspicuous omission may well be the absence of India’s farmers.\n\nThe government, however, seems to have given the report a thumbs-up. Rather than addressing chronic hunger and malnutrition through an improved access to wholesome and nutrient-dense foods, the government is opening the door for company-dependent solutions, ignoring the environmental and economic cost, which will destroy local food systems. It’s a model full of danger for future generations.","questions":[{"n":46,"stem":"What is more visible in India than anywhere else according to the passage?","options":[{"key":"A","text":"People’s positive views on the proposals for a “planetary diet”."},{"key":"B","text":"People’s reluctance to be compelled to eat plant-based food."},{"key":"C","text":"People’s preferences for the kind of food they consume."},{"key":"D","text":"People’s unwillingness to give up their eating habits."}],"answer":"B"},{"n":47,"stem":"What would the EAT-Lancet Commission’s report do to many people in countries like India?","options":[{"key":"A","text":"Radically change their dietary habits."},{"key":"B","text":"Keep them further away from politics."},{"key":"C","text":"Make them even more undernourished."},{"key":"D","text":"Substantially reduce their food choices."}],"answer":"C"},{"n":48,"stem":"What do we learn from the passage about food consumption in India?","options":[{"key":"A","text":"People’s diet will not change due to the EAT-Lancet report."},{"key":"B","text":"Many people simply do not have access to foods they prefer."},{"key":"C","text":"There is a growing popularity of a cereal-heavy vegetarian diet."},{"key":"D","text":"Policymakers help remove the barriers to people’s choice of food."}],"answer":"B"},{"n":49,"stem":"What does the passage say about a plant-based diet modeled on India?","options":[{"key":"A","text":"It may benefit populations whose traditional diet is meat-based."},{"key":"B","text":"It may be another blow to the economy in developing countries."},{"key":"C","text":"It may help narrow the gap between the rich and poor countries."},{"key":"D","text":"It may worsen the nourishment problem in low-income countries."}],"answer":"D"},{"n":50,"stem":"How does the Indian government respond to the EAT-Lancet Commission’s proposals?","options":[{"key":"A","text":"It accepts them at the expense of the long-term interests of its people."},{"key":"B","text":"It intends them to spark conversations among all Indian stakeholders."},{"key":"C","text":"It gives them approval regardless of opposition from nutrition experts."},{"key":"D","text":"It welcomes them as a tool to address chronic hunger and malnutrition."}],"answer":"A"}],"qnums":[46,47,48,49,50]},{"id":"2020_12_2_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nBack in 1964, in his book Games People Play, psychiatrist Eric Berne described a pattern of conversation he called “ Why Don’t You——Yes But”，which remains one of the most irritating aspects\n\nof everyday social life. The person adopting the strategy is usually a chronic complainer. Something is terrible about their relationship, job, or other situation, and they moan about it ceaselessly, but find some excuse to dismiss any solution that’s proposed. The reason, of course, is that on some level they don’t want a solution; they want to be validated in their position that the world is out to get them. If they can  “win” the game—dismissing every suggestion until their interlocutor(对话者)gives up in annoyance—they get to feel pleasurably righteous (正当的)in their resentments and excused from any obligation to change.\n\nPart of the trouble here is the so-called responsibility/fault fallacy (谬误). When you’re feeling hard done by—taken for granted by your partner, say, or obliged to work for a half-witted boss—it’s easy to become attached to the position that it’s not your job to address the matter, and that doing so would be an admission of fault. But there’s a confusion here. For example, if I were to discover a newborn at my front door, it wouldn’t be my fault, but it most certainly would be my responsibility. There would be choices to make, and no possibility of avoiding them, since trying to ignore the matter would be a choice. The point is that what goes for the baby on the doorstep is true in all cases: even if the other person is 100% in the wrong, there’s nothing to be gained, long-term, from using this as a justification to evade responsibility.\n\nShould you find yourself on the receiving end of this kind of complaining, there’s an ingenious way to shut it down—which is to agree with it, ardently. Psychotherapist Lori Gottlieb describes this as “ over-validation ”. For one thing, you’ll be spared further moaning, since the other person’s motivation was to confirm her beliefs, and now you’re confirming them. But for another, as Gottlieb notes, people confronted with over-validation often hear their complaints afresh and start arguing back. The notion that they’re utterly powerless suddenly seems unrealistic—not to mention rather annoying—so they’re prompted instead to generate ideas about how they might change things.\n\n“And then, sometimes, something magical might happen,” Gottlieb writes. The other person “might realise she’s not as trapped as you are saying she is, or as she feels.” Which illustrates the irony of the responsibility/fault fallacy: evading responsibility feels comfortable, but turns out to be a prison; whereas assuming responsibility feels unpleasant, but ends up being freeing.","questions":[{"n":51,"stem":"What is characteristic of a chronic complainer, according to psychiatrist Eric Berne?","options":[{"key":"A","text":"They only feel angry about their ill treatment and resent whoever tries to help."},{"key":"B","text":"They are chronically unhappy and ceaselessly find fault with people around them."},{"key":"C","text":"They constantly dismiss others，proposals while taking no responsibility for tackling the problem."},{"key":"D","text":"They lack the knowledge and basic skills required for successful conversations with their interlocutors."}],"answer":"C"},{"n":52,"stem":"What does the author try to illustrate with the example of the newborn on one’s doorstep?","options":[{"key":"A","text":"People tend to think that one should not be held responsible for others’ mistakes."},{"key":"B","text":"It is easy to become attached to the position of overlooking one’s own fault."},{"key":"C","text":"People are often at a loss when confronted with a number of choices."},{"key":"D","text":"A distinction should be drawn between responsibility and fault."}],"answer":"D"},{"n":53,"stem":"What does the author advise people to do to chronic complainers?","options":[{"key":"A","text":"Stop them from going further by agreeing with them."},{"key":"B","text":"Listen to their complaints ardently and sympathetically."},{"key":"C","text":"Ask them to validate their beliefs with further evidence."},{"key":"D","text":"Persuade them to clarify the confusion they have caused."}],"answer":"A"},{"n":54,"stem":"What happens when chronic complainers receive over-validation?","options":[{"key":"A","text":"They are motivated to find ingenious ways to persuade their interlocutor."},{"key":"B","text":"They are prompted to come up with ideas for making possible changes."},{"key":"C","text":"They are stimulated to make more complaints."},{"key":"D","text":"They are encouraged to start arguing back."}],"answer":"B"},{"n":55,"stem":"How can one stop being a chronic complainer according to the author?","options":[{"key":"A","text":"Analysing the so-called responsibility/fault fallacy."},{"key":"B","text":"Avoiding hazardous traps in everyday social life."},{"key":"C","text":"Assuming responsibility to free oneself."},{"key":"D","text":"Awaiting something magical to happen."}],"answer":"C"}],"qnums":[51,52,53,54,55]}]},{"id":"2020_12_1","title":"2020.12 第1套","year":2020,"month":"12","setIndex":1,"sections":[{"id":"2020_12_1_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"The idea of taxing things that are bad for society has a powerful allure. It offers the possibility of a double benefit—   "},{"n":26},{"t":"   harmful activities, while also providing the government with revenue.\n\nTake sin taxes. Taxes on alcohol make it more expensive to get drunk, which reduces excessive drinking and   "},{"n":27},{"t":"   driving. At the same time, they provide state and local governments with billions of dollars of revenue. Tobacco taxes, which generate more than twice as much, have proven   "},{"n":28},{"t":"   in the decline of smoking, which has saved millions of lives.\n\nTaxes can also be an important tool for environmental protection, and many economists say taxing carbon would be the best way to reduce greenhouse gas emissions. Economic theory says that unlike income or sales taxes, carbon taxes can actually increase economic efficiency; because companies that __"},{"n":29},{"t":" _ carbon dioxide into the sky don’t pay the costs of the climate change they cause, carbon taxes would restore the proper "},{"n":30},{"t":" to the market.\n\nIn reality, carbon taxes alone won’t be enough to halt global warming, but they would be a useful part of any climate plan. What’s more, the revenue from this tax, which would   "},{"n":31},{"t":"   be hundreds of billions of dollars per year, could be handed out to citizens as a   "},{"n":32},{"t":"   or used to fund green infrastructure projects.\n\nSimilarly, a wealth tax has been put forward as a way to reduce inequality while raising revenue. The revenue from this tax, which some experts   "},{"n":33},{"t":"   will be over $4 trillion per decade, would be designated for housing, child care, health care and other government benefits. If you believe, as many do, that wealth inequality is   "},{"n":34},{"t":"   bad, then these taxes improve society while also   "},{"n":35},{"t":"   government coffers (金库)."}],"wordBank":[{"key":"A","word":"discouraging"},{"key":"B","word":"dividend"},{"key":"C","word":"emotional"},{"key":"D","word":"fragments"},{"key":"E","word":"impaired"},{"key":"F","word":"imprisoned"},{"key":"G","word":"incentives"},{"key":"H","word":"inherently"},{"key":"I","word":"initially"},{"key":"J","word":"instrumental"},{"key":"K","word":"merging"},{"key":"L","word":"predict"},{"key":"M","word":"probably"},{"key":"N","word":"pump"},{"key":"O","word":"swelling"}],"answers":{"26":"A","27":"E","28":"J","29":"N","30":"G","31":"M","32":"B","33":"L","34":"H","35":"O"}},{"id":"2020_12_1_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nWhat is the place of art in a culture of inattention? Recent visitors to the Louvre report that tourists can now spend only a minute in front of the Mona Lisa before being asked to move on. Much of that time, for some of them, is spent taking photographs not even of the painting but of themselves with the painting in the background.\n\nOne view is that we have democratised tourism and gallery-going so much that we have made it effectively impossible to appreciate what we’ve travelled to see. In this oversubscribed society, experience becomes a commodity like any other. There are queues to climb Mt. Jolmo Lungma as well as to see famous paintings. Leisure, thus conceived, is hard labour, and returning to work becomes a well-earned break from the ordeal.\n\nWhat gets lost in this industrialised haste is the quality of looking. Consider an extreme example, the late philosopher Richard Wollheim. When he visited the Louvre he could spent as much as four hours sitting before a painting. The first hour, he claimed, was necessary for misperceptions to be eliminated. It was only then that the picture would begin to disclose itself. This seems unthinkable today, but it is still possible to organise. Even in the busiest museums there are many rooms and many pictures worth hours of contemplation which the crowds largely ignore. Sometimes the largest crowds are partly the products of bad management; the Mona Lisa is such a hurried experience today partly because the museum is being reorganised. The Uffizi in Florence, another site of cultural pilgrimage, has cut its entry queues down to seven minutes by clever management. And there are some forms of art, those designed to be spectacles as well as objects of contemplation, which can work perfectly well in the face of huge crowds.\n\nOlafur Eliasson’s current Tate Modern show, for instance, might seem nothing more than an entertainment, overrun as it is with kids romping (喧闹地玩耍)in fog rooms and spray mist installations. But it’s more than that: where Eliasson is at his most entertaining, he is at his most serious too, and his disorienting installations bring home the reality of the destructive effects we are having on the    planet — not least what we are doing to the glaciers of Eliasson’s beloved Iceland.\n\nMarcel Proust, another lover of the Louvre, wrote: “ It is only through art that we can escape from ourselves and know how another person sees the universe, whose landscapes would otherwise have remained as unknown as any on the moon.”If any art remains worth seeing, it must lead us to such escapes. But a minute in front of a painting in a hurried crowd won’t do that.","questions":[{"n":46,"stem":"What does the scene at the Louvre demonstrate according to the author?","options":[{"key":"A","text":"The enormous appeal of a great piece of artistic work to tourists."},{"key":"B","text":"The near impossibility of appreciating art in an age of mass tourism."},{"key":"C","text":"The ever-growing commercial value of long-cherished artistic works."},{"key":"D","text":"The real difficulty in getting a glimpse at a masterpiece amid a crowd."}],"answer":"B"},{"n":47,"stem":"Why did the late philosopher Richard Wollheim spend four hours before a picture?","options":[{"key":"A","text":"It takes time to appreciate a piece of art fully."},{"key":"B","text":"It is quite common to misinterpret artistic works."},{"key":"C","text":"The longer people contemplate a picture, the more likely they will enjoy it."},{"key":"D","text":"The more time one spends before a painting, the more valuable one finds it."}],"answer":"A"},{"n":48,"stem":"What does the case of the Uffizi in Florence show?","options":[{"key":"A","text":"Art works in museums should be better taken care of."},{"key":"B","text":"Sites of cultural pilgrimage are always flooded with visitors."},{"key":"C","text":"Good management is key to handling large crowds of visitors."},{"key":"D","text":"Large crowds of visitors cause management problems for museums."}],"answer":"C"},{"n":49,"stem":"What do we learn from Olafur Eliasson’s current Tate Modern show?","options":[{"key":"A","text":"Children learn to appreciate art works most effectively while they are playing."},{"key":"B","text":"It is possible to combine entertainment with appreciation of serious art."},{"key":"C","text":"Art works about the environment appeal most to young children."},{"key":"D","text":"Some forms of art can accommodate huge crowds of visitors."}],"answer":"B"},{"n":50,"stem":"What can art do according to Marcel Proust?","options":[{"key":"A","text":"Enable us to live a much fuller life."},{"key":"B","text":"Allow us to escape the harsh reality."},{"key":"C","text":"Help us to see the world from a different perspective."},{"key":"D","text":"Urge us to explore the unknown domain of the universe."}],"answer":"C"}],"qnums":[46,47,48,49,50]}]},{"id":"2020_09_2","title":"2020.09 第2套","year":2020,"month":"09","setIndex":2,"sections":[{"id":"2020_09_2_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"It was perhaps when my parents—who also happen to be my housemates—left to go travelling for a couple of months recently that it "},{"n":26},{"t":" on me why I had not yet left the family home.\n\nIt wasn't that I relied on them for "},{"n":27},{"t":" reasons, or to keep my life in order, or to ease the chaos of the home. These days, I rely on them for their company.\n\nI missed coming home and talking about my day at work, and I missed being able to read their faces and sense how their day was. I missed having unique "},{"n":28},{"t":" into tiny details that make a life.\n\nWhile the conversation about young adults staying longer at home is "},{"n":29},{"t":" by talk of laziness, of dependence, of an inability for young people to pull themselves together, "},{"n":30},{"t":" do we talk of the way, in my case at least, my relationship with my parents has "},{"n":31},{"t":" strengthened the longer we have lived together.\n\nOver the years the power dynamic has changed and is no longer defined by one being the giver and another, the taker. So, what does this say for our relationships within the family home?\n\nAccording to psychologist Sabina Read, there are “some very positive possible "},{"n":32},{"t":" when adult children share the family home”, noting the “parent-child relationship may indeed strengthen and mature” in the process.\n\nBut, she notes, a strong "},{"n":33},{"t":" doesn't simply come with time. “The many changing factors of the relationship need to be acknowledged, rather than hoping that the mere passage of time will "},{"n":34},{"t":" connect parents to their adult children. It's important to acknowledge that the relationship parameters have changed to avoid falling back into "},{"n":35},{"t":" from the teen years."}],"wordBank":[{"key":"A","word":"bond"},{"key":"B","word":"contemplated"},{"key":"C","word":"dawned"},{"key":"D","word":"hierarchy"},{"key":"E","word":"insight"},{"key":"F","word":"legislative"},{"key":"G","word":"leverage"},{"key":"H","word":"logistical"},{"key":"I","word":"magically"},{"key":"J","word":"outcomes"},{"key":"K","word":"patterns"},{"key":"L","word":"rarely"},{"key":"M","word":"saturated"},{"key":"N","word":"stereotypes"},{"key":"O","word":"undoubtedly"}],"answers":{"26":"C","27":"H","28":"E","29":"M","30":"L","31":"O","32":"J","33":"A","34":"I","35":"B"}},{"id":"2020_09_2_matching","kind":"matching","intro":"How Telemedicine Is Transforming Healthcare","paragraphs":[{"key":"A","text":"After years of big promises, telemedicine is finally living up to its potential. Driven by faster internet connections, ubiquitous(无处不在的) smartphones and changing insurance standards, more health providers are turning to electronic communications to do their jobs—and it's dramatically changing the delivery of healthcare."},{"key":"B","text":"Doctors are linking up with patients by phone, email and webcam(网络摄像头) . They’re also consulting with each other electronically—sometimes to make split second decisions on heart attacks and strokes. Patients, meanwhile, are using new devices to relay their blood pressure, heart rate and other vital signs to their doctors so they can manage chronic conditions at home. Telemedicine also allows for better care in places where medical expertise is hard to come by. Five to 10 times a day, Doctors Without Borders relays questions about tough cases from its physicians in Niger, South Sudan and elsewhere to its network of 280 experts around the world, and back again via internet."},{"key":"C","text":"As a measure of how rapidly telemedicine is spreading, consider: More than 15 million Americans received some kind of medical care remotely last year, according to the American Telemedicine Association, a trade group, which expects those numbers to grow by 30% this year."},{"key":"D","text":"None of this is to say that telemedicine has found its way into all comers of medicine. A recent survey of 500 tech-savvy(精通技术的) consumers found that 39% hadn’t heard of telemedicine, and of those who haven’t used it, 42% said they preferred in-person doctor visits. In a poll of 1500 family physicians, only 15% had used it in their practices—but 90% said they would if it were appropriately reimbursed(补偿) ."},{"key":"E","text":"What's more, for all the rapid growth, significant questions and challenges remain. Rules defining and regulating telemedicine differ widely from state to state. Physicians groups are issuing different guidelines about what care they consider appropriate to deliver and in what form."},{"key":"F","text":"Some critics also question whether the quality of care is keeping up with the rapid expansion of telemedicine. And there's the question of what services physicians should be paid for: Insurance coverage varies from health plan to health plan, and a big federal plan covers only a narrow range of services. Telemedicine's future will depend on how—and whether—regulators, providers, payers and patients can address these challenges. Here's a closer look at some of these issues:"},{"key":"G","text":"Do patients trade quality for convenience? The fastest-growing services in telemedicine connect consumers with clinicians they've never met for a phone, video or email visit—on-demand, 24/7. Typically, these are for nonemergency issues such as colds, flu, ear-aches and skin rashes, and they cost around $45, compared with approximately $100 at a doctor's office, $160 at an urgent-care clinic or $750 and up at an emergency room."},{"key":"H","text":"Many health plans and employers have rushed to offer the services and promote them as a convenient way for plan members to get medical care without leaving home or work. Nearly three-quarters of large employers will offer virtual doctor visits as a benefit to employees this year, up from 48% last year. Web companies such as Tel a doc and American Well are expected to host some 1.2 million such virtual doctor visits this year, up 20% from last year, according to the American Telemedicine Association."},{"key":"I","text":"But critics worry that such services maybe sacrificing quality for convenience. Consulting a random doctor patients will never meet, they say, further fragments the health-care system, and even minor issues such as upper respiratory(上呼吸道的) infections can’t be thoroughly evaluated by a doctor who can’t listen to your heart or feel your swollen glands. In a recent study, researchers posing as patients with skin problems sought help from 16 telemedicine sites—with unsettling results. In 62 encounters, fewer than one-third disclosed clinicians' credential or let patients choose; only 32% discussed potential side effects of prescribed medications. Several sites misdiagnosed serious conditions, largely because they failed to ask basic follow-up questions, the researchers said. “Telemedicine holds enormous promise, but these sites are just not ready for prime time,” says Jack Res neck, the study's lead author."},{"key":"J","text":"The American Telemedicine Association and other organizations have started accreditation(鉴定) programs to identify top-quality telemedicine sites. The American Medical Association this month approved new ethical guidelines for telemedicine, calling for participating doctors to recognize the limitations of such services and ensure that they have sufficient information to make clinical recommendations."},{"key":"K","text":"Who pays for the services? While employers and health plans have been eager to cover virtual urgent-care visits, insurers have been far less willing to pay for telemedicine when doctors use phone, email or video to consult with existing patients about continuing issues. “It's very hard to get paid unless you physically see the patient,” says Peter Rasmussen, medical director of distance health at the Cleveland Clinic. Some 32 states have passed “parity”(等同的) laws requiring private insurers to reimburse doctors for services delivered remotely if the same service would be covered in person, though not necessarily at the same rate or frequency. Medicare lags further behind. The federal health plan for the elderly covers a small number of telemedicine services—only for beneficiaries in rural areas and only when the services are received in a hospital, doctor's office or clinic."},{"key":"L","text":"Bills to expand Medicare coverage of telemedicine have bipartisan(两党的) support in Congress. Opponents worry that such expansion would be costly for taxpayers, but advocates say it would save money in the long run."},{"key":"M","text":"Experts say more hospitals are likely to invest in telemedicine systems as they move away from fee-for-service payments and into managed-care-type contracts that give them a set fee to provide care for patients and allow them to keep any savings they achieve."},{"key":"N","text":"Is the state-by-state regulatory system outdated? Historically, regulation of medicine has been left to individual states. But some industry members contend that having 50 different sets of rules, licensing fees and even definitions of “medical practice\" makes less sense in the era of telemedicine and is hampering its growth. Currently, doctors must have a valid license in the state where the patient is located to provide medical care, which means virtual-visit companies can match users only with locally licensed clinicians. It also causes administrative hassles(麻烦) for world-class medical centers that attract patients from across the country. At the Mayo Clinic, doctors who treat out-of-state patients can follow up with them via phone, email or web chats when they return home, but they can only discuss the conditions they treated in person. “If the patient wants to talk about a new problem, the doctor has to be licensed in that state to discuss it. If not, the patient should talk to his primary-care physician about it,” says Steve Ommen, who runs Mayo's Connected Care program."},{"key":"O","text":"To date, 17 states have joined a compact that will allow a doctor licensed in one member state to quickly obtain a license in another. While welcoming the move, some telemedicine advocates would prefer states to automatically honor one another's licenses, as they do with drivers' licenses. But states aren’t likely to surrender control of medical practice, and most are considering new regulations. This year, more than 200 telemedicine-related bills have been introduced in 42 states, many regarding what services Medicaid will cover and whether payers should reimburse for remote patient monitoring. “A lot of states are still trying to define telemedicine,” says Lisa Robbin, chief advocacy officer for the Federation of State Medical Boards."}],"statements":[{"n":36,"text":"An overwhelming majority of family physicians are willing to use telemedicine if they are duly paid."},{"n":37,"text":"Many employers are eager to provide telemedicine service as a benefit to their employees because of its convenience."},{"n":38,"text":"Different states have markedly different regulations for telemedicine."},{"n":39,"text":"With telemedicine, patients in regions short of professional medical service are able to receive better medical care."},{"n":40,"text":"Unlike employers and health plans, insurers have been rather reluctant to pay for some telemedicine services."},{"n":41,"text":"Some supporters of telemedicine hope states will accept each other's medical practice licenses as valid."},{"n":42,"text":"The fastest growing are a for telemedicine services is for lesser health problems."},{"n":43,"text":"As telemedicine spreads quickly, some of its opponents doubt whether its service quality can be guaranteed."},{"n":44,"text":"The results obtained by researchers who pretended to be patients seeking help from telemedicine providers are disturbing."},{"n":45,"text":"Some people argue that the fact that different states have different regulations concerning medical services hinders the development of telemedicine."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"D","37":"H","38":"E","39":"B","40":"K","41":"O","42":"G","43":"F","44":"I","45":"N"}},{"id":"2020_09_2_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nDanielle Steel, the 71-year-old romance novelist is notoriously productive, having published 179 books at a rate of up to seven a year. But a passing reference in a recent profile by Glamour magazine to her 20-hour workdays prompted an outpouring of admiration.\n\nSteel has given that 20-hour figure when describing her “exhausting” process in the past: “I start the book and don't leave my desk until the first draft is finished.” She goes from bed, to desk, to bath, to bed, avoiding all contact aside from phone calls with her nine children. “I don't comb my hair for weeks,” she says. Meals are brought to her desk, where she types until her fingers swell and her nails bleed.\n\nThe business news website Quartz held Steel up as an inspiration, writing that if only we all followed her “actually extremely liberating” example of industrious sleeplessness, we would be quick to see results.\n\nWell, indeed. With research results showing the cumulative effects of sleep loss and its impact on productivity, doubt has been voiced about the accuracy of Steel’s self-assessment. Her output maybe undeniable, but sceptics have suggested that she is guilty of erasing the role of ghost writers(代笔人) at worst, gross exaggeration at best.\n\nSteel says working 20 hours a day is “pretty brutal physically.” But is it even possible? “No,” says Maryanne Taylor of the Sleep Works. While you could work that long, the impact on productivity would make it hardly worthwhile. If Steel was routinely sleeping for four hours a night, she would be drastically underestimating the negative impact, says Alison Gardiner, founder of the sleep improvement programme Sleep station. “It’s akin to being drunk.”\n\nIt’s possible that Steel is exaggerating the demands of her schedule. Self-imposed sleeplessness has “become a bit of a status symbol”, says Taylor, a misguided measure to prove how powerful and productive you are. Margaret Thatcher was also said to get by on four hours a night, while the 130-hour workweeks endured by tech heads has been held up as key to their success.\n\nThat is starting to change with increased awareness of the importance of sleep for mental health. “People are starting to realise that sleep should not be something that you fit in between everything else,” says Taylor.\n\nBut it is possible—if statistically extremely unlikely—that Steel could be born a “short sleeper” with an unusual body clock, says sleep expert Dr. Sophie Bostock. “It’s probably present in fewer than 1% of the population.”\n\nEven if Steel does happen to be among that tiny minority, says Bostock, it's “pretty irresponsible” to suggest that 20-hour days are simply a question of discipline for the rest of us.","questions":[{"n":46,"stem":"What do we learn from the passage about Glamour magazine readers?","options":[{"key":"A","text":"They are intrigued by the exotic romance in Danielle Steel's novels."},{"key":"B","text":"They are amazed by the number of books written by Danielle Steel."},{"key":"C","text":"They are deeply impressed by Danielle Steel's daily work schedule."},{"key":"D","text":"They are highly motivated by Danielle Steel’s unusual productivity."}],"answer":"C"},{"n":47,"stem":"What did the business news website Quartz say about Danielle Steel?","options":[{"key":"A","text":"She could serve as an example of industriousness."},{"key":"B","text":"She proved we could liberate ourselves from sleep."},{"key":"C","text":"She could be an inspiration to novelists all over the world."},{"key":"D","text":"She showed we could get all our work done without sleep."}],"answer":"A"},{"n":48,"stem":"What do sceptics think of Danielle Steel's work schedule claims?","options":[{"key":"A","text":"They are questionable."},{"key":"B","text":"They are alterable."},{"key":"C","text":"They are irresistible."},{"key":"D","text":"They are verifiable."}],"answer":"A"},{"n":49,"stem":"What does Maryanne Taylor think of self-imposed sleeplessness?","options":[{"key":"A","text":"It may turn out to be key to a successful career."},{"key":"B","text":"It may be practiced only by certain tech heads."},{"key":"C","text":"It may symbolise one's importance and success."},{"key":"D","text":"It may well serve as a measure of self-discipline."}],"answer":"C"},{"n":50,"stem":"How does Dr. Sophie Bostock look at the 20-hour daily work schedule?","options":[{"key":"A","text":"One should not adopt it without consulting a sleep expert."},{"key":"B","text":"The general public should not be encouraged to follow it."},{"key":"C","text":"One must be duly self-disciplined to adhere to it."},{"key":"D","text":"The majority must adjust their body clock for it."}],"answer":"B"}],"qnums":[46,47,48,49,50]},{"id":"2020_09_2_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nOrganic agriculture is a relatively untapped resource for feeding the Earth's population, especially in the face of climate change and other global challenges. That's the conclusion I reached in reviewing 40 years of science comparing the long-term prospects of organic and conventional farming.\n\nThe review study, “Organic Agriculture in the 21st Century,” is featured as the cover story for the February issue of the journal Nature Plants. It is the first to compare organic and conventional agriculture across the main goals of sustainability identified by the National Academy of Sciences: productivity, economics, and environment.\n\nCritics have long argued that organic agriculture is inefficient, requiring more land to yield the same amount of food. It's true that organic farming produces lower yields, averaging 10 to 20 percent less than conventional. Advocates contend that the environmental advantages of organic agriculture far outweigh the lower yields, and that increasing research and breeding resources for organic systems would reduce the yield gap. Sometimes excluded from these arguments is the fact that we already produce enough food to more than feed the world's 7.4 billion people but do not provide adequate access to all individuals.\n\nIn some cases, organic yields can be higher than conventional. For example, in severe drought conditions, which are expected to increase with climate change in many areas, organic farms can produce as good, if not better, yields because of the higher water-holding capacity of organically farmed soils.\n\nWhat science does tell us is that mainstream conventional farming systems have provided growing supplies of food and other products but often at the expense of other sustainability goals.\n\nConventional agriculture may produce more food, but it often comes at a cost to the environment. Biodiversity loss, environmental degradation, and severe impacts on ecosystem services have not only accompanied conventional farming systems but have often extended well beyond their field boundaries. With organic agriculture, environmental costs tend to be lower and the benefits greater.\n\nOverall, organic farms tend to store more soil carbon, have better soil quality, and reduce soil erosion compared to their conventional counterparts. Organic agriculture also creates less soil and water pollution and lower greenhouse gas emissions. And it’s more energy-efficient because it doesn't rely on synthetic fertilizers or pesticides.\n\nOrganic agriculture is also associated with greater biodiversity of plants, animals, insects and microorganisms as well as genetic diversity. Biodiversity increases the services that nature provides and improves the ability of farming systems to adapt to changing conditions.\n\nDespite lower yields, organic agriculture is more profitable for farmers because consumers are willing to pay more. Higher prices, called price premiums, can be justified as a way to compensate farmers for providing ecosystem services and avoiding environmental damage or external costs.","questions":[{"n":51,"stem":"What do we learn from the conclusion of the author's review study?","options":[{"key":"A","text":"More resources should be tapped for feeding the world's population."},{"key":"B","text":"Organic farming may be exploited to solve the global food problem."},{"key":"C","text":"The long-term prospects of organic farming are yet to be explored."},{"key":"D","text":"Organic farming is at least as promising as conventional farming."}],"answer":"B"},{"n":52,"stem":"What is the critics' argument against organic farming?","options":[{"key":"A","text":"It cannot meet the need for food."},{"key":"B","text":"It cannot increase farm yields."},{"key":"C","text":"It is not really practical."},{"key":"D","text":"It is not that productive."}],"answer":"D"},{"n":53,"stem":"What does the author think should be taken into account in arguing about organic farming?","options":[{"key":"A","text":"Growth in world population."},{"key":"B","text":"Deterioration in soil fertility."},{"key":"C","text":"Inequality in food distribution."},{"key":"D","text":"Advance in farming technology."}],"answer":"C"},{"n":54,"stem":"What does science tell us about conventional farming?","options":[{"key":"A","text":"It will not be able to meet global food demand."},{"key":"B","text":"It is not conducive to sustainable development."},{"key":"C","text":"It will eventually give away to organic farming."},{"key":"D","text":"It is going mainstream throughout the world."}],"answer":"B"},{"n":55,"stem":"Why does the author think higher prices of organic farm produce are justifiable?","options":[{"key":"A","text":"They give farmers going organic a big competitive edge."},{"key":"B","text":"They motivate farmers to upgrade farming technology."},{"key":"C","text":"Organic farming costs more than conventional farming."},{"key":"D","text":"Organic farming does long-term good to the ecosystem."}],"answer":"D"}],"qnums":[51,52,53,54,55]}]},{"id":"2020_09_1","title":"2020.09 第1套","year":2020,"month":"09","setIndex":1,"sections":[{"id":"2020_09_1_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nIt is not controversial to say that an unhealthy diet causes bad health. Nor are the basic elements of healthy eating disputed. Obesity raises susceptibility to cancer, and Britain is the sixth most obese country on Earth. That is a public health emergency. But naming the problem is the easy part. No one disputes the costs in quality of life and depleted health budgets of an obese population, but the quest for solutions gets diverted by ideological arguments around responsibility and choice. And the water is muddied by lobbying from the industries that profit from consumption of obesity-inducing products.\n\nHistorical precedent suggests that science and politics can overcome resistance from businesses that pollute and poison but it takes time, and success often starts small. So it is heartening to note that a programme in Leeds has achieved a reduction in childhood obesity, becoming the first UK city to reverse a fattening trend. The best results were among younger children and in more deprived areas. When 28% of English children aged two to 15 are obese, a national shift on the scale achieved by Leeds would lengthen hundreds of thousands of lives. A significant factor in the Leeds experience appears to be a scheme called HENRY, which helps parents reward behaviours that prevent obesity in children.\n\nMany members of parliament are uncomfortable even with their own government's anti-obesity strategy, since it involves a “sugar tax” and abandon the sale of energy drinks to under-16s. Bans and taxes can be blunt instruments, but their harshest critics can rarely suggest better methods. These critics just oppose regulation itself.\n\nThe relationship between poor health and inequality is too pronounced for governments to be passive about large-scale intervention. People living in the most deprived areas are four times more prone to die from avoidable causes than counterparts in more affluent places. As the structural nature of public health problems becomes harder to ignore, the complaint about over protective government loses potency.\n\nIn fact, the polarised debate over public health interventions should have been abandoned long ago. Government action works when individuals are motivated to respond. Individuals need governments that expand access to good choices. The HENRY programme was delivered in part through children's centres. Closing such centres and cutting council budgets doesn’t magically increase reserves of individual self-reliance. The function of a well-designed state intervention is not to deprive people of liberty but to build social capacity and infrastructure that helps people take responsibility for their wellbeing. The obesity crisis will not have a solution devised by left or right ideology—but experience indicates that the private sector needs the incentive of regulation before it starts taking public health emergencies seriously.","questions":[{"n":46,"stem":"Why is the obesity problem in Britain so difficult to solve?","options":[{"key":"A","text":"Government health budgets are depleted."},{"key":"B","text":"People disagree as to who should do what."},{"key":"C","text":"Individuals are not ready to take their responsibilities."},{"key":"D","text":"Industry lobbying makes it hard to get healthy foods."}],"answer":"B"},{"n":47,"stem":"What can we learn from the past experience in tackling public health emergencies?","options":[{"key":"A","text":"Governments have a role to play."},{"key":"B","text":"Public health is a scientific issue."},{"key":"C","text":"Priority should be given to deprived regions."},{"key":"D","text":"Businesses' responsibility should be stressed."}],"answer":"A"},{"n":48,"stem":"What does the author imply about some critics of bans and taxes concerning unhealthy drinks?","options":[{"key":"A","text":"They are not aware of the consequences of obesity."},{"key":"B","text":"They have not come up with anything more constructive."},{"key":"C","text":"They are uncomfortable with parliament anti-obesity debate."},{"key":"D","text":"They have their own motives in opposing government regulation."}],"answer":"B"},{"n":49,"stem":"Why does the author stress the relationship between poor health and inequality?","options":[{"key":"A","text":"To demonstrate the dilemma of people living in deprived areas."},{"key":"B","text":"To bring to light the root cause of widespread obesity in Britain."},{"key":"C","text":"To highlight the are a deserving the most attention from the public."},{"key":"D","text":"To justify government intervention in solving the obesity problem."}],"answer":"D"},{"n":50,"stem":"When will government action be effective?","options":[{"key":"A","text":"When the polarised debate is abandoned."},{"key":"B","text":"When ideological differences are resolved."},{"key":"C","text":"When individuals have the incentive to act accordingly."},{"key":"D","text":"When the private sector realises the severity of the crisis."}],"answer":"C"}],"qnums":[46,47,48,49,50]},{"id":"2020_09_1_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nHome to virgin reefs, rare sharks and vast numbers of exotic fish, the Coral Sea is a unique haven of biodiversity off the northeastern coast of Australia. If a proposal by the Australian government goes ahead, the region will also become the world's largest marine protected are a, with restrictions or bans on fishing, mining and marine farming.\n\nThe Coral Sea reserve would cover almost 990 000 square kilometres and stretch as far as 1 100 kilometres from the coast. Unveiled recently by environment minister Tony Burke, the proposal would be the last in a series of proposed marine reserves around Australia's coast.\n\nBut the scheme is attracting criticism from scientists and conservation groups, who argue that the government hasn't gone far enough in protecting the Coral Sea, or in other marine reserves in the coastal network.\n\nHugh Possingham, director of the Centre of Excellence for Environmental Decisions at the University of Queensland, points out that little more than half of the Coral Sea reserve is proposed as “no take” are a, in which all fishing would be banned. The world's largest existing marine reserve, established last year by the British government in the Indian Ocean, spans 554 000 km² and is a no-take zone throughout. An alliance of campaigning conversation groups argues that more of the Coral Sea should receive this level of protection.\n\n“I would like to have seen more protection for coral reefs,” says Terry Hughes, director of the Centre of Excellence for Coral Reef Studies at James Cook University in Queensland. “More than 20 of them would be outside the no-take are a and vulnerable to catch-and-release fishing”.\n\nAs Nature went to press, the Australian government had not responded to specific criticisms of the plan. But Robin Beaman, a marine geologist at James Cook University, says that the reserve does “broadly protect the range of habitats” in the sea. “I can testify to the huge effort that government agencies and other organisations have put into trying to understand the ecological values of this vast are a,” he says.\n\nReserves proposed earlier this year for Australia's southwestern and northwestern coastal regions have also been criticised for failing to give habitats adequate protection. In August, 173 marine scientists signed an open letter to the government saying they were “greatly concerned” that the proposals for the southwestern region had not been based on the “core science principles” of reserves—the protected regions were not, for instance, representative of all the habitats in the region, they said.\n\nCritics say that the southwestern reserve offers the greatest protection to the offshore areas where commercial opportunities are fewest and where there is little threat to the environment, a contention also levelled at the Coral Sea plan.","questions":[{"n":51,"stem":"What do we learn from the passage about the Coral Sea?","options":[{"key":"A","text":"It is exceptionally rich in marine life."},{"key":"B","text":"It is the biggest marine protected are a."},{"key":"C","text":"It remains largely undisturbed by humans."},{"key":"D","text":"It is a unique haven of endangered species."}],"answer":"A"},{"n":52,"stem":"What does the Australian government plan to do according to Tony Burke?","options":[{"key":"A","text":"Make a new proposal to protect the Coral Sea."},{"key":"B","text":"Revise its conservation plan owing to criticisms."},{"key":"C","text":"Upgrade the established reserves to protect marine life."},{"key":"D","text":"Complete the series of marine reserves around its coast."}],"answer":"D"},{"n":53,"stem":"What is scientists' argument about the Coral Sea proposal?","options":[{"key":"A","text":"The government has not done enough for marine protection."},{"key":"B","text":"It will not improve the marine reserves along Australia's coast."},{"key":"C","text":"The government has not consulted them in drawing up the proposal."},{"key":"D","text":"It is not based on sufficient investigations into the ecological system."}],"answer":"A"},{"n":54,"stem":"What does marine geologist Robin Beaman say about the Coral Sea plan?","options":[{"key":"A","text":"It can compare with the British government's effort in the Indian Ocean."},{"key":"B","text":"It will result in the establishment of the world's largest marine reserve."},{"key":"C","text":"It will ensure the sustainability of the fishing industry around the coast."},{"key":"D","text":"It is a tremendous joint effort to protect the range of marine habitats."}],"answer":"D"},{"n":55,"stem":"What do critics think of the Coral Sea plan?","options":[{"key":"A","text":"It will do more harm than good to the environment."},{"key":"B","text":"It will adversely affect Australia's fishing industry."},{"key":"C","text":"It will protect regions that actually require little protection."},{"key":"D","text":"It will win little support from environmental organisations."}],"answer":"C"}],"qnums":[51,52,53,54,55]}]},{"id":"2020_07_1","title":"2020.07 第1套","year":2020,"month":"07","setIndex":1,"sections":[{"id":"2020_07_1_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nPeople often discuss the dangers of too much stress, but lately a very different view of stress is gaining popularity: this view of stress, held by members of the positive stress movement, argues that stress might actually be beneficial. The positive stress movement is made up of people such as Zachary Rapp who are looking for an edge in a competitive world, and Rapp’s routine is a good example of followers of the movement. He wakes up most mornings at dawn, goes for a run, sips black coffee while ripping through emails, and then steps into a freezing cold shower. This is a routine designed to reduce the stress of running simultaneously three different health and biotechnology companies for 18 hours a day.\n\nAlthough Rapp’s practices may sound extreme, he is part of a growing movement, consisting largely of tech industry workers who claim that such radical tactics will help them live better and longer. Inspired by influential figures in different fields, including entertainers, athletes, entrepreneurs and scientists, positive stress practitioners seek out some combination of extreme temperatures, restrictive diets, punishing exercise routines and general discomfort.\n\nRapp argues that positive stress keeps him balanced. In addition to running and freezing showers, Rapp uses ice baths, hot yoga, and unconventional eating practices such as eliminating dairy, sugar, alcohol and various other foods high in carbohydrates. He believes that these practices, which put stress on his body, actually make him feel less stress from work. However, Rapp does not credit anyone in particular for his choices: he said he started using these methods in college, where he got into the habit of taking ice baths to recover from sports. He got back into it while trying to get his three companies off the ground.\n\nRapp works long hours and sleeps only five to seven hours a night but he said he only gets sick once a year. For him, the difference between day-to-day stress, like the kind we feel when moving apartments, and positive stress is that the latter involves pushing the body to extremes and forcing it to build up a tolerance.\n\nOne thought leader in the positive stress world is Dutch extreme athlete Wim Hof, who earned the name “ice man” for his ability to withstand severe cold using deep breathing exercises. Hofs ideas have become popular among tech industry elites and, thanks to Hof, cold showers are now a trend; indeed, some even call it a form of therapy.\n\nBut it is important to note that not everyone agrees with these practitioners; indeed, some medical professionals argue that positive stress is not for everyone, and that it might even be dangerous for people who are unhealthy or older.","questions":[{"n":46,"stem":"What do we learn about followers of the positive stress movement?","options":[{"key":"A","text":"They are usually quite sensitive to different types of stress."},{"key":"B","text":"They hold a different view on stress from the popular one."},{"key":"C","text":"They derive much pleasure from living a very hectic life."},{"key":"D","text":"They gain a competitive edge by enjoying good health."}],"answer":"B"},{"n":47,"stem":"What do followers of the positive stress movement usually do to put their ideas into practice?","options":[{"key":"A","text":"They keep changing their living habits."},{"key":"B","text":"They network with influential figures."},{"key":"C","text":"They seek jobs in tech industries."},{"key":"D","text":"They apply extreme tactics."}],"answer":"D"},{"n":48,"stem":"What does Zachary Rapp say about his unconventional practices?","options":[{"key":"A","text":"They help him combat stress from work."},{"key":"B","text":"They enable him to cut down living expenses."},{"key":"C","text":"They enable him to recover from injuries and illnesses."},{"key":"D","text":"They help him get three companies enlisted all at once."}],"answer":"A"},{"n":49,"stem":"What can be inferred from the passage about day-to-day stress?","options":[{"key":"A","text":"It is harmful to one’s physical and mental health."},{"key":"B","text":"It does not differ in essence from positive stress."},{"key":"C","text":"It is something everybody has to live with."},{"key":"D","text":"It does not help build up one’s tolerance."}],"answer":"D"},{"n":50,"stem":"What do some medical professionals think of positive stress?","options":[{"key":"A","text":"Its true effect remains to be verified."},{"key":"B","text":"Its side effect should not be ignored."},{"key":"C","text":"Its effect varies considerably from person to person."},{"key":"D","text":"Its practitioners should not take it as a form of therapy."}],"answer":"C"}],"qnums":[46,47,48,49,50]},{"id":"2020_07_1_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nIs hunting good or bad for the environment? Like so many hot button issues, the answer to this question depends upon who you ask. On the one hand, some say, nothing could be more natural than hunting, and indeed just about every animal species—including humans—has been either predator or prey at some point in its evolution. And, ironic as it sounds, since humans have wiped out many animal predators, some see hunting as a natural way to reduce the herds of prey animals that now reproduce beyond the environment’s carrying capacity.\n\nOn the other hand, many environmental and animal advocates see hunting as savage, arguing that it is morally wrong to kill animals, regardless of practical considerations. According to Glenn Kirk of the California-based The Animals’ Voice, hunting “causes immense suffering to individual wild animals ...” and is “ irrationally cruel because unlike natural predation (捕食) , hunters kill for pleasure ...” He adds that, despite hunters’ claims that hunting keeps wildlife populations in balance, hunters’ license fees are used to “manipulate a few game species into overpopulation at the expense of a much larger number of non-game species, resulting in the loss of biological diversity, genetic integrity and ecological balance.”\n\nBeyond moral issues, others contend that hunting is not practical. According to the Humane Society of the United States, the vast majority of hunted species—such as waterfowl, rabbits, upland birds and mourning doves—“provide minimal nutrition and do not require population control.” Author Gary E. Varner suggests in his book, In Nature’s Interests, that some types of hunting may be morally justifiable while others may not be. Hunting “designed to secure the aggregate welfare of the target species, the integrity of its ecosystem, or both”—what Varner terms “therapeutic hunting”—is defensible, while subsistence and sport hunting—both of which only benefit human beings—is not.\n\nRegardless of one’s individual stance, fewer Americans hunt today than in recent history. Data gathered by the U. S. Fish & Wildlife Service in 2006 show that only five percent of Americans—some 12.5 million individuals—consider themselves hunters today, down from nine percent in 2001 and 15 percent in 1996.\n\nPublic support for hunting, however, is on the rise. A 2007 survey by Responsive Management Inc. found that eighty percent of respondents agreed that “hunting has a legitimate place in modern society,” and the percentage of Americans indicating disapproval of hunting declined from 22 percent in 1995 to 16 percent in 2007.\n\nPerhaps matching the trend among the public, green leaders are increasingly advocating cooperation between hunters and environmental groups: After all, both deplore urban sprawl and habitat destruction.","questions":[{"n":51,"stem":"What does the author say sounds ironic?","options":[{"key":"A","text":"Some predators may often turn out to be prey of other predators."},{"key":"B","text":"Hunting may also be a solution to the problem caused by hunting."},{"key":"C","text":"The species of prey animals continue to vary despite humans’ hunting."},{"key":"D","text":"The number of prey animals keeps rising despite environmental change."}],"answer":"B"},{"n":52,"stem":"What does Glenn Kirk think of charging hunters license fees?","options":[{"key":"A","text":"It keeps game population under control."},{"key":"B","text":"It turns hunting into a sport of the rich."},{"key":"C","text":"It leads to ecological imbalance."},{"key":"D","text":"It helps stop killing for pleasure."}],"answer":"C"},{"n":53,"stem":"What is the argument of the Humane Society of the United States against hunting?","options":[{"key":"A","text":"Overpopulation is not an issue for most hunted animals."},{"key":"B","text":"Hunting deprives animal populations of their food sources."},{"key":"C","text":"Many birds and small animals are being irrationally killed."},{"key":"D","text":"Hunting is universally acknowledged as a savage behavior."}],"answer":"A"},{"n":54,"stem":"When is hunting morally justifiable according to Gary E. Varner?","options":[{"key":"A","text":"When it benefits animals and their ecosystem."},{"key":"B","text":"When it serves both human and animal interests."},{"key":"C","text":"When it is indispensable to humans’ subsistence."},{"key":"D","text":"When it stabilizes the population of animal species."}],"answer":"A"},{"n":55,"stem":"What concept are green leaders trying to promote?","options":[{"key":"A","text":"Effective protection of animal habitats."},{"key":"B","text":"Strict control over urban development."},{"key":"C","text":"Coordinated efforts of hunters and environmentalists."},{"key":"D","text":"A compromise between development and animal protection."}],"answer":"C"}],"qnums":[51,52,53,54,55]}]},{"id":"2019_12_2","title":"2019.12 第2套","year":2019,"month":"12","setIndex":2,"sections":[{"id":"2019_12_2_matching","kind":"matching","intro":"How Much Protein Do You Really Need?","paragraphs":[{"key":"A","text":"The marketing is enticing: Get stronger muscles and healthier bodies with minimal effort by adding protein powder to your morning shake or juice drink. Or grab a protein bar at lunch or for a quick snack. Today, you can find protein supplements everywhere-online, at the pharmacy grocery store, or health food store. They come in powders, pills, and bars. With more than $12 billion in sales this year, the industry is booming and, according to the market research company, Grand View Research, is on track to sell billions more by 2025. But do we really need all this supplemental protein? It depends. There are pros, cons and some ho-hums to consider."},{"key":"B","text":"For starters, protein is critical for every cell in our body. It helps build nails, hair, bones, and muscles. It can also help you feel fuller longer than eating foods without protein. And, unlike nutrients that are found only in a few foods, protein is pretty much ubiquitous. “The typical American diet is a lot higher in protein than a lot of us think,” says registered dietitian Angela Pipitone with Johns Hopkins Mc Kusick-Nathans Institute of Genetic Medicine. She says it's in foods many of us expect, such as beef, chicken, and other types of meat and dairy. But it's also in foods that may not come immediately to mind like vegetables, fruit, beans and grains."},{"key":"C","text":"The U.S. government’s recommended daily allowance (RDA) for the average adult is 50 to 60 grams of protein a day. This may sound like a lot, but Pipitone says: “We get bits of protein here and there and that really adds up throughout the day.” Take, for example, breakfast. If you ate two eggs topped with a little bit of cheese and an orange on the side, you already have 22 grams of protein. Each egg gives you 7 grams; the cheese gives you around 6 grams and the orange - about 2 grams. Add a lunch of chicken, rice, and broccoli, and you are already over the recommended 50 grams. “You can get enough protein and meet the RDA before you even get to dinner,” says Pipitone."},{"key":"D","text":"So if it’s so easy to get your protein in food, why add more in the form of powders, snack bars or a boost at your local juice bar? No need to, says Pipitone because, in fact, most of us already get enough protein in our diet. “Whole foods are always the best option rather than adding supplements,” she says, noting the FDA does not regulate supplements as stringently as foods or drugs, so there could be less protein, more sugar, and some additives you wouldn’t expect, such as caffeine and even steroids."},{"key":"E","text":"If you are considering a supplement, read the list of ingredients, she says although this is not always foolproof. “I’ve seen very expensive protein supplements that claim to be high quality but they might not really be beneficial for the average healthy adult,” she says. “It could just be a waste of money.”"},{"key":"F","text":"But there are certain situations that do warrant extra protein. “Anytime you’re in an anabolic state or building muscle,” Pipitone says, such as if you’re an extreme endurance athlete, training for a marathon, or you’re a body builder. If you’re moderately exercising for 150 minutes a week, as the Centers for Disease Control and Prevention recommends, or less than that, you’re probably not an extreme athlete. Extreme athletes expend lots of energy breaking down and repairing and building muscles. Protein can give them the edge they need to speed along that process."},{"key":"G","text":"Vegans can benefit from protein supplements since they do not eat animal-based protein sources like meat, dairy, or eggs. And, for someone always on-the-go who may not have time for a meal, a protein snack bar can be a good option for occasional meal replacement. Also, individuals recovering from surgery or an injury can also benefit from extra protein. So, too, can older people. At around age 60, “muscles really start to break down,” says Kathryn Starr, an aging researcher at Duke University School of Medicine, “and because of that, in addition to the fact that as we get older our body's ability to break down protein is reduced, the protein needs of an older adult actually increases.”"},{"key":"H","text":"In fact, along with her colleague Connie Bales, Starr recently conducted a small study that found that adding extra protein foods to the diet of obese older individuals who were trying to lose weight strengthened their muscles. Participants in the study were separated into two groups—one group was asked to eat 30 grams of protein per meal in the form of whole foods. That meant they were eating 90 grams of protein a day. The other group—the control group—was put on a typical low-calorie diet with about 50 to 60 grams of protein a day."},{"key":"I","text":"After six months, researchers found the high protein group had significantly improved their muscle function —almost twice as much as the control group. “They were able to walk faster, had improved balance, and were also able to get up out of a chair faster than the control group,” Starr says. All 67 participants were over 60 years of age, and both groups lost about the same amount of weight. Starr is now looking into whether high-protein diets also improve the quality of the muscle itself in seniors. She's using CT scans to measure muscle size and fat, and comparing seniors on a high-protein diet to those on regular diets. She says her findings should be available in a couple of months."},{"key":"J","text":"In the meantime, 70-year-old Corliss Keith, who was in the high protein group in Starr’s latest study, says she feels a big difference. “I feel excellent,” she says, “I feel like I have a different body, I have more energy, I'm stronger.” She says she is able to take Zumba exercise classes three times a week, work out on the treadmill and take long, brisk walks. Keith also lost more than 15 pounds. “I'm a fashionable person, so now I'm back in my three-inch heels,” she says."},{"key":"K","text":"As people age, researcher Starr says muscle strength is key to helping them stay strong and continue living on their own in their own home. “I feel very much alive now,” says Keith, “I feel like I could stay by myself until I'm 100.”"},{"key":"L","text":"But can people overdo protein? Pipitone says you do have to be careful. Too much protein can cause nausea, cramps, headaches, fatigue, and bloating. Dehydration is also a risk when you eat too much protein. Pipitone says if you increase protein, you also have to increase your fluid intake. “I always tell people to make sure they're drinking enough fluids,” which for the average person is 60 to 70 ounces a day, which translates into eight 8-ounce glasses of water or liquid per day."},{"key":"M","text":"There have been some indications that extra protein makes the kidneys work harder which could be problematic for individuals with a history of kidney disease and for them, the supplements may increase the risk of kidney stones, she says."},{"key":"N","text":"Bottom Line: if you think you need more protein in your diet, consider these questions: Are you are an extreme athlete; are you recovering from injury or surgery; or are you are 60 years or older? If so, adding high protein foods like eggs and meat products to your diet can be beneficial. And, if you're not sure, it is always a good idea to check with your primary care provide."}],"statements":[{"n":36,"text":"It is quite easy for one to take in the recommended amount of protein."},{"n":37,"text":"Pipitone claims that healthy adults need not spend money on protein supplements."},{"n":38,"text":"The protein supplement business is found to be thriving."},{"n":39,"text":"Protein can speed the repairing of damaged muscles."},{"n":40,"text":"Protein supplements may overburden some internal organ, thus leading to its malfunctioning."},{"n":41,"text":"Older adults need to take in more protein to keep their muscles strong."},{"n":42,"text":"Protein is found in more foods than people might realize."},{"n":43,"text":"Additional protein was found to help strengthen the muscles of overweight seniors seeking weight loss."},{"n":44,"text":"Pipitone believes that whole foods provide the best source of protein."},{"n":45,"text":"People are advised to drink more liquid when they take in more protein."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"C","37":"E","38":"A","39":"F","40":"M","41":"G","42":"B","43":"H","44":"D","45":"L"}},{"id":"2019_12_2_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nLast year, a child was born at a hospital in the UK with her heart outside her body. Few babies survive this rare condition, and those who do must endure numerous operations and are likely to have complex needs. When her mother was interviewed, three weeks after her daughter’s birth, she was asked if she was prepared for what might be a daunting(令人生畏的) task caring for her. She answered without hesitation that, as far as she was concerned, this would be a “privilege”.\n\nRarely has there been a better example of the power of attitude, one of our most powerful psychological tools. Our attitudes allow us to turn mistakes into opportunities, and loss into the chance for new beginnings. An attitude is a settled way of thinking, feeling and/ or behaving towards particular objects, people, events or ideologies. We use our attitudes to filter, interpret and react to the world around us. You weren’t born with attitudes; rather they are all learned, and this happens in a number of ways.\n\nThe most powerful influences occur during early childhood and include both what happened to you directly, and what those around you did and said in your presence. As you acquire a distinctive identity your attitudes are further refined by the behavior of those with whom you identify—your family, those of your gender and culture, and the people you admire, even though you may not know them personally. Friendships and other important relationships become increasingly important, particularly during adolescence. About that same time and throughout adulthood, the information you receive, especially when ideas are repeated in association with goals and achievements you find attractive, also refines your attitudes.\n\nMany people assume that our attitudes are internally consistent, that is, the way you think and feel about someone or something predicts your behavior towards them. However, many studies have found that feelings and thoughts don't necessarily predict behavior. In general, your attitudes will be internally consistent only when the behavior is easy, and when those around you hold similar beliefs. That’s why, for example, many say they believe in the benefits of recycling or exercise, but don't behave in line with their views, because it takes awareness, effort and courage to go beyond merely stating that you believe something is a good idea.\n\nOne of the most effective ways to change an attitude is to start behaving as if you already feel and think the way you’d prefer to. Take some time to reflect on your attitudes, to think about what you believe and why. Is there anything you consider a burden rather than a privilege? If so, start behaving-right now-as if the latter is the case.","questions":[{"n":46,"stem":"What do we learn from the passage about attitude?","options":[{"key":"A","text":"It shapes our beliefs and ideologies."},{"key":"B","text":"It improves our psychological wellbeing."},{"key":"C","text":"It determines how we respond to our immediate environment."},{"key":"D","text":"It changes the way we think, feel and interact with one another."}],"answer":"C"},{"n":47,"stem":"What can contribute to the refinement of one’s attitude, according to the passage?","options":[{"key":"A","text":"Their idols’ behaviors."},{"key":"B","text":"Their educational level."},{"key":"C","text":"Their contact with the opposite gender."},{"key":"D","text":"Their interaction with different cultures."}],"answer":"A"},{"n":48,"stem":"What do many studies find about people’s feelings and thoughts?","options":[{"key":"A","text":"They may not suggest how a person is going to behave."},{"key":"B","text":"They are in a way consistent with a person’s mentality."},{"key":"C","text":"They may not find expression in interpersonal relations."},{"key":"D","text":"They are in line with a person’s behavior no matter what."}],"answer":"A"},{"n":49,"stem":"How come many people don’t do what they believe is good?","options":[{"key":"A","text":"They can’t afford the time."},{"key":"B","text":"They have no idea how to."},{"key":"C","text":"They are hypocritical."},{"key":"D","text":"They lack willpower."}],"answer":"D"},{"n":50,"stem":"What is proposed as a strategy to change attitude?","options":[{"key":"A","text":"Changing things that require one’s immediate attention."},{"key":"B","text":"Starting to act in a way that embodies one’s aspirations."},{"key":"C","text":"Adjusting one’s behavior gradually over a period of time."},{"key":"D","text":"Considering ways of reducing one’s psychological burdens."}],"answer":"B"}],"qnums":[46,47,48,49,50]},{"id":"2019_12_2_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nIndustrial fishing for krill(磷虾) in the unspoilt waters around Antarctica is threatening the future of one of the world’s last great wildernesses, according to a new report.\n\nThe study by Greenpeace analysed the movements of krill fishing vessels in the region and found they were increasingly operating & quot; in the immediate vicinity of penguin colonies and whale-feeding grounds & quot; It also highlights incidents of fishing boats being involved in groundings, oil spills and accidents, which posed a serious threat to the Antarctic ecosystem.\n\nThe report, published on Tuesday, comes amid growing concern about the impact of fishing and climate change on the Antarctic. A global campaign has been launched to create a network of ocean sanctuaries to protect the seas in the region and Greenpeace is calling for an immediate halt to fishing in areas being considered for sanctuary status.\n\nFrida Bengtsson from Greenpeace’s Protect the Antarctic campaign said: “If the krill industry wants to show it’s a responsible player, then it should be voluntarily getting out of any are a which is being proposed as an ocean sanctuary, and should instead be backing the protection of these huge tracts of the Antarctic.”\n\nA global campaign has been launched to turn a huge tract of Antarctic seas into ocean sanctuaries protecting wildlife and banning not just krill fishing, but all fishing. One was created in the Ross Sea in 2016, another reserve is being proposed in a vast are a of the Weddell Sea, and a third sanctuary is under consideration in the are a west of the Antarctic Peninsula--a key krill fishing are a.\n\nThe Commission for the Conservation of Antarctic Marine Living Resources (CCAMLR) manages the seas around Antarctica. It will decide on the Weddell Sea sanctuary proposal at a conference in Australia in October, although a decision on the peninsula sanctuary is not expected until later.\n\nKeith Reid, a science manager at CCAMLR, said that the organisation sought “a balance between protection, conservation and sustainable fishing in the Southern Ocean.” He said although more fishing was taking place nearer penguin colonies it was often happening later in the season when these colonies were empty.\n\n“The creation of a system of marine protected areas is a key part of ongoing scientific and policy discussions in CCAMLR,” he added. “Our long-term operation in the region depends on a healthy and thriving Antarctic marine ecosystem, which is why we have always had an open dialogue with the environmental non-governmental organisations. We strongly intend to continue this dialogue, including talks with Greenpeace, to discuss improvements based on the latest scientific data. We are not the ones to decide on the establishment of marine protected areas, but we hope to contribute positively with our knowledge and experience.”","questions":[{"n":51,"stem":"What does Greenpeace’s study find about krill fishing?","options":[{"key":"A","text":"It caused a great many penguins and whales to migrate."},{"key":"B","text":"It was depriving penguins and whales of their habitats."},{"key":"C","text":"It was carried out too close to the habitats of penguins and whales."},{"key":"D","text":"It posed an unprecedented threat to the wildlife around Antarctica."}],"answer":"C"},{"n":52,"stem":"For what purpose has a global campaign been launched?","options":[{"key":"A","text":"To reduce the impact of climate change on Antarctica."},{"key":"B","text":"To establish conservation areas in the Antarctic region."},{"key":"C","text":"To regulate krill fishing operations in the Antarctic seas."},{"key":"D","text":"To publicise the concern about the impact of krill fishing."}],"answer":"B"},{"n":53,"stem":"What is Greenpeace’s recommendation to the krill industry?","options":[{"key":"A","text":"Opting to operate away from the suggested conservation areas."},{"key":"B","text":"Volunteering to protect the endangered species in the Antarctic."},{"key":"C","text":"Refraining from krill fishing throughout the breeding season."},{"key":"D","text":"Showing its sense of responsibility by leading the global campaign."}],"answer":"A"},{"n":54,"stem":"What did CCAMLR aim to do according to its science manager?","options":[{"key":"A","text":"Raise public awareness of the vulnerability of Antarctic species."},{"key":"B","text":"Ban all commercial fishing operations in the Southern Ocean."},{"key":"C","text":"Keep the penguin colonies from all fishing interference."},{"key":"D","text":"Sustain fishing without damaging the Antarctic ecosystem."}],"answer":"D"},{"n":55,"stem":"How does CCAMLR define its role in the conservation of the Antarctic environment?","options":[{"key":"A","text":"A coordinator in policy discussions."},{"key":"B","text":"An authority on big data analysis."},{"key":"C","text":"A provider of the needed expertise."},{"key":"D","text":"An initiator of marine sanctuaries."}],"answer":"C"}],"qnums":[51,52,53,54,55]}]},{"id":"2019_12_1","title":"2019.12 第1套","year":2019,"month":"12","setIndex":1,"sections":[{"id":"2019_12_1_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"When considering risk factors associated with serious chronic diseases, we often think about health indicators such as cholesterol, blood pressure, and body weight. But poor diet and physical inactivity also each increase the risk of heart disease and have a role to play in the development of some cancers. Perhaps worse, the "},{"n":26},{"t":" effects of an unhealthy diet and insufficient exercise are not limited to your body. Recent research has also shown that "},{"n":27},{"t":" in a high-fat and high-sugar diet may have negative effects on your brain, causing learning and memory "},{"n":28},{"t":".\n\nStudies have found obesity is associated with impairments in cognitive functioning, as "},{"n":29},{"t":" by a range of learning and memory tests, such as the ability to remember a list of words presented some minutes or hours earlier. There is also a growing body of evidence that diet-induced cognitive impairments can emerge "},{"n":30},{"t":"—within weeks or even days. For example, one study found healthy adults "},{"n":31},{"t":" to a high-fat diet for five days showed impaired attention, memory, and mood compared with a low-fat diet control group. Another study also found eating a high-fat and highsugar breakfast each day for as little as four days resulted in problems with learning and memory "},{"n":32},{"t":" to those observed in overweight and obese individuals.\n\nBody weight was not hugely different between the groups eating a healthy diet and those on high fat and sugar diets. So this shows negative "},{"n":33},{"t":" of poor dietary intake can occur even when body weight has not changed "},{"n":34},{"t":". Thus, body weight is not always the best indicator of health and a thin person still needs to eat well and exercise "},{"n":35},{"t":"."}],"wordBank":[{"key":"A","word":"assessed"},{"key":"B","word":"assigned"},{"key":"C","word":"consequences"},{"key":"D","word":"conspicuously"},{"key":"E","word":"deficits"},{"key":"F","word":"designated"},{"key":"G","word":"detrimental"},{"key":"H","word":"digestion"},{"key":"I","word":"excelling"},{"key":"J","word":"indulging"},{"key":"K","word":"loopholes"},{"key":"L","word":"rapidly"},{"key":"M","word":"redundant"},{"key":"N","word":"regularly"},{"key":"O","word":"similar"}],"answers":{"26":"G","27":"J","28":"E","29":"A","30":"L","31":"B","32":"O","33":"C","34":"D","35":"N"}},{"id":"2019_12_1_matching","kind":"matching","intro":"Increased Screen Time and Wellbeing Decline in Youth","paragraphs":[{"key":"A","text":"Have young people never had it so good? Or do they face more challenges than any previous generation? Our current era in the West is one of high wealth. This means minors enjoy material benefits and legal protections that would have been the envy of those living in the past. But there is an increasing suspicion that all is not well for our youth. And one of the most popular explanations, among some experts and the popular media, is that excessive & quote; screen time & quote; is to blame. (This refers to all the attention young people devote to their phones, tablets and laptops.) However, this is a contentious theory and such claims have been treated skeptically by some scholars based on their reading of the relevant data."},{"key":"B","text":"Now a new study has provided another contribution to the debate, uncovering strong evidence that adolescent wellbeing in the United States really is experiencing a decline and arguing that the most likely cause is the electronic riches we have given them. The background to this is that from the 1960s into the early 2000s, measures of average wellbeing went up in the US. This was especially true for younger people. It reflected the fact that these decades saw a climb in general standards of living and avoidance of mass societal traumas like full-scale war or economic deprivation. However, the & quote; screen time & quote; hypothesis, advanced by researchers such as Jean Twenge, is that electronic devices and excessive time spent online may have reversed these trends in recent years, causing problems for young people's psychological health."},{"key":"C","text":"To investigate, Twenge and her colleagues dived into the & quote; Monitoring the Future & quot; dataset based on annual surveys of American school students from grades 8, 10, and 12 that started in 1991. In total, 1.1 million young people answered various questions related to their wellbeing. Twenge’s team’s analysis of the answers confirmed the earlier, well-established wellbeing climb, with scores rising across the 1990s, and into the later 2000s. This was found across measures like self-esteem, life satisfaction, happiness and satisfaction with individual domains like job, neighborhood, or friends. But around 2012 these measures started to decline. This continued through 2016, the most recent year for which data is available."},{"key":"D","text":"Twenge and her colleagues wanted to understand why this change in average wellbeing occurred. However, it is very hard to demonstrate causes using non-experimental data such as this. In fact, when Twenge previously used this data to suggest a screen time effect, some commentators were quick to raise this problem. They argued that her causal-sounding claims rested on correlational data, and that she had not adequately accounted for other potential causal factors. This time around, Twenge and her team make a point of saying that they are not trying to establish causes as such, but that they are assessing the plausibility of potential causes."},{"key":"E","text":"First, they explain that if a given variable is playing a role in affecting wellbeing, then we should expect any change in that variable to correlate with the observed changes in wellbeing. If not, it is not plausible that the variable is a causal factor. So the researchers looked at time spent in a number of activities that could plausibly be driving the wellbeing decline. Less sport, and fewer meetings with peers correlated with lower wellbeing, as did less time reading print media(newspapers) and, surprisingly, less time doing homework .(This last finding would appear to contradict another popular hypothesis that it is our burdening of students with assignments that is causing all the problems.) In addition, more TV watching and more electronic communication both correlated with lower wellbeing. All these effects held true for measures of happiness, life satisfaction and self-esteem, with the effects stronger in the 8th and 10th-graders."},{"key":"F","text":"Next, Twenge’s team dug a little deeper into the data on screen time. They found that adolescents who spent a very small amount of time on digital devices—a couple of hours a week—had the highest wellbeing. Their wellbeing was even higher than those who never used such devices. However, higher doses of screen time were clearly associated with lower happiness. Those spending 10-19 hours per week on their devices were 41 percent more likely to be unhappy than lower-frequency users. Those who used such devices 40 hours a week or more (one in ten teenagers) were twice as likely to be unhappy. The data was slightly complicated by the fact that there was a tendency for kids who were social in the real world to also use more online communication, but by bracketing out different cases it became clear that the real-world sociality component correlated with greater wellbeing, whereas greater time on screens or online only correlated with poorer wellbeing."},{"key":"G","text":"So far, so plausible. But the next question is, are the drops in average wellbeing happening at the same time strands toward increased electronic device usage? It looks like it-after all, 2012 was the tipping point when more than half of Americans began owning smartphones. Twenge and her colleagues also found that across the key years of 2013-16, wellbeing was indeed lowest in years where adolescents spent more time online, on social media, and reading news online, and when more youth in the United States had smartphones. And in a second analysis, they found that where technology went, dips in wellbeing followed. For instance, years with a larger increase in online usage were followed by years with lower wellbeing, rather than the other way around. This does not prove causality, but is consistent with it. Meanwhile, TV use did not show this tracking. TV might make you less happy, but this is not what seems to be driving the recent declines in young people's average happiness."},{"key":"H","text":"A similar but reversed pattern was found for the activities associated with greater wellbeing. For example, years when people spent more time with friends were better years for wellbeing (and followed by better years). Sadly, the data also showed face-to-face socializing and sports activity had declined over the period covered by the survey."},{"key":"I","text":"There is another explanation that Twenge and her colleagues wanted to address: the impact of the the great recession of 2007-2009, which hit a great number of American families and might be affecting adolescents. The dataset they used did not include economic data, so instead the researchers looked at whether the 2013-16 wellbeing decline was tracking economic indicators. They found some evidence that some crude measures, like income inequality, correlated with changes in wellbeing, but economic measures with a more direct impact, like family income and unemployment rates (which put families into difficulties), had no relationship with wellbeing. The researchers also note that the recession hit some years before we see the beginning of the wellbeing drop, and before the steepest wellbeing decline, which occurred in 2013."},{"key":"J","text":"The researchers conclude that electronic communication was the only adolescent activity that increased at the same time psychological wellbeing declined. I suspect that some experts in the field will be keen to address alternative explanations, such as unassessed variables playing a role in the wellbeing decline. But the new work does go further than previous research and suggests that screen time should still be considered a potential barrier to young people’s flourishing."}],"statements":[{"n":36,"text":"The year when most Americans began using smartphones was identified as a turning point in young Americans' level of happiness."},{"n":37,"text":"Scores in various wellbeing measures began to go downward among young Americans in recent years."},{"n":38,"text":"Unfortunately, activities involving direct contact with people, which contributed to better wellbeing, were found to be on the decline."},{"n":39,"text":"In response to past critics, Twenge and her co-researchers stress they are not trying to prove that the use of digital devices reduces young people’s wellbeing."},{"n":40,"text":"In the last few decades of the 20th century, living standards went up and economic depressions were largely averted in the US."},{"n":41,"text":"Contrary to popular belief, doing homework might add to students’ wellbeing."},{"n":42,"text":"The author believes the researchers’ new study has gone a step further regarding the impact of screen time on wellbeing."},{"n":43,"text":"The researchers found that extended screen time makes young people less happy."},{"n":44,"text":"Data reveals that economic inequality rather than family income might affect people’s wellbeing."},{"n":45,"text":"Too much screen time is widely believed to be the cause of unhappiness among today’s young people."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"G","37":"C","38":"H","39":"D","40":"B","41":"E","42":"J","43":"F","44":"I","45":"A"}},{"id":"2019_12_1_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\n“The dangerous thing about lying is people don't understand how the act changes us.” says Dan Ariely behavioural psychologist at Duke University. Psychologists have documented children lying as early as the age of two. Some experts even consider lying a developmental milestone, like crawling and walking, because it requires sophisticated planning, attention and the ability to see a situation from someone else’s perspective to manipulate then. But, for most people, lying gets limited as we develop a sense of morality and the ability to self-regulate.\n\nHarvard cognitive neuroscientist Joshua Greene says, for most of us, lying takes work. In studies, he gave subjects a chance to deceive for monetary gain while examining their brains in a functional MRI machine, which maps blood flow to active parts of the brain. Some people told the truth instantly and instinctively. But others opted to lie, and they showed increased activity in their frontal parietal (颅腔壁的) control network, which is involved in difficult or complex thinking. This suggests that they were deciding between truth and dishonesty—and ultimately opting for the letter. For a follow-up analysis, he found that people whose neural (神经的) reward centers were more active when they won money were also more likely to be among the group of liars – suggesting that lying may have to do with the inability to resist temptation.\n\nExternal conditions also matter in terms of when and how often we lie. We are more likely to lie, when we are able to rationalise it, when we are stressed and fatigued or see others being dishonest. And we are less likely to lie when we have moral reminders or when we think others are watching. “We as a society need to understand that, when we don’t punish lying, we increase the probability it will happen again.” Ariely says.\n\nIn a 2016 study published in the journal Nature Neuroscience, Ariely and colleagues showed how dishonesty alters people’s brains, making it easier to tell ties in the future. When people uttered a falsehood, the scientists notice a burst of activity in their amygdala. The amygdala is crucial part of the brain that produces fear, anxiety and emotional responses— including that sinking, guilty feeling you get when you lie. But when scientists had their subjects play a game in which they won money by deceiving their partner, they noticed the negative signals from the amygdala began to decrease. Not only that, but when people faced no consequences for dishonesty, their falsehood tended to get even more sensational. This means that if you give people multiple opportunities to lie for their own benefit, they start with little lies which get bigger over time.","questions":[{"n":46,"stem":"Why do some experts consider lying a milestone in a child’s development?","options":[{"key":"A","text":"It shows they have the ability to view complex situations from different angles."},{"key":"B","text":"It indicates they have an ability more remarkable than crawling and walking."},{"key":"C","text":"It represents their ability to actively interact with people around them."},{"key":"D","text":"It involves the coordination of both their mental and physical abilities."}],"answer":"A"},{"n":47,"stem":"Why does the Harvard neuroscientist say that lying takes work?","options":[{"key":"A","text":"It is hard to choose from several options."},{"key":"B","text":"It is difficult to sound natural or plausible."},{"key":"C","text":"It requires speedy blood flow into one’s brain."},{"key":"D","text":"It involves lots of sophisticated mental activity."}],"answer":"D"},{"n":48,"stem":"Under what circumstances do people tend to lie?","options":[{"key":"A","text":"When they become too emotional."},{"key":"B","text":"When they face too much peer pressure."},{"key":"C","text":"When the temptation is too strong."},{"key":"D","text":"When the consequences are not imminent."}],"answer":"B"},{"n":49,"stem":"When are people less likely to lie?","options":[{"key":"A","text":"When they are worn out and stressed."},{"key":"B","text":"When they are under watchful eyes."},{"key":"C","text":"When they think in a rational way"},{"key":"D","text":"When they have a clear conscience."}],"answer":"B"},{"n":50,"stem":"What does the author say will happen when a liar does not get punished?","options":[{"key":"A","text":"They may feel justified."},{"key":"B","text":"They will tell bigger lies."},{"key":"C","text":"They will become complacent."},{"key":"D","text":"They may mix lies and truths."}],"answer":"B"}],"qnums":[46,47,48,49,50]},{"id":"2019_12_1_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nHere’s how the Pacific Northwest is preparing for “The Big One”. It’s the mother of all disaster drills for what could be the worst disaster in American history. California has spent years preparing for “The Big One”—the inevitable earthquake that will undoubtedly unleash all kinds of havoc along the famous San Andreas fault (断层). But what if the fault that runs along the Pacific Northwest delivers a gigantic earthquake of its own? If the people of the Cascadia region have anything to do with it, they won’t be caught unawares.\n\nThe region is engaged in a multi-day earthquake-and-tsunami (海啸) drill involving around 20,000 people. The Cascadia Rising drill gives are a residents and emergency responders a chance to practice what to do in case of a 9.0 magnitude earthquake and tsunami along one of the nation’s dangerous—and underestimated—faults.\n\nThe Cascadia Earthquake Zone is big enough to compete with San Andreas (it’s been called the most dangerous fault in America), but it’s much lesser known than its California cousin. Nearly 700 miles long, the earthquake zone is located by the North American Plate off the coast of Pacific British Columbia, Washington, Oregon and Northern California.\n\nCascadia is what’s known as a “megathrust” fault. Megathrusts are created in earthquake zones—land plate boundaries where two plates converge. In the areas where one plate is beneath another, stress builds up over time. During a megathrust event, all of that stress releases and some of the world’s most powerful earthquakes occur. Remember the 9.1 earthquake and tsunami in the Indian Ocean off Sumatra in 2004? It was caused by megathrust event as the India plate moved beneath the Burma micro-plate.\n\nThe last time a major earthquake occurred along the Cascadia fault was in 1700, so officials worry that another event could occur any time. To prevent that event from becoming a catastrophe, first responders will join members of the public in rehearsals that involve communication, evacuation, search and rescue, and other scenarios.\n\nThousands of casualties are expected if a 9.0 earthquake were to occur. Fist, the earthquake would shake metropolitan areas including Seattle and Portland. This could trigger a tsunami that would create havoc along the coast. Not all casualties can necessarily be prevented—but by coordinating across local, state, and even national borders, officials hope that the worst-case scenario can be averted. On the exercise’s website, officials explain that the report they prepare during this rehearsal will inform disaster management for years to come.\n\nFor hundreds of thousands of Cascadia residents. “The Big One” isn’t a question of if, only when. And it’s never too early to get ready for the inevitable.","questions":[{"n":51,"stem":"What does “The Big One” refer to?","options":[{"key":"A","text":"A gigantic geological fault."},{"key":"B","text":"A large-scale exercise to prepare for disasters."},{"key":"C","text":"A massive natural catastrophe."},{"key":"D","text":"A huge tsunami on the Caledonia coast."}],"answer":"C"},{"n":52,"stem":"What is the purpose of the Cascadia Rising drill?","options":[{"key":"A","text":"To prepare people for a major earthquake and tsunami."},{"key":"B","text":"To increase residents’ awareness of imminent disasters."},{"key":"C","text":"To teach people how to adapt to post-disaster life."},{"key":"D","text":"To cope with the aftermath of a possible earthquake."}],"answer":"A"},{"n":53,"stem":"What happens in case of a megathrust earthquake according to the passage?","options":[{"key":"A","text":"Two plates merge into one."},{"key":"B","text":"A variety of forces converge."},{"key":"C","text":"Boundaries blur between plates."},{"key":"D","text":"Enormous stress is released."}],"answer":"D"},{"n":54,"stem":"What do the officials hope to achieve through the drills?","options":[{"key":"A","text":"Coordinating various disaster-relief efforts."},{"key":"B","text":"Reducing casualties in the event of a disaster."},{"key":"C","text":"Minimizing property loss caused by disaster."},{"key":"D","text":"Establishing disaster and emergency management."}],"answer":"B"},{"n":55,"stem":"What does the author say about “The Big One” ?","options":[{"key":"A","text":"Whether it will occur remains to be seen."},{"key":"B","text":"How it will arrive is too early to predict."},{"key":"C","text":"Its occurrence is just a matter of time."},{"key":"D","text":"It keeps haunting Cascadia residents."}],"answer":"C"}],"qnums":[51,52,53,54,55]}]},{"id":"2019_06_3","title":"2019.06 第3套","year":2019,"month":"06","setIndex":3,"sections":[{"id":"2019_06_3_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"Steel is valued for its reliability, but not when it gets cold. Most forms of steel "},{"n":26},{"t":" become brittle (脆的) at temperatures below about -25℃ unless they are mixed with other metals. Now, though, a novel type of steel has been developed that resists "},{"n":27},{"t":" at much lower temperatures, while retaining its strength and toughness—without the need for expensive "},{"n":28},{"t":".\n\nSteel’s fragility at low temperatures first became a major concern during the Second World War. After German U-boats torpedoed (用鱼雷攻击) numerous British ships, a 2700-strong fleet of cheap-and-cheerful “Liberty ships” was introduced to replace the lost vessels, providing a lifeline for the "},{"n":29},{"t":" British. But the steel shells of hundreds of the ships "},{"n":30},{"t":" in the icy north Atlantic, and 12 broke in half and sank.\n\nBrittleness remains a problem when building steel structures in cold conditions, such as oil rigs in the Arctic. So scientists have "},{"n":31},{"t":" to find a solution by mixing it with expensive metals such as nickel.\n\nYuuji Kimura and colleagues in Japan tried a more physical "},{"n":32},{"t":". Rather than adding other metals, they developed a complex mechanical process involving repeated heating and very severe mechanical deformation, known as temp forming.\n\nThe resulting steel appears to achieve a combination of strength and toughness that is "},{"n":33},{"t":" to that of modem steels that are very rich in alloy content and, therefore, very expensive.\n\nKimura’s team intends to use its tempformed steel to make ultra-high strength parts, such as bolts. They hope to reduce both the number of "},{"n":34},{"t":" needed in a construction job and their weight—by replacing solid supports with "},{"n":35},{"t":" tubes, for example. This could reduce the amount of steel needed to make everything from automobiles to buildings and bridges."}],"wordBank":[{"key":"A","word":"abruptly"},{"key":"B","word":"additives"},{"key":"C","word":"approach"},{"key":"D","word":"ardently"},{"key":"E","word":"besieged"},{"key":"F","word":"channel"},{"key":"G","word":"comparable"},{"key":"H","word":"components"},{"key":"I","word":"cracked"},{"key":"J","word":"fractures"},{"key":"K","word":"hollow"},{"key":"L","word":"relevant"},{"key":"M","word":"reshuffled"},{"key":"N","word":"strived"},{"key":"O","word":"violent"}],"answers":{"26":"A","27":"J","28":"B","29":"E","30":"I","31":"N","32":"C","33":"G","34":"H","35":"K"}},{"id":"2019_06_3_matching","kind":"matching","intro":"The future of personal satellite technology is here—are we ready for it?","paragraphs":[{"key":"A","text":"Satellites used to be the exclusive playthings of rich governments and wealthy corporations. But increasingly, as space becomes more democratized, they are coming within reach of ordinary people. Just like drones (无人机) before them, miniature satellites are beginning to fundamentally transform our conceptions of who gets to do what up above our heads."},{"key":"B","text":"As a recent report from the National Academy of Sciences highlights, these satellites hold tremendous potential for making satellite-based science more accessible than ever before. However, as the cost of getting your own satellite in orbit drops sharply, the risks of irresponsible use grow. The question here is no longer “Can we?” but “Should we?” What are the potential downsides of having a slice of space densely populated by equipment built by people not traditionally labeled as “professionals”? And what would the responsible and beneficial development and use of this technology actually look like? Some of the answers may come from a nonprofit organization that has been building and launching amateur satellites for nearly 50 years."},{"key":"C","text":"Having your personal satellite launched into orbit might sound like an idea straight out of science fiction. But over the past few decades a unique class of satellites has been created that fits the bill: Cube Sats. The “Cube” here simply refers to the satellite’s shape. The most common Cube Sat is a 10cm cube, so small that a single Cube Sat could easily be mistaken for a paperweight on your desk. These mini-satellites can fit in a launch vehicle’s formerly “wasted space.” Multiples can be deployed in combination for more complex missions than could be achieved by one Cube Sat alone."},{"key":"D","text":"Within their compact bodies these minute satellites are able to house sensors and communications receivers/transmitters that enable operators to study Earth from space, as well as space around Earth. They're primarily designed for Low Earth Orbit (LEO) - an easily accessible region of space from around 200 to 800 miles above Earth, where human-tended missions like the Hubble Space Telescope and the International Space Station (ISS) hang out. But they can attain more distant orbits; NASA plans for most of its future Earth-escaping payloads (to the moon and Mars especially) to carry Cube Sats."},{"key":"E","text":"Because they’re so small and light, it costs much less to get a Cube Sat into Earth’s orbit than a traditional communications or GPS satellite. For instance, a research group here at Arizona State University recently claimed their developmental small Cube Sats could cost as little as $3,000 to put in orbit. This decrease in cost a11ows researchers, hobbyists and even elementary school groups to put simple instruments into LEO or even having them deployed from the ISS."},{"key":"F","text":"The first Cube Sat was created in the early 2000s, as a way of enabling Stanford graduate students to design, build, test and operate a spacecraft with similar capabilities to the USSR’s Sputnik (前苏联的人造卫星). Since then, NASA, the National Reconnaissance Office and even Boeing have all launched and operated Cube Sats. There are more than 130 currently in operation. The NASA Educational Launch of Nano Satellite program, which offers free launches for educational groups and science missions, is now open to U.S. nonprofit corporations as well. Clearly, satellites are not just for rocket scientists anymore."},{"key":"G","text":"The National Academy of Sciences report emphasizes Cube Sats’ importance in scientific discovery and the training of future space scientists and engineers. Yet it also acknowledges that widespread deployment of LEO Cube Sats isn’t risk-flee. The greatest concern the authors raise is space debris - pieces of “junk” that orbit the earth, with the potential to cause serious damage if they collide with operational units, including the ISS."},{"key":"H","text":"Currently, there aren’t many Cube Sats and they’re tracked closely. Yet as LEO opens up to more amateur satellites, they may pose an increasing threat. As the report authors point out, even near-misses might lead to the “creation of a burdensome regulatory framework and affect the future disposition of science Cube Sats.”"},{"key":"I","text":"Cube Sat researchers suggest that now’s the time to ponder unexpected and unintended possible consequences of more people than ever having access to their own small slice of space. In an era when you can simply buy a Cube Sat kit off the shelf, how can we trust the satellites over our heads were developed with good intentions by people who knew what they were doing? Some “expert amateurs” in the satellite game could provide some inspiration for how to proceed responsibly."},{"key":"J","text":"In 1969, the Radio Amateur Satellite Corporation (AMSAT) was created in order to foster ham radio enthusiasts’ (业余无线电爱好者) participation in space research and communication. It continued the efforts, begun in 1961, by Project OSCAR- a U.S.-based group that built and launched the very first nongovernmental satellite just four years after Sputnik. As an organization of volunteers, AMSAT was putting “amateur” satellites in orbit decades before the current Cube Sat craze. And over time, its members have learned a thing or two about responsibility. Here, open. source development has been a central principle, Within the organization, AMSAT has a philosophy of open sourcing everything making technical data on all aspects of their satellites fully available to everyone in the organization, and when possible, the public. According to a member of the team responsible for FOX 1-A, AMSAT’s first Cube Sat, this means that there’s no way to sneak something like explosives or an energy emitter into an amateur satellite when everyone has access to the designs and implementation."},{"key":"K","text":"However, they’re more cautious about sharing information with nonmembers, as the organization guards against others developing the ability to hijack and take control of their satellites. This form of “self-governance” is possible within long-standing amateur organizations that, over time, are able to build a sense of responsibility to community members, as well as society in general. But what happens when new players emerge, who don’t have deep roots within the existing culture?"},{"key":"L","text":"Hobbyists and students are gaining access to technologies without being part of a long-standing amateur establishment. They’re still constrained by funders, launch providers and a series of regulations - all of which rein in what Cube Sat developers can and cannot do. But there’s a danger they’re ill-equipped to think through potential unintended consequences. What these unintended consequences might be is admittedly far from clear. Yet we know innovators can be remarkably creative with taking technologies in unexpected directions. Think of something as seemingly benign as the cellphone - we have microfinance and text-based social networking at one end of the spectrum, and improvised (临时制作的) explosive devices at the other."},{"key":"M","text":"This is where a culture of social responsibility around Cube Sats becomes important – not simply to ensure that physical risks are minimized, but to engage with a much larger community in anticipating and managing less obvious consequences of the technology. This is not an easy task. Yet the evidence from AMSAT and other areas of technology development suggests that responsible amateur communities can and do emerge around novel technologies. The challenge here, of course, is ensuring that what an amateur communities considers to be responsible, actually is. Here’s where there needs to be a much wider public conversation that extends beyond government agencies and scientific communities to include students, hobbyists, and anyone who may potentially stand to be affected by the use of Cube Sat technology."}],"statements":[{"n":36,"text":"Given the easier accessibility to space, it is time to think about how to prevent misuse of satellites."},{"n":37,"text":"A group of mini-satellites can work together to accomplish more complex tasks."},{"n":38,"text":"The greater accessibility of mini-satellites increases the risks of their irresponsible use."},{"n":39,"text":"Even school pupils can have their Cube Sats put in orbit owing to the lowered launching cost."},{"n":40,"text":"AMSAT is careful about sharing information with outsiders to prevent hijacking of their satellites."},{"n":41,"text":"NASA offers to launch Cube Sats free of charge for educational and research purposes."},{"n":42,"text":"Even with constraints, it is possible for some creative developers to take the Cube Sat technology in directions that result in harmful outcomes."},{"n":43,"text":"While making significant contributions to space science, Cube Sats may pose hazards to other space vehicles."},{"n":44,"text":"Mini-satellites enable operators to study Earth from LEO and space around it."},{"n":45,"text":"AMSAT operates on the principle of having all its technical data accessible to its members, preventing the abuse of amateur satellites."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"I","37":"C","38":"B","39":"E","40":"K","41":"F","42":"L","43":"G","44":"D","45":"J"}},{"id":"2019_06_3_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nWhen I re-entered the full-time workforce a few years ago after a decade of solitary self-employment, there was one thing I was looking forward to the most: the opportunity to have work friends once again. It wasn’t until I entered the corporate world that I realized, for me at least, being friends with colleagues didn’t emerge as a priority at all. This is surprising when you consider the prevailing emphasis by scholars and trainers and managers on the importance of cultivating close interpersonal relationships at work. So much research has explored the way in which collegial ( 同 事 的 ) ties can help overcome a range of workplace issues affecting productivity and the quality of work output such as team-based conflict, jealousy, undermining, anger, and more.\n\nPerhaps my expectations of lunches, water-cooler gossip and caring, deep-and-meaningful conversations were a legacy of the last time I was in that kind of office environment. Whereas now, as I near the end of my fourth decade, I realize work can be fully functional and entirely fulfilling without needing to be best mates with the people sitting next to you.\n\nIn an academic analysis just published in the profoundly-respected Journal of Management, researchers have looked at the concept of “indifferent relationships”. It’s a simple term that encapsulates (概括) the fact that relationships at work can reasonably be non-intimate, inconsequential, unimportant and even, dare I say it, disposable or substitutable.\n\nIndifferent relationships are neither positive nor negative. The limited research conducted thus far indicates they’re especially dominant among those who value independence over cooperation, and harmony over confrontation. Indifference is also the preferred option among those who are socially lazy. Maintaining relationships over the long term takes effort. For some of us, too much effort.\n\nAs noted above, indifferent relationships may not always be the most helpful approach in resolving some of the issues that pop up at work. But there are nonetheless several empirically proven benefits. One of those is efficiency. Less time chatting and socializing means more time working and churning (产出).\n\nThe other is self-esteem. As human beings, we’re primed to compare ourselves to each other in what is an anxiety-inducing phenomenon. Apparently, we look down on acquaintances more so than friends. Since the former is most common among those inclined towards indifferent relationships, their predominance can bolster individuals’ sense of self-worth.\n\nEgo aside, a third advantage is that the emotional neutrality of indifferent relationships has been found to enhance critical evaluation, to strengthen one’s focus on task resolution, and to gain greater access to valuable information. None of that might be as fun as after-work socializing but, hey, I’ll take it anyway.","questions":[{"n":46,"stem":"What did the author realize when he re-entered the corporate world?","options":[{"key":"A","text":"Making new friends with his workmates was not as easy as he had anticipated."},{"key":"B","text":"Cultivating positive interpersonal relationships helped him expel solitary feelings."},{"key":"C","text":"Working in the corporate world requires more interpersonal skills than self-employment."},{"key":"D","text":"Building close relationships with his colleagues was not as important as he had expected."}],"answer":"D"},{"n":47,"stem":"What do we learn from many studies about collegial relationships?","options":[{"key":"A","text":"Inharmonious relationships have an adverse effect on productivity."},{"key":"B","text":"Harmonious relationships are what many companies aim to cultivate."},{"key":"C","text":"Close collegial relationships contribute very little to product quality."},{"key":"D","text":"Conflicting relationships in the workplace exist almost everywhere."}],"answer":"A"},{"n":48,"stem":"What can be inferred about relationships at work from an academic analysis?","options":[{"key":"A","text":"They should be cultivated."},{"key":"B","text":"They are virtually irrelevant."},{"key":"C","text":"They are vital to corporate culture."},{"key":"D","text":"They should be reasonably intimate."}],"answer":"B"},{"n":49,"stem":"What does the author say about people who are socially lazy?","options":[{"key":"A","text":"They feel Uncomfortable when engaging in social interactions."},{"key":"B","text":"They often find themselves in confrontation with their colleagues."},{"key":"C","text":"They are Unwilling to make efforts to maintain Workplace relationships."},{"key":"D","text":"They lack basic communication skills in dealing with interpersonal issues."}],"answer":"C"},{"n":50,"stem":"What is one of the benefits of indifferent relationships?","options":[{"key":"A","text":"They provide fun at Work."},{"key":"B","text":"They help control emotions."},{"key":"C","text":"They help resolve differences."},{"key":"D","text":"They improve Work efficiency."}],"answer":"D"}],"qnums":[46,47,48,49,50]},{"id":"2019_06_3_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nIn a few decades, artificial intelligence (AI) will surpass many of the abilities that we believe make us special. This is a grand challenge for our age and it may require an “irrational” response.\n\nOne of the most significant pieces of news from the US in early 2017 was the efforts of Google to make autonomous driving a reality. According to a report, Google’s self-driving cars clocked 1,023,330 km, and required human intervention 124 times. That is one intervention about every 8,047 km of autonomous driving. But even more impressive is the progress in just a single year: human interventions fell from 0.8 times per thousand miles to 0.2, a 400% improvement. With such progress, Google’s cars will easily surpass my own driving ability later this year.\n\nDriving once seemed to be a very human skill. But we said that about chess, too. Then a computer beat the human world champion, repeatedly. The board game Go (围棋) took over from chess as a new test for human thinking in 2016, when a computer beat one of the world’s leading professional Go players. With computers conquering what used to be deeply human tasks, what will it mean in the future to be human? I worry about my six-year-old son. What will his place be in a world where machines beat us in one are a after another? He’ll never calculate faster, never drive better, or even fly more safely. Actually, it all comes down to a fairly simple question: What’s so special about us? It can’t be skills like arithmetic, which machines already excel in. So far, machines have a pretty hard time emulating creativity, arbitrary enough not to be predicted by a computer, and yet more than simple randomness.\n\nPerhaps, if we continue to improve information-processing machines, we’ll soon have helpful rational assistants. So we must aim to complement the rationality of the machine, rather than to compete with it. If I'm right, we should foster a creative spirit because a dose of illogical creativity will complement the rationality of the machine. Unfortunately, however, our education system has not caught up to the approaching reality. Indeed, our schools and universities are structured to mould pupils to be mostly obedient servants of rationality, and to develop outdated skills in interacting with outdated machines. We need to help our children learn how to best work with smart computers to improve human decision-making. But most of all we need to keep the long-term perspective in mind: that even if computers will outsmart us, we can still be the most creative. Because if we aren’t, we won’t be providing much value in future ecosystems, and that may put in question the foundation for our existence.","questions":[{"n":51,"stem":"What is the author’s greatest concern about the use of AI?","options":[{"key":"A","text":"Computers are performing lots of creative tasks."},{"key":"B","text":"Many abilities will cease to be unique to human beings."},{"key":"C","text":"Computers may become more rational than humans."},{"key":"D","text":"Many human skills are fast becoming outdated."}],"answer":"B"},{"n":52,"stem":"What impresses the author most in the field of AI?","options":[{"key":"A","text":"Google’s experimental driverless cars require little human intervention."},{"key":"B","text":"Google’s cars have surpassed his driving ability in just a single year."},{"key":"C","text":"Google has made huge progress in autonomous driving in a short time."},{"key":"D","text":"Google has become a world leader in the field of autonomous driving."}],"answer":"C"},{"n":53,"stem":"What do we learn from the passage about creativity?","options":[{"key":"A","text":"It is rational."},{"key":"B","text":"It is predictable."},{"key":"C","text":"It is human specific."},{"key":"D","text":"It is yet to be emulated by AI."}],"answer":"D"},{"n":54,"stem":"What should schools help children do in the era of AI?","options":[{"key":"A","text":"Cultivate original thinking."},{"key":"B","text":"Learn to work independently."},{"key":"C","text":"Compete with smart machines."},{"key":"D","text":"Understand how AI works."}],"answer":"A"},{"n":55,"stem":"How can we humans justify our future existence?","options":[{"key":"A","text":"By constantly outsmarting computers."},{"key":"B","text":"By adopting a long-term perspective."},{"key":"C","text":"By rationally compromising with AI."},{"key":"D","text":"By providing value with our creativity."}],"answer":"D"}],"qnums":[51,52,53,54,55]}]},{"id":"2019_06_2","title":"2019.06 第2套","year":2019,"month":"06","setIndex":2,"sections":[{"id":"2019_06_2_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"The dream of personalised flight is still vivid in the minds of many inventors, some developing cycle-powered craft, others "},{"n":26},{"t":" money into jetpacks (喷气飞行背包). However, the flying car has always remained the "},{"n":27},{"t":" symbol of personal transport freedom.\n\nSeveral companies around the world have produced "},{"n":28},{"t":" that can drive on roads and fly. Airbus has a futuristic modular (组件式的) concept involving a passenger capsule that can be "},{"n":29},{"t":" from the road-going chassis (底盘) and picked up by a helicopter-type machine.\n\nBut all these concepts are massively expensive, require safety certification standards for road and air, need "},{"n":30},{"t":" controls, involve complex folding wings and propellers, and have to be flown from air-strips. So they are likely to remain rich people’s playthings rather than practical transport solutions for the masses.\n\n“A car that takes off from some London street and lands in another "},{"n":31},{"t":" street is unlikely to happen,” says Prof. Gray, a leading aeronautical engineer. “Sky taxis are much more likely.” But that won’t stop inventors from dreaming up new ways to fly and trying to persuade investors to back their sometimes "},{"n":32},{"t":" schemes.\n\nCivilian aviation is being disrupted, not by the age-old desires for speed, romanticism and "},{"n":33},{"t":", but by the pressing need to respond to a changing climate. New electric engines coupled with artificial intelligence and "},{"n":34},{"t":" systems will contribute to a more efficient, integrated transport system that is less polluting and less noisy. That may sound simple, but as Prof. Gray says, “When I travel somewhere I like this notion that when I finish my journey I feel better than when I started it. That’s completely at "},{"n":35},{"t":" with how I feel today.” Now that would be progress."}],"wordBank":[{"key":"A","word":"autonomous"},{"key":"B","word":"detached"},{"key":"C","word":"dual"},{"key":"D","word":"glamour"},{"key":"E","word":"imminent"},{"key":"F","word":"odds"},{"key":"G","word":"opposites"},{"key":"H","word":"outrageous"},{"key":"I","word":"pouring"},{"key":"J","word":"prototypes"},{"key":"K","word":"random"},{"key":"L","word":"repressing"},{"key":"M","word":"segmented"},{"key":"N","word":"spectrum"},{"key":"O","word":"ultimate"}],"answers":{"26":"I","27":"O","28":"J","29":"B","30":"C","31":"K","32":"H","33":"D","34":"A","35":"F"}},{"id":"2019_06_2_matching","kind":"matching","intro":"Companies Are Working with Consumers to Reduce Waste","paragraphs":[{"key":"A","text":"As consumers, we are very wasteful. Annually, the world generates 1.3 billion tons of solid waste. This is expected to go up to 2.2 billion by 2025. The developed countries are responsible for 44% of waste, and in the U.S. alone, the average person throws away their body weight in rubbish every month."},{"key":"B","text":"Conventional wisdom would seem to suggest that companies have no incentive to lengthen the life cycle of their products and reduce the revenue they would get from selling new goods. Yet, more and more businesses are thinking about how to reduce consumer waste. This is partly driven by the rising price of raw materials and metals. It is also partly due to both consumers and companies becoming more aware of the need to protect our environment."},{"key":"C","text":"When choosing what products to buy and which brands to buy from, more and more consumers are looking into sustainability. This is opposed to just price and performance they were concerned about in the past. In a survey of 54 of the world’s leading brands, almost all of them reported that consumers are showing increasing care about sustainable lifestyles. At the same time, surveys on consumers in the U.S. and the U. show that they also care about minimizing energy use and reducing waste."},{"key":"D","text":"For the most part, consumers control what happens to a product. But some companies are realizing that placing the burden of recycling entirely on the consumer is not an effective strategy, especially when tossing something away seems like the easiest and most convenient option."},{"key":"E","text":"Some retailers and manufacturers in the clothing, footwear, and electronics industries have launched environmental programs. They want to make their customers interested in preserving their products and preventing things that still have value from going to the garbage dump. By offering services to help expand the longevity of their products, they’re promising quality and durability to consumers, and receiving the reputational gains for being environmentally friendly."},{"key":"F","text":"For example, the Swedish jeans company Nudie Jeans offers free repair at twenty of their shops. Instead of discarding their old worn-out jeans, customers bring them in to be renewed. The company even provides mail-order repair kits and online videos, so that customers can learn how to fix a pair of jeans at home. Their philosophy is that extending the life of a pair of jeans is not only great for the environment, but allows the consumer to get more value out of their product. When customers do want to toss their pair, they can give them back to the store, which will repurpose and resell them. Another clothing company, Patagonia, a high-end outdoor clothing store, follows the same principle. It has partnered with DIY website i Fixit to teach consumers how to repair their clothing, such as waterproof outerwear, at home. The company also offers a repair program for their customers for a modest fee. Currently, Patagonia repairs about 40,000 garments a year in their Reno, Nevada, service center. According to the company’s CEO, Rose Marcario, this is about building a company that cares about the environment. At the same time, offering repair supports the perceived quality of its products."},{"key":"G","text":"In Brazil, the multinational corporation Adidas has been running a shoe-recycling program called “Sustainable Footprint” since 2012. Customers can bring shoes of any brand into an Adidas store to be shredded and turned into alternative fuels for energy creation instead of being burned as trash. They are used to fuel cement ovens. To motivate visitors to bring in more old shoes, Adidas Brazil promotes the program in stores by showing videos to educate customers, and it even offers a discount each time a customer brings in an old pair of shoes. This boosts the reputation and image of Adidas by making people more aware of the company’s values."},{"key":"H","text":"Enormous opportunities also lie with e-waste. It is estimated that in 2014 the world produced some 42 million metric tons of e-waste (discarded electrical and electronic equipment and its parts) with North America and Europe accounting for 8 and 12 million metric tons respectively. The materials from e-waste include iron, copper, gold, silver, and aluminum materials that could be reused, resold, salvaged, or recycled. Together, the value of these metals is estimated to be about $52 billion. Electronics giants like Best Buy and Samsung have provided e-waste take-back programs over the past few years, which aim to refurbish (翻新) old electronic components and parts into new products."},{"key":"I","text":"For other companies interested in reducing waste, helping the environment, and providing the sustainable lifestyles that consumers seek, here are some first steps for building a relationship with customers that focuses on recycling and restoring value to products."},{"key":"J","text":"Find partners. If you are a manufacturer who relies on outside distributors, then retailers are the ideal partner for collecting old products. Power tool maker De Walt partners with companies, such as Lowes and Napa Auto Parts, to collect old tools at their stores for recycling. The partnership benefits both sides by allowing unconventional partners (for example, two companies from two different industries) to work together on a specific aspect of the value chain, like, in this example, an engine firm with an accessory one."},{"key":"K","text":"Create incentives. Environmental conscientiousness isn’t always enough to make customers recycle old goods. For instance, De Walt discovered that many contractors were holding on to their old tools, even if they no longer worked, because they were expensive purchases and it was hard to justify bringing them in to recycle. By offering instant discounts worth as much as $100, De Walt launched a trade-in program to encourage people to bring back tools. As a result, De Walt now reuses those materials to create new products."},{"key":"L","text":"Start with a trial program, and expect to change the details as you go. Any take-back program will likely change over time, depending on what works for your customers and company goals. Maybe you see low customer participation at first, or conversely, so much success that the cost of recycling becomes too high. Best Buy, for instance, has been bearing the lion’s share of e-waste volume since two of its largest competitors, Amazon and Wal-mart, do not have their own recycling programs. Since the launch of its program, Best Buy changed its policy to add a $25 fee for recycling old televisions in order to keep the program going."},{"key":"M","text":"Build a culture of collective values with customers. A stronger relationship between the retailer/producer and the consumer isn’t just about financial incentives. By creating more awareness around your efforts to reduce waste, and by developing a culture of responsibility, repair, and reuse, you can build customer loyalty based on shared values and responsibilities."},{"key":"N","text":"These examples are just the tip of the iceberg, but they demonstrate how helping customers get more use of their materials can transform value chains and operations. Reducing waste by incorporating used materials into production can cut costs and decrease the price of procurement (采购): less to be procured from the outside and more to be re-utilized from the inside."},{"key":"O","text":"Companies play a big role in creating a circular economy, in which value is generating less from extracting new resources and more from getting better use out of the resources we already have--but they must also get customers engaged in the process."}],"statements":[{"n":36,"text":"Some companies believe that products’ prolonged lifespan benefits both the environment and customers."},{"n":37,"text":"A survey shows shoppers today are getting more concerned about energy conservation and environmental protection when deciding what to buy."},{"n":38,"text":"Companies can build customer loyalty by creating a positive culture of environmental awareness."},{"n":39,"text":"When companies launch environmental programs, they will have their brand reputation enhanced."},{"n":40,"text":"One multinational company offers discounts to customers who bring in old footwear to be used as fuel."},{"n":41,"text":"Recycling used products can help manufacturers reduce production costs."},{"n":42,"text":"Electronic products contain valuable metals that could be recovered."},{"n":43,"text":"It seems commonly believed that companies are not motivated to prolong their products’ lifespan."},{"n":44,"text":"It is advisable for companies to partner with each other in product recycling."},{"n":45,"text":"Some businesses have begun to realize it may not be effective to let consumers take full responsibility for recycling."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"F","37":"C","38":"M","39":"E","40":"G","41":"N","42":"H","43":"B","44":"J","45":"D"}},{"id":"2019_06_2_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nEffective Friday, Screen Actors Guild-American Federation of Television and Radio Artists (SAG-AFTRA) has declared a strike against 11 video game publishers over games that went into production after Feb. 17, 2015. The companies include some of the heavyweights of the industry, like Electronic Arts Productions, Insomniac Games, Activision and Disney.\n\nThe strike comes in light of an unsuccessful 19 months of negotiations after the existing labor contract known as the Interactive Media Agreement expired in late 2014. overall, the strike is an effort to provide more secondary compensation along with other concerns, such as transparency upon hiring talent and on-set (制作中) safety precautions.\n\nThe video gaming industry has ballooned in recent years. The Los Angeles Times reports that the industry is in the midst of an intense increase in cash flow. In 2015, gaming produced $23.5 billion in domestic revenue.\n\nBut SAG-AFTRA says voice actors don’t receive residuals (追加酬金) for their gaming work. Instead, they receive a fixed rate, which is typically about $825 for a standard four-hour vocal session. So the voice actors are pushing for the idea of secondary compensation—a performance bonus every time a game sells 2 million copies or downloads, or reaches 2 million subscribers, with a cap at 8 million.\n\n“It’s a very small number of games that would trigger this secondary compensation issue,”said voice actor Crispin Freeman, who’s a member of the union’s negotiating committee. “This is an important aspect of what it means to be a freelance (从事自由职业的) performer, who isn’t regularly employed every single day working on projects.”\n\nAnother major complaint from the actors is the secrecy of the industry. “I can’t imagine if there’s any other acting job in the world where you don’t know what show you’re in, when you’re hired,” says voice actor Keythe Farley, who chairs the SAG-AFTRA negotiating committee.\n\n“And yet that happens every day in the video game world,” Farley told reporters during a press conference Friday. “I was a main character in Fallout 4, a character by the name of Kellogg, and I never knew that I was doing vocal recording for that game throughout the year and a half.”\n\nScott Witlin, the lawyer representing the video game companies, says voice actors “represent less than one tenth of 1 percent of the work that goes into making a video game.” So “even though they’re the top craftsmen in their field,” Witlin says, “if we pay them under a vastly different system than the people who do the 99.9 percent of the work, that’s going to create far more problems for the video game companies.”","questions":[{"n":46,"stem":"Why did SAG-AFTRA declare a strike against some video game publishers?","options":[{"key":"A","text":"The labor contract between them had been violated."},{"key":"B","text":"Its appeal to renegotiate the contract had been rejected."},{"key":"C","text":"It had been cheated repeatedly in the 19 months of talks."},{"key":"D","text":"The negotiations between them had broken down."}],"answer":"D"},{"n":47,"stem":"What do we learn from the passage about the video gaming industry?","options":[{"key":"A","text":"It has reaped huge profits in recent years."},{"key":"B","text":"It has become more open and transparent."},{"key":"C","text":"It has attracted many famous voice actors."},{"key":"D","text":"It has invested a lot in its domestic market."}],"answer":"A"},{"n":48,"stem":"What are the voice actors demanding?","options":[{"key":"A","text":"More regular employment."},{"key":"B","text":"A non-discriminatory contract."},{"key":"C","text":"Extra pay based on sales revenues."},{"key":"D","text":"A limit on the maximum work hours."}],"answer":"C"},{"n":49,"stem":"What does Keythe Farley say about voice actors?","options":[{"key":"A","text":"They are kept in the dark about many details of their job."},{"key":"B","text":"They are discriminated against in the gaming industry."},{"key":"C","text":"They are not paid on a regular basis."},{"key":"D","text":"They are not employed full-time."}],"answer":"A"},{"n":50,"stem":"What is the argument of lawyer Scott Witlin?","options":[{"key":"A","text":"Voice actors should have a pay raise if they prove to be top craftsmen."},{"key":"B","text":"Changing the pay system would cause the industry more problems."},{"key":"C","text":"Voice actors are mere craftsmen, not professional performers."},{"key":"D","text":"Paying voice actors on an hourly basis is in line with the law."}],"answer":"B"}],"qnums":[46,47,48,49,50]},{"id":"2019_06_2_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nOfficials at the White House announced a new space policy focused on managing the increasing number of satellites that companies and governments are launching into space. Space Policy Directive-3 lays out general guidelines for the United States to mitigate (缓解) the effects of space debris and track and manage traffic in space.\n\nThis policy sets the stage for the Department of Commerce to take over the management of traffic in space. The department will make sure that newly launched satellites don’t use radio frequencies that would interfere with existing satellites, and schedule when such new satellites can be launched. This only applies to American space activities, but the hope is that it will help standardize a set of norms in the dawning commercial spaceflight industry throughout the world.\n\nSpace, especially the space directly around our planet, is getting more crowded as more governments and companies launch satellites. One impetus for the policy is that companies are already starting to build massive constellations ( 星 座 ), comprising hundreds or thousands of satellites with many moving parts among them. With so much stuff in space, and a limited are a around our planet, the government wants to reduce the chances of a collision. Two or more satellites slamming into each other could create many more out-of-control bits that would pose even more hazards to the growing collection of satellites in space.\n\nAnd it’s not like this hasn’t happened before. In 2009 an old Russian craft slammed into a communications satellite, creating a cloud of hundreds of pieces of debris and putting other hardware at risk. Journalist Sarah Scoles reports that NASA currently tracks about 24,000 objects in space, and in 2016 the Air Force had to issue 3,995,874 warnings to satellite owners alerting them to a potential nearby threat from another satellite or bit of debris.\n\nThat’s why this new policy also includes directions to update the current U.S. Government Orbital Debris Mitigation Standard Practices, which already require any entity that launches a satellite or spacecraft to vigorously analyze the likelihood that any of their actions, from an unexpected failure or normal operations, will create more space debris. It includes accounting for any piece of debris they plan to release over 5mm that might stay in orbit for 25 years or more. It might seem surprising to think about an item staying in space for that long, but the oldest satellite still in orbit-Vanguard 1-turned 60 in 2018.\n\nAgencies and companies throughout the world are working on developing technology that would dispose of or capture space debris before it causes serious damage. But for now, the U.S. government is more focused on preventing new debris from forming than taking the trash out of orbit.","questions":[{"n":51,"stem":"What is the purpose of the new U.S. space policy?","options":[{"key":"A","text":"To lay out general guidelines for space exploration."},{"key":"B","text":"To encourage companies to join in space programs."},{"key":"C","text":"To make the best use of satellites in space."},{"key":"D","text":"To improve traffic conditions in space."}],"answer":"D"},{"n":52,"stem":"What is the Department of Commerce expected to do under the new policy?","options":[{"key":"A","text":"Reduce debris in space."},{"key":"B","text":"Monitor satellite operations."},{"key":"C","text":"Regulate the launching of new satellites."},{"key":"D","text":"Update satellite communications technology."}],"answer":"C"},{"n":53,"stem":"What does the U.S. government hope to do with the new space policy?","options":[{"key":"A","text":"Set international standards for the space flight industry."},{"key":"B","text":"Monopolize space industry by developing a set of norms."},{"key":"C","text":"Facilitate commercial space flights throughout the world."},{"key":"D","text":"Promote international collaboration in space exploration."}],"answer":"A"},{"n":54,"stem":"What is a space vehicle launching entity required to do according to the current U.S. Government Orbital Debris Mitigation Standard Practices?","options":[{"key":"A","text":"Give an estimate of how long its debris will stay in space."},{"key":"B","text":"Account for the debris it has released into space at any time."},{"key":"C","text":"Provide a detailed plan for managing the space debris it creates."},{"key":"D","text":"Make a thorough analysis of any possible addition to space debris."}],"answer":"D"},{"n":55,"stem":"What are space agencies and companies aiming to do at present?","options":[{"key":"A","text":"Recycle used space vehicles before they turn into debris."},{"key":"B","text":"Develop technology to address the space debris problem."},{"key":"C","text":"Limit the amount of debris entering space."},{"key":"D","text":"Cooperate closely to retrieve space debris."}],"answer":"B"}],"qnums":[51,52,53,54,55]}]},{"id":"2019_06_1","title":"2019.06 第1套","year":2019,"month":"06","setIndex":1,"sections":[{"id":"2019_06_1_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"Pasta is no longer off the menu, after a new review of studies suggested that the carbohydrate can form part of a healthy diet, and even help people lose weight. For years, nutritionists have recommended that pasta be kept to a "},{"n":26},{"t":", to cut calories, prevent fat build-up and stop blood sugar "},{"n":27},{"t":" up.\n\nThe low-carbohydrate food movement gave birth to such diets as the Atkins, Paleo and Keto, which advised swapping foods like bread, pasta and potatoes for vegetables, fish and meat. More recently the trend of swapping spaghetti for vegetables has been "},{"n":28},{"t":" by clean-eating experts.\n\nBut now a "},{"n":29},{"t":" review and analysis of "},{"n":30},{"t":" studies by Canadian researchers found that not only does pasta not cause weight gain, but three meals a week can help people drop more than half a kilogram over four months. The reviewers found that pasta had been unfairly demonized (妖魔化) because it had been 30 in with other, more ft-promoting carbohydrates.\n\n“The study found that pasta didn’t "},{"n":31},{"t":" to weight gain or increase in body fat,” said lead author Dr. John Sievenpiper. “In "},{"n":32},{"t":" the evidence, we can now say with some confidence that pasta does not have an "},{"n":33},{"t":" effect on body weigh outcomes when it is consumed as part of a healthy dietary pattern.” In fact, analysis actually showed a small weigh loss "},{"n":34},{"t":" to concerns. Perhaps pasta can be part of a healthy diet.\n\nThose involved in the "},{"n":35},{"t":" trials on average ate 3.3 servings of pasta a week instead of other carbohydrates, one serving equaling around half a cup. They lost around half a kilogram over an average follow-up of 12 weeks."}],"wordBank":[{"key":"A","word":"adverse"},{"key":"B","word":"championed"},{"key":"C","word":"clinical"},{"key":"D","word":"contrary"},{"key":"E","word":"contribute"},{"key":"F","word":"intimate"},{"key":"G","word":"lumped"},{"key":"H","word":"magnified"},{"key":"I","word":"minimum"},{"key":"J","word":"radiating"},{"key":"K","word":"ration"},{"key":"L","word":"shooting"},{"key":"M","word":"subscribe"},{"key":"N","word":"systematic"},{"key":"O","word":"weighing"}],"answers":{"26":"I","27":"L","28":"B","29":"N","30":"G","31":"E","32":"O","33":"A","34":"D","35":"C"}},{"id":"2019_06_1_matching","kind":"matching","intro":"The Best Retailers Combine Bricks and Clicks","paragraphs":[{"key":"A","text":"Retail profits are falling sharply. Stores are closing. Malls are emptying. The depressing stories just keep coming. Reading the earnings announcements of large retail stores like Macy’s, Nordstrom, and Target is about as uplifting as a tour of an intensive care unit. The interact is apparently taking down yet another industry. Brick and mortar stores (实体店) seem to be going the way of the yellow pages. Sure enough, the Census Bureau just released data showing that online retail sales surged 15.2 percent between the first quarter of 2015 and the first quarter of 2016."},{"key":"B","text":"But before you dump all of your retail stocks, there are more facts you should consider. Looking only at that 15.2 percent “surge” would be misleading. It was an increase that was on a small base of 6.9 percent. Even when a tiny number grows by a large percentage terms, it is often still tiny."},{"key":"C","text":"More than 20 years after the internet was opened to commerce, the Census Bureau tells us that brick and mortar sales accounted for 92.3 percent of retail sales in the first quarter of 2016. Their data show that only 0.8 percent of retail sales shifted from offline to online between the beginning of 2015 and 2016."},{"key":"D","text":"So, despite all the talk about drone (无人机) deliveries to your doorstep, all the retail executives expressing anxiety over consumers going online, and even a Presidential candidate exclaiming that Amazon has a “huge antitrust problem,” the Census data suggest that physical retail is thriving. Of course, the closed stores, depressed executives, and sinking stocks suggest otherwise. What’s the real story?"},{"key":"E","text":"Many firms operating brick and mortar stores are in trouble. The retail industry is getting reinvented, as we describe in our new book Matchmakers. It’s standing in the Path of what Schumpeter called a gale (大风) of creative destruction. That storm has been brewing for some time, and as it has reached gale force, most large retailers are searching for a response. As the CFO of Macy’s put it recently, “We’re frankly scratching our heads.”"},{"key":"F","text":"But it’s not happening as experts predicted. In the peak of the dot. com bubble, brick and mortar retail was one of those industries the internet was going to kill-and quickly. The dot. com bust discredited most predictions of that sort and in the years that followed, conventional retailers’ confidence in the future increased as Census continued to report weak online sales. And then the gale hit."},{"key":"G","text":"It is becoming increasingly clear that retail reinvention isn’t a simple battle to the death between bricks and clicks. It is about devising retail models that work for people who are making increasing use of a growing array of internet-connected tools to change how they search, shop, and buy. Creative retailers are using the new technologies to innovate just about everything stores do from managing inventory, to marketing, to getting paid."},{"key":"H","text":"More than drones dropping a new supply of underwear on your doorstep, Apple’s massively successful brick-and-mortar-and-glass retail stores and Amazon’s small steps in the same direction are what should keep old-fashioned retailers awake at night. Not to mention the large number of creative new retailers, like Bonobos, that are blending online and offline experiences in creative ways."},{"key":"I","text":"Retail reinvention is not a simple process, and it’s also not happening on what used to be called “Internet Time.” Some internet-driven changes have happened quickly, of course. Craigslist quickly overtook newspaper classified ads and turned newspaper economics upside down. But many widely anticipated changes weren’t quick, and some haven’t really started. With the benefit of hindsight (后见之明), it looks like the interact will transform the economy at something like the pace of other great inventions like electricity. B2B commerce, for example, didn’t move mainly online by 2005 as many had predicted in 2000, nor even by 2016, but that doesn’t mean it won’t do so over the next few decades."},{"key":"J","text":"But the gale is still blowing. The sudden decline in foot traffic in recent years, even though it hasn’t been accompanied by a massive decline in physical sales, is a critical warning. People can shop more efficiently online and therefore don’t need to go to as many stores to find what they want. There’s a surplus of physical shopping space for the crowds, which is one reason why stores are downsizing and closing."},{"key":"K","text":"The rise of the mobile phone has recently added a new level of complexity to the process of retail reinvention. Even five years ago most people faced a choice. Sit at your computer, probably at home or at the office, search and browse, and buy. Or head out to the mall, or Main Street, look and shop, and buy. Now, just about everyone has a smartphone, connected to the internet almost everywhere almost all the time. Even when a retailer gets a customer to walk in the store, she can easily see if there’s a better deal online or at another store nearby."},{"key":"L","text":"So far, the main thing many large retailers have done in response to all this is to open online stores, so people will come to them directly rather than to Amazon and its smaller online rivals. Many are having the same problem that newspapers have. Even if they get online traffic, they struggle to make enough money online to compensate for what they are losing offline."},{"key":"M","text":"A few seem to be making this work. Among large traditional retailers, Walmart recently reported the best results, leading its stock price to surge, while Macy’s, Target, and Nordstrom’s dropped. Yet Walmart’s year-over-year online sales only grew 7 percent, leading its CEO to lament (哀叹), “Growth here is too slow.” Part of the problem is that almost two decades after Amazon filed the one. Click patent, the online retail shopping and buying experience is filled with frictions. A recent study graded more than 600 internet retailers on how easy it was for consumers to shop, buy, and pay. Almost half of the sites didn’t get a passing grade and only 18 percent got an A or N) The turmoil on the ground in physical retail is hard to square with the Census data. Unfortunately, part of the explanation is that the Census retail data are unreliable. Our deep 100k into those data and their preparation revealed serious problems. It seems likely that Census simply misclassifies a large chunk of online sales. It is certain that the Census procedures, which lump the online sales of major traditional retailers like Walmart with “non-store retailers” 1ike food trucks can mask major changes in individual retail categories. The bureau could easily present their data in more useful ways. But they have chosen not to."},{"key":"O","text":"Despite the turmoil, brick and mortar won’t disappear any time soon. The big questions are which, if any, of the large traditional retailers will still be on the scene in a decade or two because they have successfully reinvented themselves, which new players will operate busy stores on Main Streets and maybe even in shopping malls, and how the shopping and buying experience will have changed in each retail category. Investors shouldn’t write off brick and mortar. Whether they should bet on the traditional players who run those stores now is another matter."}],"statements":[{"n":36,"text":"Although online retailing has existed for some twenty years, nearly half of the internet retailers still fail to receive satisfactory feedback from consumers, according to a recent survey."},{"n":37,"text":"Innovative retailers integrate internet technologies with conventional retailing to create new retail models."},{"n":38,"text":"Despite what the Census data suggest, the value of physical retail’s stocks has been dropping."},{"n":39,"text":"Innovative—driven changes in the retail industry didn’t take place as quickly as widely anticipated."},{"n":40,"text":"Statistics indicate that brick and mortar sales still made up the lion’s share of the retail business."},{"n":41,"text":"Companies that successfully combine online and offline business models may prove to be a big concern for traditional retailers."},{"n":42,"text":"Brick and mortar retailers’ faith in their business was strengthened when the dot com bubble burst."},{"n":43,"text":"Despite the tremendous challenges from online retailing, traditional retailing will be here to stay for quite some time."},{"n":44,"text":"With the rise of online commerce, physical retail stores are likely to suffer the same fate as the yellow pages."},{"n":45,"text":"The wide use of smartphones has made it more complex for traditional retailers to reinvent their business."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"M","37":"G","38":"D","39":"I","40":"C","41":"H","42":"F","43":"O","44":"A","45":"K"}},{"id":"2019_06_1_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nProfessor Stephen Hawking has warned that the creation of powerful artificial intelligence (AI) will be “either the best, or the worst thing, ever to happen to humanity”, and praised the creation of an academic institute dedicated to researching the future of intelligence as “ crucial to the future of our civilisation and our species”.\n\nHawking was speaking at the opening of the Leverhulme Centre for the Future of Intelligence (LCFI) at Cambridge University, a multi-disciplinary institute that will attempt to tackle some of the open-ended questions raised by the rapid pace of development in AI research. “We spend a great deal of time study in history,” Hawking said, “which, let’s face it, is mostly the history of stupidity. So it’s a welcome change that people are studying instead the future of intelligence.”\n\nWhile the world-renowned physicist has often been cautious about AI, raising concerns that humanity could be the architect of its own destruction if it creates a super-intelligence with a will of its own, he was also quick to highlight the positives that AI research can bring. “The potential benefits of creating intelligence are huge,” he said. “We cannot predict what we might achieve when our own minds are amplified by AI. Perhaps with the tools of this new technological revolution, we will be able to undo some of the damage done to the natural world by the last one —industrialisation. And surely we will aim to finally eradicate disease and poverty. And every aspect of our lives will be transformed. In short, success in creating AI could be the biggest event in the history of our civilisation.”\n\nHuw Price, the centre’s academic director and the Bertrand Russell professor of philosophy at Cambridge University, where Hawking is also an academic, said that the centre came about partially as a result of the university’s Centre for Existential Risk. That institute examined a wider range of potential problems for humanity, while the LCFI has a narrow focus.\n\nAI pioneer Margaret Boden, professor of cognitive science at the University of Sussex, praised the progress of such discussions. As recently as 2009, she said, the topic wasn’t taken seriously, even among AI researchers. “AI is hugely exciting,” she said, “but it has limitations, which present grave dangers given uncritical use.”\n\nThe academic community is not alone in warning about the potential dangers of AI as well as the potential benefits. A number of pioneers from the technology industry, most famously the entrepreneur Elon Musk, have also expressed their concerns about the damage that a super-intelligent AI could do to humanity.","questions":[{"n":46,"stem":"What did Stephen Hawking think of artificial intelligence?","options":[{"key":"A","text":"It would be vital to the progress of human civilisation."},{"key":"B","text":"It might be a blessing or a disaster in the making."},{"key":"C","text":"It might present challenges as well as opportunities."},{"key":"D","text":"It would be a significant expansion of human intelligence."}],"answer":"B"},{"n":47,"stem":"What did Hawking say about the creation of the LCFI?","options":[{"key":"A","text":"It would accelerate the progress of AI research."},{"key":"B","text":"It would mark a step forward in the AI industry."},{"key":"C","text":"It was extremely important to the destiny of humankind."},{"key":"D","text":"It was an achievement of multi-disciplinary collaboration."}],"answer":"C"},{"n":48,"stem":"What did Hawking say was a welcome change in AI research?","options":[{"key":"A","text":"The shift of research focus from the past to the future."},{"key":"B","text":"The shift of research from theory to implementation."},{"key":"C","text":"The greater emphasis on the negative impact of AI."},{"key":"D","text":"The increasing awareness of mankind’s past stupidity."}],"answer":"A"},{"n":49,"stem":"What concerns did Hawking raise about AI?","options":[{"key":"A","text":"It may exceed human intelligence sooner or later."},{"key":"B","text":"It may ultimately over-amplify the human mind."},{"key":"C","text":"Super-intelligence may cause its own destruction."},{"key":"D","text":"Super-intelligence may eventually ruin mankind."}],"answer":"D"},{"n":50,"stem":"What do we learn about some entrepreneurs from the technology industry?","options":[{"key":"A","text":"They are much influenced by the academic community."},{"key":"B","text":"They are most likely to benefit from AI development."},{"key":"C","text":"They share the same concerns about AI as academics."},{"key":"D","text":"They believe they can keep AI under human control."}],"answer":"C"}],"qnums":[46,47,48,49,50]},{"id":"2019_06_1_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage.\n\nThe market for products designed specifically for older adults could reach $30 billion by next year, and startups (初创公司) want in on the action. What they sometimes lack is feedback from the people who they hope will use their products. So Brookdale, the country’s largest owner of retirement communities, has been inviting a few select entrepreneurs just to move in for a few days, show off their products and hear what the residents have to say.\n\nThat’s what brought Dayle Rodriguez, 28, all the way from England to the dining room of Brookdale South Bay in Torrance, California. Rodriguez is the community and marketing manager for a company called Sentab. The startup’s product, SentabTV, enables older adults who may not be comfortable with computers to access email, video chat and social media using just their televisions and a remote control.\n\n“It’s nothing new, it’s nothing too complicated and it’s natural because lots of people haveTV remotes,” says Rodriguez.\n\nBut none of that is the topic of conversation in the Brookdale dining room. Instead, Rodriguez solicits residents’ advice on what he should get on his cheeseburger and how he should spend the afternoon. Playing cards was on the agenda, as well as learning to play mahjong (麻将).\n\nRodriguez says it’s important that residents here don’t feel like he’s selling them something. “I’ve had more feedback in a passive approach,” he says. “Playing pool, playing cards, having dinner, having lunch,” all work better “than going through a survey of questions. When they get to know me and to trust me, knowing for sure I’m not selling them something—there’ll be more honest feedback from them.”\n\nRodriguez is just the seventh entrepreneur to move into one of Brookdale’s 1,100 senior living communities. Other new products in the program have included a kind of full-body blow dryer and specially designed clothing that allows people with disabilities to dress and undress themselves.\n\nMary Lou Busch, 93, agreed to try the Sentab system. She tells Rodriguez that it might be good for someone, but not for her. “I have the computer and Face Time, which I talk with my family on, ”she explains. She also has an i Pad and a smartphone. “So I do pretty much everything I need to do.”\n\nTo be fair, if Rodriguez had wanted feedback from some more technophobic (害怕技术的) seniors, he might have ended up in the wrong Brookdale community. This one is located in the heart of Southern California’s aerospace corridor. Many residents have backgrounds in engineering, business and academic circles.\n\nBut Rodriguez says he’s still learning something important by moving into this Brookdale community: “People are more tech-proficient than we thought.”\n\nAnd besides, where else would he learn to play mahjong?","questions":[{"n":51,"stem":"What does the passage say about the startups?","options":[{"key":"A","text":"They never lose time in upgrading products for seniors."},{"key":"B","text":"They want to have a share of the seniors’ goods market."},{"key":"C","text":"They invite seniors to their companies to try their products."},{"key":"D","text":"They try to profit from promoting digital products to seniors."}],"answer":"B"},{"n":52,"stem":"Some entrepreneurs have been invited to Brookdale to","options":[{"key":"A","text":"have an interview with potential customers"},{"key":"B","text":"conduct a survey of retirement communities"},{"key":"C","text":"collect residents’ feedback on their products"},{"key":"D","text":"show senior residents how to use IT products"}],"answer":"C"},{"n":53,"stem":"What do we know about SentabTV?","options":[{"key":"A","text":"It is a TV program catering to the interest of the elderly."},{"key":"B","text":"It is a digital TV which enjoys popularity among seniors."},{"key":"C","text":"It is a TV specially designed for seniors to view programs."},{"key":"D","text":"It is a communication system via TV instead of a computer."}],"answer":"D"},{"n":54,"stem":"What does Rodriguez say is important in promoting products?","options":[{"key":"A","text":"Winning trust from prospective customers."},{"key":"B","text":"Knowing the likes and dislikes of customers."},{"key":"C","text":"Demonstrating their superiority on the spot."},{"key":"D","text":"Responding promptly to customer feedback."}],"answer":"A"},{"n":55,"stem":"What do we learn about the seniors in the Brookdale community?","options":[{"key":"A","text":"Most of them are interested in using the Sentab."},{"key":"B","text":"They are quite at ease with high-tech products."},{"key":"C","text":"They have much in common with seniors elsewhere."},{"key":"D","text":"Most of them enjoy a longer life than average people."}],"answer":"B"}],"qnums":[51,52,53,54,55]}]},{"id":"2018_12_3","title":"2018.12 第3套","year":2018,"month":"12","setIndex":3,"sections":[{"id":"2018_12_3_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"In what’s probably the craziest headline I’ve ever written, I’ve reported that  "},{"n":26},{"t":"  in livestock protection are happening with scientists painting eyes on the butts of cows. The experiment is based upon the idea that farmers who’re protecting their herd from lions would shoot and kill lions in an effort to protect their livestock. While this makes a lot of sense, it results in many lion deaths that  "},{"n":27},{"t":"  would have been unnecessary. Researchers in Australia have been  "},{"n":28},{"t":"  and testing a method of trickery to make lions think they are being watched by the painted eyes on cow butts.\n\nThis idea is based on the principle that lions and other  "},{"n":29},{"t":"  are far less likely to attack when they feel they are being watched. As conservation areas become smaller, lions are increasingly coming into contact with human populations, which are expanding to the  "},{"n":30},{"t":"  of these protected areas.\n\nEfforts like painting eyes on cow butts may seem crazy at first, but they could make actual headway in the fight for conservation. “If the method works, it could provide farmers in Botswana—and  "},{"n":31},{"t":"  —with a low-cost, sustainable tool to protect their livestock, and a way to keep lions safe from being killed.”\n\nLions are  "},{"n":32},{"t":"  ambush（埋伏）hunters, so when they feel their prey has  "},{"n":33},{"t":"  them, they usually give up on the hunt. Researchers are  "},{"n":34},{"t":"  testing their idea on a select herd of cattle. They have painted half of the cows with eyes and left the other half as normal. Through satellite tracking of both the herd and the lions in the are a, they will be able to  "},{"n":35},{"t":"  if their psychological trickery will work to help keep farmers from shooting lions."}],"wordBank":[{"key":"A","word":"advances"},{"key":"B","word":"boundaries"},{"key":"C","word":"challenging"},{"key":"D","word":"currently"},{"key":"E","word":"determine"},{"key":"F","word":"devising"},{"key":"G","word":"elsewhere"},{"key":"H","word":"nevertheless"},{"key":"I","word":"otherwise"},{"key":"J","word":"predators"},{"key":"K","word":"primarily"},{"key":"L","word":"retorted"},{"key":"M","word":"spotted"},{"key":"N","word":"testimonies"},{"key":"O","word":"wrestle"}],"answers":{"26":"A","27":"I","28":"F","29":"J","30":"B","31":"G","32":"K","33":"M","34":"D","35":"E"}},{"id":"2018_12_3_matching","kind":"matching","intro":"Resilience Is About How You Recharge, Not How You Endure","paragraphs":[{"key":"A","text":"As constant travelers and parents of a 2-year-old, we sometimes fantasize about how much work we can do when one of us gets on a plane, undistracted by phones, friends, or movies. We race to get all our ground work done: packing, going through security, doing a last-minute work call, calling each other, then boarding the plane. Then, when we try to have that amazing work session in flight, we get nothing done. Even worse, after refreshing our email or reading the same studies over and over, we are too exhausted when we land to soldier on with（继续处理）the emails that have inevitably still piled up."},{"key":"B","text":"Why should flying deplete us? We’re just sitting there doing nothing. Why can’t we be tougher, more resilient（有复原力的）and determined in our work so we can accomplish all of the goals we set for ourselves? Based on our current research, we have come to realize that the problem is not our hectic schedule or the plane travel itself; the problem comes from a misconception of what it means to be resilient, and the resulting impact of overworking."},{"key":"C","text":"We often take a militaristic, “tough” approach to resilience and determination like a Marine pulling himself through the mud, a boxer going one more round, or a football player picking himself up off the ground for one more play. We believe that the longer we tough it out, the tougher we are, and therefore the more successful we will be. However, this entire conception is scientifically inaccurate."},{"key":"D","text":"The very lack of a recovery period is dramatically holding back our collective ability to be resilient and successful. Research has found that there is a direct correlation between lack of recovery and increased incidence of health and safety problems. And lack of recovery—whether by disrupting sleep with thoughts of work or having continuous cognitive arousal by watching our phones—is costing our companies $62 billion a year in lost productivity."},{"key":"E","text":"And just because work stops, it doesn’t mean we are recovering. We “stop” work sometimes at 5 pm, but then we spend the night wrestling with solutions to work problems, talking about our work over dinner, and falling asleep thinking about how much work we’ll do tomorrow. In a study just released, researchers from Norway found that 7.8% of Norwegians have become workaholics（工作狂）. The scientists cite a definition of “workaholism” as “being overly concerned about work, driven by an uncontrollable work motivation, and investing so much time and effort in work that it impairs other important life areas.”"},{"key":"F","text":"We believe that the number of people who fit that definition includes the majority of American workers, which prompted us to begin a study of workaholism in the U.S.. Our study will use a large corporate dataset from a major medical company to examine how technology extends our working hours and thus interferes with necessary cognitive recovery, resulting in huge health care costs and turnover costs for employers."},{"key":"G","text":"The misconception of resilience is often bred from an early age. Parents trying to teach their children resilience might celebrate a high school student staying up until 3 am to finish a science fair project. What a distortion of resilience! A resilient child is a well-rested one. When an exhausted student goes to school, he risks hurting everyone on the road with his impaired driving; he doesn’t have the cognitive resources to do well on his English test; he has lower self-control with his friends; and at home, he is moody with his parents. Overwork and exhaustion are the opposite of resilience and the bad habits we acquire when we’re young only magnify when we hit the workforce."},{"key":"H","text":"As Jim Loehr and Tony Schwartz have written, if you have too much time in the performance zone, you need more time in the recovery zone, otherwise you risk burnout. Gathering your resources to “try hard” requires burning energy in order to overcome your currently low arousal level. It also worsens exhaustion. Thus the more imbalanced we become due to overworking, the more value there is in activities that allow us to return to a state of balance. The value of a recovery period rises in proportion to the amount of work required of us."},{"key":"I","text":"So how do we recover and build resilience? Most people assume that if you stop doing a task like answering emails or writing a paper, your brain will naturally recover, so that when you start again later in the day or the next morning, you’ll have your energy back. But surely everyone reading this has had times when you lie in bed for hours, unable to fall asleep because your brain is thinking about work. If you lie in bed for eight hours, you may have rested, but you can still feel exhausted the next day. That’s because rest and recovery are not the same thing."},{"key":"J","text":"If you’re trying to build resilience at work, you need adequate internal and external recovery periods. As researchers Zijlstra, Cropley and Rydstedt write in their 2014 paper: “Internal recovery refers to the shorter periods of relaxation that take place within the frames of the work day or the work setting in the form of short scheduled or unscheduled breaks, by shifting attention or changing to other work tasks when the mental or physical resources required for the initial task are temporarily depleted or exhausted. External recovery refers to actions that take place outside of work—e.g. in the free time between the work days, and during weekends, holidays or vacations.” If after work you lie around on your bed and get irritated by political commentary on your phone or get stressed thinking about decisions about how to renovate your home, your brain has not received a break from high mental arousal states. Our brains need a rest as much as our bodies do."},{"key":"K","text":"If you really want to build resilience, you can start by strategically stopping. Give yourself the resources to be tough by creating internal and external recovery periods. Amy Blankson describes how to strategically stop during the day by using technology to control overworking. She suggests downloading the Instant or Moment apps to see how many times you turn on your phone each day. You can also use apps like Offtime or Unplugged to create tech free zones by strategically scheduling automatic airplane modes. The average person turns on their phone 150 times every day. If every distraction took only 1 minute, that would account for 2.5 hours a day."},{"key":"L","text":"In addition, you can take a cognitive break every 90 minutes to charge your batteries. Try to not have lunch at your desk, but instead spend time outside or with your friends—not talking about work. Take all of your paid time off, which not only gives you recovery periods, but raises your productivity and likelihood of promotion."},{"key":"M","text":"As for us, we’ve started using our plane time as a work-free zone, and thus time to dip into the recovery phase. The results have been fantastic. We are usually tired already by the time we get on a plane, and the crowded space and unstable internet connection make work more challenging. Now, instead of swimming upstream, we relax, sleep, watch movies, or listen to music. And when we get off the plane, instead of being depleted, we feel recovered and ready to return to the performance zone."}],"statements":[{"n":36,"text":"It has been found that inadequate recovery often leads to poor health and accidents."},{"n":37,"text":"Mental relaxation is much needed, just as physical relaxation is."},{"n":38,"text":"Adequate rest not only helps one recover, but also increases one’s work efficiency."},{"n":39,"text":"The author always has a hectic time before taking a flight."},{"n":40,"text":"Recovery may not take place even if one seems to have stopped working."},{"n":41,"text":"It is advised that technology be used to prevent people from overworking."},{"n":42,"text":"Contrary to popular belief, rest does not equal recovery."},{"n":43,"text":"The author has come to see that his problem results from a misunderstanding of the meaning of resilience."},{"n":44,"text":"People’s distorted view about resilience may have developed from their upbringing."},{"n":45,"text":"People tend to think the more determined they are, the greater their success will be."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"D","37":"J","38":"L","39":"A","40":"E","41":"K","42":"I","43":"B","44":"G","45":"C"}},{"id":"2018_12_3_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nChildren with attention problems in early childhood were 40% less likely to graduate from high school, says a new study from Duke University.\n\nThe study included 386 kindergarteners from schools in the Fast Track Project, a multi-site clinical trial in the U.S. that in 1991 began tracking how children developed across their lives.\n\nWith this study, researchers examined early academic attention and socio-emotional skills and how each contributed to academic success into young adulthood.\n\nThey found that early attention skills were the most consistent predictor of academic success, and that likability by peers also had a modest effect on academic performance.\n\nBy fifth grade, children with early attention difficulties had lower grades and reading achievement scores than their peers. As fifth-graders, children with early attention problems obtained average reading scores at least 3% lower than their contemporaries’ and grades at least 8% lower than those of their peers. This was after controlling for IQ, socio-economic status and academic skills at school entry.\n\nAlthough these may not seem like large effects, the impact of early attention problems continued throughout the children’s academic careers. Lower reading achievement scores and grades in fifth grade contributed to reduced grades in middle school and thereby contributed to a 40% lower high school graduation rate.\n\n“The children we identified as having attention difficulties were not diagnosed with attention deficit hyperactivity disorder（注意力缺乏多动症）（ADHD）, although some may have had the disorder. Our findings suggest that even more modest attention dean of Duke’s Trinity College of Arts & Sciences, whose research has focused on ADHD and interventions to improve academic performance in children with attention difficulties.\n\nSocial acceptance by peers in early childhood also predicted grades in fifth grade. Children not as liked by their first-grade peers had slightly lower grades in fifth grade, while those with higher social acceptance had higher grades.\n\n“This study shows the importance of so-called ‘non-cognitive’ or soft skills in contributing to children’s positive peer relationships, which, in turn, contribute to their academic success,” said Kenneth Dodge, director of the Duke Center for Child and Family Policy.\n\nThe results highlight the need to develop effective early interventions to help those with attention problems stay on track academically and for educators to encourage positive peer relationships, the researchers said.\n\n“We’re learning that student success requires a more comprehensive approach, one that incorporates not only academic skills but also social, self-regulatory and attention skills,” Dodge said. “If we neglect any of these areas, the child’s development lags. If we attend to these areas, a child’s success may reinforce itself with positive feedback loops.”","questions":[{"n":46,"stem":"What is the focus of the new study from Duke University?","options":[{"key":"A","text":"The contributors to children’s early attention."},{"key":"B","text":"The predictors of children’s academic success."},{"key":"C","text":"The factors that affect children’s emotional well-being."},{"key":"D","text":"The determinants of children’s development of social skills."}],"answer":"B"},{"n":47,"stem":"How did the researchers ensure that their findings are valid?","options":[{"key":"A","text":"By attaching equal importance to all possible variables examined."},{"key":"B","text":"By collecting as many typical samples as were necessary."},{"key":"C","text":"By preventing them from being affected by factors not under study."},{"key":"D","text":"By focusing on the family background of the children being studied."}],"answer":"C"},{"n":48,"stem":"What do we learn from the findings of the Duke study?","options":[{"key":"A","text":"Modest students are generally more attentive than their contemporaries."},{"key":"B","text":"There are more children with attention difficulties than previously thought."},{"key":"C","text":"Attention deficit hyperactivity disorder accounts for most academic failures."},{"key":"D","text":"Children’s academic performance may suffer from even slight inattention."}],"answer":"D"},{"n":49,"stem":"What does the Duke study find about children better accepted by peers?","options":[{"key":"A","text":"They do better academically."},{"key":"B","text":"They are easy to get on with."},{"key":"C","text":"They are teachers’ favorites."},{"key":"D","text":"They care less about grades."}],"answer":"A"},{"n":50,"stem":"What can we conclude from the Duke study?","options":[{"key":"A","text":"Children’s success is related to their learning environment."},{"key":"B","text":"School curriculum should cover a greater variety of subjects."},{"key":"C","text":"Social skills are playing a key role in children’s development."},{"key":"D","text":"An all-round approach should be adopted in school education."}],"answer":"D"}],"qnums":[46,47,48,49,50]},{"id":"2018_12_3_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage\n\nOn Jan.9,2007, Steve Jobs formally announced Apple’s “revolutionary mobile phone”—a device that combined the functionality of an i Pod, phone and Internet communication into a single unit, navigated by touch.\n\nIt was a huge milestone in the development of smartphones, which are now owned by a majority of American adults and are increasingly common across the globe.\n\nAs smartphones have multiplied, so have questions about their impact on how we live and how we work. Often the advantages of convenient, mobile technology are both obvious and taken for granted, leaving more subtle topics for concerned discussion: Are smartphones disturbing children’s sleep? Is an inability to get away from work having a negative impact on health? And what are the implications for privacy?\n\nBut today, on the 10th anniversary of the i Phone, let’s take a moment to consider a less obvious advantage: the potential for smartphone technology to revolutionize behavioral science. That’s because, for the first time in human history, a large proportion of the species is in continuous contact with technology that can record key features of an individual’s behavior and environment.\n\nResearchers have already begun to use smartphones in social scientific research, either to query people regularly as they engage in their normal lives or to record activity using the device’s built-in sensors. These studies are confirming, challenging and extending what’s been found using more traditional approaches, in which people report how they behaved in real life or participate in relatively short and artificial laboratory-based tasks.\n\nSuch studies are just first steps. As more data are collected and methods for analysis improve, researchers will be in a better position to identify how different experiences, behaviors and environments relate to each other and evolve over time, with the potential to improve people’s productivity and wellbeing in a variety of domains. Beyond revealing population-wide patterns, the right combination of data and analysis can also help individuals identify unique characteristics of their own behavior, including conditions that could indicate the need for some form of intervention—such as an unusual increase in behaviors that signal a period of depression.\n\nSmartphone-based data collection comes at an appropriate time in the evolution of psychological science. Today, the field is in transition, moving away from a focus on laboratory studies with undergraduate participants towards more complex, real-world situations studied with more diverse groups of people. Smartphones offer new tools for achieving these ambitions, providing rich data about everyday behaviors in a variety of contexts.\n\nSo here’s another way in which smartphones might transform the way we live and work: by offering insights into human psychology and behavior and, thus, supporting smarter social science.","questions":[{"n":51,"stem":"What does the author say about the negative impact of smartphones?","options":[{"key":"A","text":"It has been overshadowed by the positive impact."},{"key":"B","text":"It has more often than not been taken for granted."},{"key":"C","text":"It is not so obvious but has caused some concern."},{"key":"D","text":"It is subtle but should by no means be overstated."}],"answer":"C"},{"n":52,"stem":"What is considered a less obvious advantage of smartphone technology?","options":[{"key":"A","text":"It systematically records real human interactions."},{"key":"B","text":"It helps people benefit from technological advances."},{"key":"C","text":"It brings people into closer contact with each other."},{"key":"D","text":"It greatly improves research on human behavior."}],"answer":"D"},{"n":53,"stem":"What characterizes traditional psychological research?","options":[{"key":"A","text":"It is based on huge amounts of carefully collected data."},{"key":"B","text":"It relies on lab observations and participants’ reports."},{"key":"C","text":"It makes use of the questionnaire method."},{"key":"D","text":"It is often expensive and time-consuming."}],"answer":"B"},{"n":54,"stem":"How will future psychological studies benefit individuals?","options":[{"key":"A","text":"By helping them pin down their unusual behaviors."},{"key":"B","text":"By helping them maintain a positive state of mind."},{"key":"C","text":"By helping them live their lives in a unique way."},{"key":"D","text":"By helping them cope with abnormal situations."}],"answer":"A"},{"n":55,"stem":"What do we learn about current psychological studies?","options":[{"key":"A","text":"They are going through a period of painful transition."},{"key":"B","text":"They are increasingly focused on real-life situations."},{"key":"C","text":"They are conducted in a more rigorous manner."},{"key":"D","text":"They are mainly targeted towards undergraduates."}],"answer":"B"}],"qnums":[51,52,53,54,55]}]},{"id":"2018_12_2","title":"2018.12 第2套","year":2018,"month":"12","setIndex":2,"sections":[{"id":"2018_12_2_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"Surfing the Internet during class doesn't just steal focus from the educator; it also hurts students who're already struggling to    "},{"n":26},{"t":"    the material. A new study from Michigan State University, though, argues that all students—including high achievers—see a decline in performance when they browse the Internet during class for non-academic purposes.\n\nTo measure the effects of Internet-based distractions during class, researchers    "},{"n":27},{"t":"    500 students taking an introductory psychology class at Michigan State University. Researchers used ACT scores as a measure of intellectual    "},{"n":28},{"t":"   . Because previous research has shown that people with high intellectual abilities are better at    "},{"n":29},{"t":"    out distractions, researchers believed students with high ACT scores would not show a    "},{"n":30},{"t":"    decrease in performance due to their use of digital devices. But students who surfed the web during class did worse on their exams regardless of their ACT scores, suggesting that even the academically smartest students are harmed when they're distracted in class.\n\nCollege professors are increasingly    "},{"n":31},{"t":"    alarm bells about the effects smartphones, laptops, and tablets have on academic performance. One 2013 study of college students found that 80% of students use their phones or laptops during class, with the average student checking their digital device 11 times in a    "},{"n":32},{"t":"    class. A quarter of students report that their use of digital devices during class causes their grades to    "},{"n":33},{"t":"   .\n\nProfessors sometimes implement policies designed to    "},{"n":34},{"t":"    students' use of digital devices, and some instructors even confiscate (没收) tablets and phones. In a world where people are increasingly dependent on their phones, though, such strategies often fail. One international study found that 84% of people say they couldn't go a day without their smartphones. Until students are able to    "},{"n":35},{"t":"    the pull of social networking, texting, and endlessly surfing the web, they may continue to struggle in their classes."}],"wordBank":[{"key":"A","word":"aptitude"},{"key":"B","word":"eradication"},{"key":"C","word":"evaluated"},{"key":"D","word":"evaporated"},{"key":"E","word":"filtering"},{"key":"F","word":"grasp"},{"key":"G","word":"legacy"},{"key":"H","word":"minimize"},{"key":"I","word":"obscure"},{"key":"J","word":"obsess"},{"key":"K","word":"raising"},{"key":"L","word":"resist"},{"key":"M","word":"significant"},{"key":"N","word":"suffer"},{"key":"O","word":"typical"}],"answers":{"26":"F","27":"C","28":"A","29":"E","30":"M","31":"K","32":"O","33":"N","34":"H","35":"L"}},{"id":"2018_12_2_matching","kind":"matching","intro":"A Pioneering Woman of Science Re-Emerges after 300 Years","paragraphs":[{"key":"A","text":"Maria Sibylla Merian, like many European women of the 17th century, stayed busy managing a household and rearing children. But on top of that, Merian, a German-born woman who lived in the Netherlands, also managed a successful career as an artist, botanist, naturalist and entomologist （昆虫学家）."},{"key":"B","text":"“She was a scientist on the level with a lot of people we spend a lot of time talking about,” said Kay Etheridge, a biologist at Gettysburg College in Pennsylvania who has been studying the scientific history of Merian’s work. “She didn't do as much to change biology as Charles Darwin, but she was significant.”"},{"key":"C","text":"At a time when natural history was a valuable tool for discovery, Merian discovered facts about plants and insects that were not previously known. Her observations helped dismiss the popular belief that insects spontaneously emerged from mud. The knowledge she collected over decades didn't just satisfy those curious about nature, but also provided valuable insights into medicine and science. She was the first to bring together insects and their habitats, including food they ate, into a single ecological composition."},{"key":"D","text":"After years of pleasing a fascinated audience across Europe with books of detailed descriptions and life-size paintings of familiar insects, in 1699 she sailed with her daughter nearly 5,000 miles from the Netherlands to South America to study insects in the jungles of what is now known as Suriname. She was 52 years old. The result was her masterpiece, Metamorphosis Insectorum Surinamensium."},{"key":"E","text":"In her work, she revealed a side of nature so exotic, dramatic and valuable to Europeans of the time that she received much acclaim. But a century later, her findings came under scientific criticism. Shoddy （粗糙的）reproductions of her work along with setbacks to women's roles in 18th- and 19th-century Europe resulted in her efforts being largely forgotten. “It was kind of stunning when she sort of dropped off into oblivion （遗忘）,” said Dr. Etheridge. “Victorians started putting women in a box, and they're still trying to crawl out of it.”"},{"key":"F","text":"Today, the pioneering woman of the sciences has re-emerged. In recent years, feminists, historians and artists have all praised Merian's tenacity （坚韧）, talent and inspirational artistic compositions. And now biologists like Dr. Etheridge are digging into the scientific texts that accompanied her art. Three hundred years after her death, Merian will be celebrated at an international symposium in Amsterdam this June."},{"key":"G","text":"And last month, Metamorphosis Insectorum Surinamensium was republished. It contains 60 plates （插图） and original descriptions, along with stories about Merian's life and updated scientific descriptions. Before writing Metamorphosis, Merian spent decades documenting European plants and insects that she published in a series of books. She began in her 20s, making textless, decorative paintings of flowers with insects. “Then she got really serious,” Dr. Etheridge said. Merian started raising insects at home, mostly butterflies and caterpillars. “She would sit up all night until they came out of the pupa （蛹） so she could draw them,” she said."},{"key":"H","text":"The results of her decades' worth of careful observations were detailed paintings and descriptions of European insects, followed by unconventional visuals and stories of insects and animals from a land that most at the time could only imagine. It's possible Merian used a magnifying glass to capture the detail of the split tongues of sphinx moths （斯芬克斯飞蛾） depicted in the painting. She wrote that the two tongues combine to form one tube for drinking nectar （花蜜）. Some criticized this detail later, saying there was just one tongue, but Merian wasn't wrong. She may have observed the adult moth just as it emerged from its pupa. For a brief moment during that stage of its life cycle, the tongue consists of two tiny half-tubes before merging into one."},{"key":"I","text":"It may not have been ladylike to depict a giant spider devouring a hummingbird, but when Merian did it at the turn of the 18th century, surprisingly, nobody objected. Dr. Etheridge called it revolutionary. The image, which also contained novel descriptions of ants, fascinated a European audience that was more concerned with the exotic story unfolding before them than the gender of the person who painted it."},{"key":"J","text":"“All of these things shook up their nice, neat little view,” Dr. Etheridge said. But later, people of the Victorian era thought differently. Her work had been reproduced, sometimes incorrectly. A few observations were deemed impossible. “She'd been called a silly woman for saying that a spider could eat a bird,” Dr. Etheridge said. But Henry Walter Bates, a friend of Charles Darwin, observed it and put it in book in 1863, proving Merian was correct."},{"key":"K","text":"In the same plate, Merian depicted and described leaf-cutter ants for the first time. “In America there are large ants which can eat whole trees bare as a broom handle in a single night,” she wrote in the description. Merian noted how the ants took the leaves below ground to their young. And she wouldn't have known this at the time, but the ants use the leaves to farm fungi （菌类） underground to feed their developing babies."},{"key":"L","text":"Merian was correct about the giant bird-eating spiders, ants building bridges with their bodies and other details. But in the same drawing, she incorrectly lumped together army and leaf-cutter ants. And instead of showing just the typical pair of eggs in a hummingbird nest, she painted four. She made other mistakes in Metamorphosis Insectorum Surinamensium as well: not every caterpillar and butterfly matched."},{"key":"M","text":"Perhaps one explanation for her mistakes is that she cut short her Suriname trip after getting sick, and completed the book at home in Amsterdam. And errors are common among some of history's most-celebrated scientific minds, too. “These errors no more invalidate Ms. Merian's work than do well-known misconceptions published by Charles Darwin or Isaac Newton,” Dr. Etheridge wrote in a paper that argued that too many have wrongly focused on the mistakes of her work."},{"key":"N","text":"Merian’s paintings inspired artists and ecologists. In an 1801 drawing from his book, General Zoology Amphibia, George Shaw, an English botanist and zoologist, credited Merian for describing a frog in the account of her South American expedition, and named the young tree frog after her in his portrayal of it. It wouldn't be fair to give Merian all the credit. She received assistance naming plants, making sketches and referencing the work of others. Her daughters helped her color her drawings."},{"key":"O","text":"Merian also made note of the help she received from the natives of Suriname, as well as slaves or servants that assisted her. In some instances she wrote moving passages that included her helpers in descriptions. As she wrote in her description of the peacock flower, “The Indians, who are not treated well by their Dutch masters, use the seeds to abort their children, so that they will not become slaves like themselves. The black slaves from Guinea and Angola have demanded to be well treated, threatening to refuse to have children. In fact, they sometimes take their own lives because they are treated so badly, and because they believe they will be born again, free and living in their own land. They told me this themselves.” [P] Londa Schiebinger, a professor of the history of science at Stanford University, called this passage rather astonishing. It's particularly striking centuries later when these issues are still prominent in public discussions about social justice and women’s rights. “She was ahead of her time,” Dr. Etheridge said."}],"statements":[{"n":36,"text":"Merian was the first scientist to study a type of American ant."},{"n":37,"text":"The European audience was more interested in Merian's drawings than her gender."},{"n":38,"text":"Merian's masterpiece came under attack a century after its publication."},{"n":39,"text":"Merian’s mistakes in her drawings may be attributed to her shortened stay in South America."},{"n":40,"text":"Merian often sat up the whole night through to observe and draw insects."},{"n":41,"text":"Merian acknowledged the help she got from natives of South America."},{"n":42,"text":"Merian contributed greatly to people's better understanding of medicine and science."},{"n":43,"text":"Merian occasionally made mistakes in her drawings of insects and birds."},{"n":44,"text":"Now, Merian's role as a female forerunner in sciences has been re-established."},{"n":45,"text":"Merian made a long voyage to South America to study jungle insects over three centuries ago."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"K","37":"I","38":"E","39":"M","40":"G","41":"O","42":"C","43":"L","44":"F","45":"D"}},{"id":"2018_12_2_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nWhile human achievements in mathematics continue to reach new levels of complexity, many of us who aren't mathematicians at heart (or engineers by trade) may struggle to remember the last time we used calculus (微积分).\n\nIt’s a fact not lost on American educators, who amid rising math failure rates are debating how math can better meet the real-life needs of students. Should we change the way math is taught in schools, or eliminate some courses entirely?\n\nAndrew Hacker, Queens College political science professor, thinks that advanced algebra and other higher-level math should be cut from curricula in favor of courses with more routine usefulness, like statistics.\n\n“We hear on all sides that we're not teaching enough mathematics, and the Chinese are running rings around us,” Hacker says. “I'm suggesting we're teaching too much mathematics to too many people…not everybody has to know calculus. If you're going to become an aeronautical (航空的) engineer, fine. But most of us aren't.”\n\nInstead, Hacker is pushing for more courses like the one he teaches at Queens College： Numeracy 101. There, his students of “citizen statistics” learn to analyze public information like the federal budget and corporate reports. Such courses, Hacker argues, are a remedy for the numerical illiteracy of adults who have completed high-level math like algebra but are unable to calculate the price of, say, a carpet by are a.\n\nHacker's argument has met with opposition from other math educators who say what's needed is to help students develop a better relationship with math earlier, rather than teaching them less math altogether.\n\nMaria Droujkova is a founder of Natural Math, and has taught basic calculus concepts to 5-year-olds. For Droujkova, high-level math is important, and what it could use in American classrooms is an injection of childlike wonder.\n\n“Make mathematics more available,” Droujkova says. “Redesign it so it's more accessible to more kinds of people: young children, adults who worry about it, adults who may have had bad experiences.”\n\nPamela Harris, a lecturer at the University of Texas at Austin, has a similar perspective. Harris says that American education is suffering from an epidemic of “fake math”—an emphasis on rote memorization (死记硬背) of formulas and steps, rather than an understanding of how math can influence the ways we see the world.\n\nAndrew Hacker, for the record, remains skeptical.\n\n“I'm going to leave it to those who are in mathematics to work out the ways to make their subject interesting and exciting so students want to take it,” Hacker says. “All that I ask is that alternatives be offered instead of putting all of us on the road to calculus.”","questions":[{"n":46,"stem":"What does the author say about ordinary Americans?","options":[{"key":"A","text":"They struggle to solve math problems."},{"key":"B","text":"They think math is a complex subject."},{"key":"C","text":"They find high-level math of little use."},{"key":"D","text":"They work hard to learn high-level math."}],"answer":"C"},{"n":47,"stem":"What is the general complaint about America's math education according to Hacker?","options":[{"key":"A","text":"America is not doing as well as China."},{"key":"B","text":"Math professors are not doing a good job."},{"key":"C","text":"It doesn't help students develop their literacy."},{"key":"D","text":"There has hardly been any innovation for years."}],"answer":"A"},{"n":48,"stem":"What does Andrew Hacker's Numeracy 101 aim to do?","options":[{"key":"A","text":"Allow students to learn high-level math step by step."},{"key":"B","text":"Enable students to make practical use of basic math."},{"key":"C","text":"Lay a solid foundation for advanced math studies."},{"key":"D","text":"Help students to develop their analytical abilities."}],"answer":"B"},{"n":49,"stem":"What does Maria Droujkova suggest math teachers do in class?","options":[{"key":"A","text":"Make complex concepts easy to understand."},{"key":"B","text":"Start teaching children math at an early age."},{"key":"C","text":"Help children work wonders with calculus."},{"key":"D","text":"Try to arouse students' curiosity in math."}],"answer":"A"},{"n":50,"stem":"What does Pamela Harris think should be the goal of math education?","options":[{"key":"A","text":"To enable learners to understand the world better."},{"key":"B","text":"To help learners to tell fake math from real math."},{"key":"C","text":"To broaden Americans' perspectives on math."},{"key":"D","text":"To exert influence on world development."}],"answer":"C"}],"qnums":[46,47,48,49,50]},{"id":"2018_12_2_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage\n\nFor years, the U.S. has experienced a shortage of registered nurses. The Bureau of Labor Statistics projects that while the number of nurses will increase by 19 percent by 2022, demand will grow faster than supply, and that there will be over one million unfilled nursing jobs by then.\n\nSo what's the solution? Robots.\n\nJapan is ahead of the curve when it comes to this trend. Toyohashi University of Technology has developed Terapio, a robotic medical cart that can make hospital rounds, deliver medications and other items, and retrieve records. It follows a specific individual, such as a doctor or nurse, who can use it to record and access patient data. This type of robot will likely be one of the first to be implemented in hospitals because it has fairly minimal patient contact.\n\nRobots capable of social engagement help with loneliness as well as cognitive functioning, but the robot itself doesn't have to engage directly—it can serve as an intermediary for human communication. Telepresence robots such as Mantaro Bot, Vgo, and Giraff can be controlled through a computer, smartphone, or tablet, allowing family members or doctors to remotely monitor patients or Skype them, often via a screen where the robot's ‘face’ would be. If you can't get to the nursing home to visit grandma, you can use a telepresence robot to hang out with her. A 2016 study found that users had a “consistently positive attitude” about the Giraff robot's ability to enhance communication and decrease feelings of loneliness.\n\nA robot's appearance affects its ability to successfully interact with humans, which is why the RIKEN-TRI Collaboration Center for Human-Interactive Robot Research decided to develop a robotic nurse that looks like a huge teddy bear. RIBA (Robot for Interactive Body\n\nOn the less cute and more scary side there is Actroid F, which is so human-like that some patients may not know the difference. This conversational robot companion has cameras in its eyes, which allow it to track patients and use appropriate facial expressions and body language in its interactions. During a month-long hospital trial, researchers asked 70 patients how they felt being around the robot and “only three or four said they didn't like having it around.”\n\nIt's important to note that robotic nurses don't decide courses of treatment or make diagnoses (though robot doctors and surgeons may not be far off). Instead, they perform routine and laborious tasks, freeing nurses up to attend to patients with immediate needs. This is one industry where it seems the integration of robots will lead to collaboration, not replacement.","questions":[{"n":51,"stem":"What does the author say about Japan?","options":[{"key":"A","text":"It delivers the best medications for the elderly."},{"key":"B","text":"It takes the lead in providing robotic care."},{"key":"C","text":"It provides retraining for registered nurses."},{"key":"D","text":"It sets the trend in future robotics technology."}],"answer":"B"},{"n":52,"stem":"What do we learn about the robot Terapio?","options":[{"key":"A","text":"It has been put to use in many Japanese hospitals."},{"key":"B","text":"It provides specific individualized care to patients."},{"key":"C","text":"It does not have much direct contact with patients."},{"key":"D","text":"It has not revolutionized medical service in Japan."}],"answer":"A"},{"n":53,"stem":"What are telepresence robots designed to do?","options":[{"key":"A","text":"Directly interact with patients to prevent them from feeling lonely."},{"key":"B","text":"Cater to the needs of patients for recovering their cognitive capacity."},{"key":"C","text":"Closely monitor the patients' movements and conditions around the clock."},{"key":"D","text":"Facilitate communication between patients and doctors or family members."}],"answer":"D"},{"n":54,"stem":"What is one special feature of the robot Actroid F?","options":[{"key":"A","text":"It interacts with patients just like a human companion."},{"key":"B","text":"It operates quietly without patients realizing its presence."},{"key":"C","text":"It likes to engage in everyday conversations with patients."},{"key":"D","text":"It uses body language even more effectively than words."}],"answer":"A"},{"n":55,"stem":"What can we infer from the last paragraph?","options":[{"key":"A","text":"Doctors and surgeons will soon be laid off."},{"key":"B","text":"The robotics industry will soon take off."},{"key":"C","text":"Robots will not make nurses redundant."},{"key":"D","text":"Collaboration will not replace competition."}],"answer":"C"}],"qnums":[51,52,53,54,55]}]},{"id":"2018_12_1","title":"2018.12 第1套","year":2018,"month":"12","setIndex":1,"sections":[{"id":"2018_12_1_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"Just off the coast of Southern California sits Santa Cruz Island, where a magical creature called the island fox    "},{"n":26},{"t":"   . A decade ago, this island’s ecosystem was in    "},{"n":27},{"t":"   . Wild pigs attracted golden eagles from the mainland, and those flying    "},{"n":28},{"t":"    crashed the fox population. So the Nature Conservancy launched a    "},{"n":29},{"t":"    war against the pigs, complete with helicopters and sharp shooters.\n\nAnd it worked. Today, federal agencies are pulling the island fox from the Endangered Species List. It’s the fastest-ever recovery of a mammal, joining peers like the Louisiana black bear as glowing successes in the history of the Endangered Species Act.\n\nBut the recovery of Santa Cruz Island isn’t just about the fox. The Nature Conservancy has    "},{"n":30},{"t":"    war on a multitude of invasive species here, from sheep to plants to the    "},{"n":31},{"t":"    Argentine ant. “Our philosophy with the island has always been, ‘OK,    "},{"n":32},{"t":"    the threats and let the island go back to what it was,’” says ecologist Christina Boser. And it appears to be working. Native plants are coming back, and the fox once again bounds about carefree.\n\nBut keeping those foxes from harm will occupy Boser and her colleagues for years to come. You see, humans are still allowed on Santa Cruz Island, and they bring dogs. So Boser has to vaccinate her foxes against various diseases. “We’re obligated to keep a pulse on the population for at least five years after the foxes are delisted,” says Boser. That includes tagging the foxes and    "},{"n":33},{"t":"    their numbers to ensure nothing goes wrong.\n\nThis is the story of the little fox that has come back, and the people who have    "},{"n":34},{"t":"   their lives to protecting it. This is the story of wildlife conservation in the age of mass    "},{"n":35},{"t":"   ."}],"wordBank":[{"key":"A","word":"aggressive"},{"key":"B","word":"chaos"},{"key":"C","word":"configuration"},{"key":"D","word":"declared"},{"key":"E","word":"dedicated"},{"key":"F","word":"dwells"},{"key":"G","word":"extinction"},{"key":"H","word":"fierce"},{"key":"I","word":"hinders"},{"key":"J","word":"mammal"},{"key":"K","word":"monitoring"},{"key":"L","word":"predators"},{"key":"M","word":"remove"},{"key":"N","word":"tempt"},{"key":"O","word":"underlying"}],"answers":{"26":"F","27":"B","28":"L","29":"H","30":"D","31":"A","32":"M","33":"K","34":"E","35":"G"}},{"id":"2018_12_1_matching","kind":"matching","intro":"Do Parents Invade Children’s Privacy When They Post Photos Online?","paragraphs":[{"key":"A","text":"When Katlyn Burbidge’s son was 6 years old, he was performing some ridiculous song and dance typical of a first-grader. But after she snapped a photo and started using her phone, he asked her a serious question:“Are you going to post that online?” She laughed and answered, “Yes, I think I will.” What he said next stopped her. “Can you not?”"},{"key":"B","text":"That’s when it dawned on her: She had been posting photos of him online without asking his permission. “We’re big advocates of bodily autonomy and not forcing him to hug or kiss people unless he wants to, but it never occurred to me that I should ask his permission to post photos of him online,” says Burbidge, a mom of two in Wakefield, Massachusetts. “Now when I post a photo of him online, I show him the photo and get his okay.”"},{"key":"C","text":"When her 8-month-old is 3 or 4 years old, she plans to start asking him in an age-appropriate way, “Do you want other people to see this?” That’s precisely the approach that two researchers advocated before a room of pediatricians (儿科医生) last week at the American Academy of Pediatrics meeting, when they discussed the 21st century challenge of “sharenting,” a new term for parents’ online sharing about their children. “As advocates of children’s rights, we believe that children should have a voice about what information is shared about them if possible,” says Stacey Steinberg, a legal skills professor at the University of Florida Levin College of Law in Gainesville."},{"key":"D","text":"Whether it’s ensuring that your child isn’t bullied over something you post, that their identity isn’t digitally “kidnapped”, or that their photos don’t end up on a half dozen child pornography (色情) sites, as one Australian mom discovered, parents and pediatricians are increasingly aware of the importance of protecting children’s digital presence. Steinberg and Bahareh Keith, an assistant professor of pediatrics at the University of Florida College of Medicine, say most children will likely never experience problems related to what their parents share, but a tension still exists between parents’ rights to share their experiences and their children’s rights to privacy."},{"key":"E","text":"“We’re in no way trying to silence parents’ voices,” Steinberg says. “At the same time, we recognize that children might have an interest in entering adulthood free to create their own digital footprint.” They cited a study presented earlier this year of 249 pairs of parents and their children in which twice as many children as parents wanted rules on what parents could share. “The parents said, ‘We don’t need rules—we’re fine,’ and the children said, ‘Our parents need rules,’” Keith says. “The children wanted autonomy about this issue and were worried about their parents sharing information about them.”"},{"key":"F","text":"Although the American Academy of Pediatrics offers guidelines recommending that parents model appropriate social media use for their children, it does not explicitly discuss oversharing by parents. “I think this is a very legitimate concern, and I appreciate their drawing our attention to it,” David Hill, a father of five, says. He sees a role for pediatricians to talk with parents about this, but believes the messaging must extend far beyond pediatricians’ offices. “I look forward to seeing researchers expand our understanding of the issue so we can translate it into effective education and policy,” he says."},{"key":"G","text":"There’s been little research on the topic, Steinberg wrote in a law article about this issue. While states could pass laws related to sharing information about children online, Steinberg feels parents themselves are generally best suited to make these decisions for their families. “While we didn’t want to create any unnecessary panic, we did find some concerns that were troublesome, and we thought that parents or at least physicians should be aware of those potential risks,” Steinberg says. They include photos repurposed for inappropriate or illegal means, identity theft, embarrassment, bullying by peers or digital kidnapping."},{"key":"H","text":"But that’s the negative side, with risks that must be balanced against the benefits of sharing. Steinberg pointed out that parental sharing on social media helps build communities, connect spread-out families, provide support and raise awareness around important social issues for which parents might be their children’s only voice."},{"key":"I","text":"A C.S. Mott survey found among the 56 percent of mothers and 34 percent of fathers who discussed parenting on social media, 72 percent of them said sharing made them feel less alone, and nearly as many said sharing helped them worry less and gave them advice from other parents. The most common topics they discussed included kids’ sleep, nutrition, discipline, behavior problems and day care and preschool."},{"key":"J","text":"“There’s this peer-to-peer nature of health care these days with a profound opportunity for parents to learn helpful tips, safety and prevention efforts, pro-vaccine messages and all kinds of other messages from other parents in their social communities,” says Wendy Sue Swanson, a pediatrician and executive director of digital health at Seattle Children’s Hospital, where she blogs about her own parenting journey to help other parents. “They’re getting nurtured by people they’ve already selected that they trust,” she says."},{"key":"K","text":"“How do we weigh the risks, how do we think about the benefits, and how do we alleviate the risks?” she says. “Those are the questions we need to ask ourselves, and everyone can have a different answer.”"},{"key":"L","text":"Some parents find the best route for them is not to share at all. Bridget O’Hanlon and her husband, who live in Cleveland, decided before their daughter was born that they would not post her photos online. When a few family members did post pictures, O’Hanlon and her husband made their wishes clear. “It’s been hard not to share pictures of her because people always want to know how babies and toddlers (学走路的孩子) are doing and to see pictures, but we made the decision to have social media while she did not,” O’Hanlon said. Similarly, Alison Jamison of New York decided with her husband that their child had a right to their own online identity. They did use an invitation-only photo sharing platform so that friends and family, including those far away, could see the photos, but they stood firm, simply refusing to put their child’s photos on other social media platforms."},{"key":"M","text":"“For most families, it’s a journey. Sometimes it goes wrong, but most of the time it doesn’t,” says Swanson, who recommends starting to ask children permission to post narratives or photos around ages 6 to 8. “We’ll learn more and more what our tolerance is. We can ask our kids to help us learn as a society what’s okay and what’s not.”"},{"key":"N","text":"Indeed, that learning process goes both ways. Bria Dunham, a mother in Somerville, Massachusetts, was so excited to watch a moment of brotherly bonding while her first-grader and baby took a bath together that she snapped a few photos. But when she considered posting them online, she took the perspective of her son: How would he feel if his classmates’ parents saw photos of him chest-up in the bathtub? “It made me think about how I’m teaching him to have ownership of his own body and how what is shared today endures into the future,” Dunham says. “So I kept the pictures to myself and accepted this as one more step in supporting his increasing autonomy.”"}],"statements":[{"n":36,"text":"Steinberg argued parental sharing online can be beneficial."},{"n":37,"text":"According to an expert, when children reach school age, they can help their parents learn what can and cannot be done."},{"n":38,"text":"One mother refrained from posting her son’s photos online when she considered the matter from her son’s perspective."},{"n":39,"text":"According to a study, more children than parents think there should be rules on parents’ sharing."},{"n":40,"text":"Katlyn Burbidge had never realized she had to ask her son’s approval to put his photos online."},{"n":41,"text":"A mother decided not to post her son’s photo online when he asked her not to."},{"n":42,"text":"A woman pediatrician tries to help other parents by sharing her own parenting experience."},{"n":43,"text":"There are people who decide simply not to share their children’s photos online."},{"n":44,"text":"Parents and physicians should realize sharing information online about children may involve risks."},{"n":45,"text":"Parents who share their parenting experiences may find themselves intruding into their children’s privacy."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"H","37":"M","38":"N","39":"E","40":"B","41":"A","42":"J","43":"L","44":"G","45":"D"}},{"id":"2018_12_1_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nPerhaps it is time for farmers to put their feet up now that robots are used to inspect crops, dig up weeds, and even have become shepherds, too. Commercial growing fields are astronomically huge and take thousands of man-hours to operate. One prime example is one of Australia’s most isolated cattle stations, Suplejack Downs in the Northern Territory, extending across 4,000 square kilometers, taking over 13 hours to reach by car from the nearest major town—Alice Springs.\n\nThe extreme isolation of these massive farms leaves them often unattended, and monitored only once or twice a year, which means if the livestock falls ill or requires assistance, it can be a long time for farmers to discover.\n\nHowever, robots are coming to the rescue.\n\nRobots are currently under a two-year trial in Wales which will train “farmbots” to herd, monitor the health of livestock, and make sure there is enough pasture for them to graze on. The robots are equipped with many sensors to identify conditions of the environment, cattle and food, using thermal and vision sensors that detect changes in body temperature.\n\n“You’ve also got color, texture and shape sensors looking down at the ground to check pasture quality,” says Salah Sukkarieh of the University of Sydney, who will carry out trials on several farms in central New South Wales.\n\nDuring the trials, the robot algorithms (算法) and mechanics will be fine-tuned to make it better suited to ailing livestock and ensure it safely navigates around potential hazards including trees, mud, swamps, and hills.\n\n“We want to improve the quality of animal health and make it easier for farmers to maintain large landscapes where animals roam free,” says Sukkarieh.\n\nThe robots are not limited to herding and monitoring livestock. They have been created to count individual fruit, inspect crops, and even pull weeds.\n\nMany robots are equipped with high-tech sensors and complex learning algorithms to avoid injuring humans as they work side by side. The robots also learn the most efficient and safest passages, and allow engineers and farmers to analyze and better optimize the attributes and tasks of the robot, as well as provide a live stream giving real-time feedback on exactly what is happening on the farms.\n\nOf course, some worry lies in replacing agricultural workers. However, it is farmers that are pushing for the advancements due to ever-increasing labor vacancies, making it difficult to maintain large-scale operations.\n\nThe robots have provided major benefits to farmers in various ways, from hunting and pulling weeds to monitoring the condition of every single fruit. Future farms will likely experience a greater deal of autonomy as robots take up more and more farm work efficiently.","questions":[{"n":46,"stem":"What may farmers be able to do with robots appearing on the farming scene?","options":[{"key":"A","text":"Upgrade farm produce"},{"key":"B","text":"Enjoy more leisure hours."},{"key":"C","text":"Modify the genes of crops."},{"key":"D","text":"Cut down farming costs."}],"answer":"B"},{"n":47,"stem":"What will “farmbots” be expected to do?","options":[{"key":"A","text":"Take up many of the farmers’ routines."},{"key":"B","text":"Provide medical treatments for livestock."},{"key":"C","text":"Lead the trend in farming the world over."},{"key":"D","text":"Improve the quality of pastures for grazing."}],"answer":"A"},{"n":48,"stem":"What can robots do when equipped with high-tech sensors and complex learning algorithms?","options":[{"key":"A","text":"Help farmers choose the most efficient and safest passages."},{"key":"B","text":"Help farmers simplify their farming tasks and management."},{"key":"C","text":"Allow farmers to learn instantly what is occurring on the farm."},{"key":"D","text":"Allow farmers to give them real-time instructions on what to do."}],"answer":"C"},{"n":49,"stem":"Why are farmers pressing for robotic farming?","options":[{"key":"A","text":"Farming costs are fast increasing."},{"key":"B","text":"Robotics technology is maturing."},{"key":"C","text":"Robotic farming is the trend."},{"key":"D","text":"Labor short is worsening"}],"answer":"D"},{"n":50,"stem":"What does the author think future farms will be like?","options":[{"key":"A","text":"More and more automated."},{"key":"B","text":"More and more productive."},{"key":"C","text":"Larger and larger in scale."},{"key":"D","text":"Better and better in condition."}],"answer":"A"}],"qnums":[46,47,48,49,50]},{"id":"2018_12_1_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage\n\nThe public must be able to understand the basics of science to make informed decisions. Perhaps the most dramatic example of the negative consequences of poor communication between scientists and the public is the issue of climate change, where a variety of factors, not the least of which is a breakdown in the transmission of fundamental climate data to the general public, has contributed to widespread mistrust and misunderstanding of scientists and their research.\n\nThe issue of climate change also illustrates how the public acceptance and understanding of science (or the lack of it) can influence governmental decision-making with regard to regulation, science policy and research funding.\n\nHowever, the importance of effective communication with a general audience is not limited to hot issues like climate change. It is also critical for socially charged neuroscience issues such as the genetic basis for a particular behavior, the therapeutic potential of stem cell therapy for neurodegenerative diseases, or the use of animal models, areas where the public understanding of science can also influence policy and funding decisions. Furthermore, with continuing advances in individual genome (基因组) sequencing and the advent of personalized medicine, more non-scientists will need to be comfortable analyzing complex scientific information to make decisions that directly affect their quality of life.\n\nScience journalism is the main channel for the popularization of scientific information among the public. Much has been written about how the relationship between scientists and the media can shape the efficient transmission of scientific advances to the public. Good science journalists are specialists in making complex topics accessible to a general audience, while adhering to scientific accuracy.\n\nUnfortunately, pieces of science journalism can also oversimplify and generalize their subject material to the point that the basic information conveyed is obscured or at worst, obviously wrong. The impact of a basic discovery on human health can be exaggerated so that the public thinks a miraculous cure is a few months to years away when in reality the significance of the study is far more limited.\n\nEven though scientists play a part in transmitting information to journalists and ultimately the public, too often the blame for ineffective communication is placed on the side of the journalists. We believe that at least part of the problem lies in places other than the interaction between scientists and members of the media, and exists because for one thing we underestimate how difficult it is for scientists to communicate effectively with a diversity of audiences, and for another most scientists do not receive formal training in science communication.","questions":[{"n":51,"stem":"What does the example of climate change serve to show?","options":[{"key":"A","text":"The importance of climate data is increasingly recognized."},{"key":"B","text":"Adequate government funding is vital to scientific research."},{"key":"C","text":"Government regulation helps the public understand science."},{"key":"D","text":"Common folks’ scientific knowledge can sway policy making."}],"answer":"D"},{"n":52,"stem":"What should non-scientists do to ensure their quality of life?","options":[{"key":"A","text":"Seek personalized medical assistance from doctors."},{"key":"B","text":"Acquire a basic understanding of medical science."},{"key":"C","text":"Have their individual genome sequenced."},{"key":"D","text":"Make informed use of animal models."}],"answer":"B"},{"n":53,"stem":"Why is it important for scientists to build a good relationship with the media?","options":[{"key":"A","text":"It helps them to effectively popularize new scientific information."},{"key":"B","text":"It enables the public to develop a positive attitude toward science."},{"key":"C","text":"It helps them to establish a more positive public image."},{"key":"D","text":"It enables them to apply their findings to public health."}],"answer":"A"},{"n":54,"stem":"What does the author say is the problem with science journalism?","options":[{"key":"A","text":"It is keen on transmitting sensational information."},{"key":"B","text":"It tends to oversimplify people’s health problems."},{"key":"C","text":"It may give inaccurate or distorted information to the public."},{"key":"D","text":"It may provide information open to different interpretations."}],"answer":"C"},{"n":55,"stem":"What should scientists do to impart their latest findings to the public more effectively?","options":[{"key":"A","text":"Give training to science journalists."},{"key":"B","text":"Stimulate public interest in science."},{"key":"C","text":"Seek timely assistance from the media."},{"key":"D","text":"Improve their communication skills."}],"answer":"D"}],"qnums":[51,52,53,54,55]}]},{"id":"2018_06_1","title":"2018.06 第1套","year":2018,"month":"06","setIndex":1,"sections":[{"id":"2018_06_1_cloze","kind":"cloze","qnums":[26,27,28,29,30,31,32,33,34,35],"parts":[{"t":"Scientists scanning and mapping the Giza pyramids say they’ve discovered  that Great Pyramid of Giza is not exactly even. But really not by much. This pyramid is the oldest of the world’s Seven Wonders. The pyramid’s exact size has   "},{"n":26},{"t":"   experts for centuries, as the “more than 21 acres of hard, white casing stones “that originally covered it were   "},{"n":27},{"t":"   long ago. Reporting in the most recent issue of the newsletter “AERAGRAM,” which   "},{"n":28},{"t":"   the work or the Ancient Egypt Research Associates, engineer Glen Dash says his team used a new measuring approach that involved finding any surviving   "},{"n":29},{"t":"   , of the casing in order to determine where the original edge was. They found the east side of the pyramid to be a   "},{"n":30},{"t":"   of 5.5 inches shorter than the west side.\n\nThe question that most   "},{"n":31},{"t":"   him, however, isn’t how the Egyptians who designed and built the pyramid got it wrong 4,500 years age, but how they got it so close to  "},{"n":32},{"t":"   . “We can only speculate as to how the Egyptians could have laid out these lines with such   "},{"n":33},{"t":"    using only the tools they had,” Dash writes. He says his   "},{"n":34},{"t":"   is that the Egyptians laid out their design on a grid, noting that the great pyramid is oriented only   "},{"n":35},{"t":"   away from the cardinal directions(its north-south axis runs 3 minutes 54 seconds west of due north, while its east-west axis runs 3 minutes 51 seconds north of due east)—an amount that’s “tiny, but similar,” archeologist Atlas Obscura points out."}],"wordBank":[{"key":"A","word":"chronicles"},{"key":"B","word":"complete"},{"key":"C","word":"established"},{"key":"D","word":"fascinates"},{"key":"E","word":"hypothesis"},{"key":"F","word":"maximum"},{"key":"G","word":"momentum"},{"key":"H","word":"mysteriously"},{"key":"I","word":"perfect"},{"key":"J","word":"precision"},{"key":"K","word":"puzzled"},{"key":"L","word":"remnants"},{"key":"M","word":"removed"},{"key":"N","word":"revelations"},{"key":"O","word":"slightly"}],"answers":{"26":"K","27":"M","28":"A","29":"L","30":"F","31":"D","32":"I","33":"J","34":"E","35":"O"}},{"id":"2018_06_1_matching","kind":"matching","intro":"Peer Pressure Has a Positive Side","paragraphs":[{"key":"A","text":"Parents of teenagers often view their children‘s friends with something like suspicion. They worry that the adolescent peer group has the power to push its members into behavior that is foolish and even dangerous. Such wariness is well founded: statistics show, for example, that a teenage driver with a same-age passenger in the car is at higher risk of a fatal crash than an adolescent driving alone or with an adult."},{"key":"B","text":"In a 2005 study, psychologist Laurence Steinberg of Temple University and his co-author, psychologist Margo Gardner, then at Temple, divided 306 people into three age groups: young adolescents, with a mean age of 14; older adolescents, with a mean age of 19; and adults, aged 24 and older. Subjects played a computerized driving game in which the player must avoid crashing into a wall that materializes, without warning, on the roadway. Steinberg and Gardner randomly assigned some participants to play alone or with two same-age peers looking on."},{"key":"C","text":"Older adolescents scored about 50 percent higher on an index of risky driving when their peers were in the room—and the driving of early adolescents was fully twice as reckless when other young teens were around. In contrast, adults behaved in similar ways regardless of whether they were on their own or observed by others. “The presence of peers makes adolescents and youth, but not adults, more likely to take risks,” Steinberg and Gardner concluded."},{"key":"D","text":"Yet in the years following the publication of this study, Steinberg began to believe that this interpretation did not capture the whole picture. As he and other researchers examined the question of why teens were more apt to take risks in the company of other teenagers, they came to suspect that a crowd‘s influence need not always be negative. Now some experts are proposing that we should take advantage of the teen brain’s keen sensitivity to the presence of friends and leverage it to improve education."},{"key":"E","text":"In a 2011 study, Steinberg and his colleagues turned to functional MRI （磁共振） to investigate how the presence of peers affects the activity in the adolescent brain. They scanned the brains of 40 teens and adults who were playing a virtual driving game designed to test whether players would brake at a yellow light or speed on through the crossroad."},{"key":"F","text":"The brains of teenagers, but not adults, showed greater activity in two regions associated with rewards when they were being observed by same-age peers than when alone. In other words, rewards are more intense for teens when they are with peers, which motivates them to pursue higher-risk experiences that might bring a big payoff （such as the thrill of just making the light before it turns red）. But Steinberg suspected this tendency could also have its advantages. In his latest experiment, published online in August, Steinberg and his colleagues used a computerized version of a card game called the Iowa Gambling Task to investigate how the presence of peers affects the way young people gather and apply information."},{"key":"G","text":"The results: Teens who played the Iowa Gambling Task under the eyes of fellow adolescents engaged in more exploratory behavior, learned faster from both positive and negative outcomes, and achieved better performance on the task than those who played in solitude. “What our study suggests is that teenagers learn more quickly and more effectively when their peers are present than when they‘re on their own,” Steinberg says. And this finding could have important implications for how we think about educating adolescents."},{"key":"H","text":"Matthew D. Lieberman, a social cognitive neuroscientist at the University of California, Los Angeles, and author of the 2013 book Social: Why Our Brains Are Wired to Connect， suspects that the human brain is especially adept at learning socially salient information. He points to a classic 2004 study in which psychologists at Dartmouth College and Harvard University used functional MRI to track brain activity in 17 young men as they listened to descriptions of people while concentrating on either socially relevant cues （for example, trying to form an impression of a person based on the description） or more socially neutral information （such as noting the order of details in the description）.The descriptions were the same in each condition, but people could better remember these statements when given a social motivation. Lieberman, a social cognitive neuroscientist at the University of California, Los Angeles, and author of the 2013 book Social: Why Our Brains Are Wired to Connect， suspects that the human brain is especially adept at learning socially salient information. He points to a classic 2004 study in which psychologists at Dartmouth College and Harvard University used functional MRI to track brain activity in 17 young men as they listened to descriptions of people while concentrating on either socially relevant cues （for example, trying to form an impression of a person based on the description） or more socially neutral information （such as noting the order of details in the description）.The descriptions were the same in each condition, but people could better remember these statements when given a social motivation."},{"key":"I","text":"The study also found that when subjects thought about and later recalled descriptions in terms of their informational content, regions associated with factual memory, such as the medial temporal lobe, became active. But thinking about or remembering descriptions in terms of their social meaning activated the dorsomedial prefrontal cortex—part of the brain‘s social network—even as traditional memory regions registered low levels of activity. More recently, as he reported in a 2012 review, Lieberman has discovered that this region may be part of a distinct network involved in socially motivated learning and memory. Such findings, he says, suggest that “this network can be called on to process and store the kind of information taught in school—potentially giving students access to a range of untapped mental powers.”"},{"key":"J","text":"If humans are generally geared to recall details about one another, this pattern is probably even more powerful among teenagers who are very attentive to social details: who is in, who is out, who likes whom, who is mad at whom. Their penchant for social drama is not—or not only—a way of distracting themselves from their schoolwork or of driving adults crazy. It is actually a neurological（神经的） sensitivity, initiated by hormonal changes. Evolutionarily speaking, people in this age group are at a stage in which they can prepare to find a mate and start their own family while separating from parents and striking out on their own. To do this successfully, their brain prompts them to think and even obsess about others."},{"key":"K","text":"Yet our schools focus primarily on students as individual entities. What would happen if educators instead took advantage of the fact that teens are powerfully compelled to think in social terms? In Social, Lieberman lays out a number of ways to do so. History and English could be presented through the lens of the psychological drives of the people involved. One could therefore present Napoleon in terms of his desire to impress or Churchill in terms of his lonely melancholy. Less inherently interpersonal subjects, such as math, could acquire a social aspect through team problem solving and peer tutoring. Research shows that when we absorb information in order to teach it to someone else, we learn it more accurately and deeply, perhaps in part because we are engaging our social cognition."},{"key":"L","text":"And although anxious parents may not welcome the notion, educators could turn adolescent recklessness to academic ends. “Risk taking in an educational context is a vital skill that enables progress and creativity,” wrote Sarah-Jayne Blakemore, a cognitive neuroscientist at University College London, in a review published last year. Yet, she noted, many young people are especially risk averse at school—afraid that one low test score or mediocre grade could cost them a spot at a selective university. We should assure such students that risk, and even peer pressure, can be a good thing—as long as it happens in the classroom and not the car."}],"statements":[{"n":36,"text":"It is thought probable that the human brain is particularly good at picking-up socially important information."},{"n":37,"text":"It can be concluded from experiment that the presence of peers increases risk-taking by adolescents and youth."},{"n":38,"text":"Students should be told that risk-taking in the classroom can be something positive."},{"n":39,"text":"The urge of finding a mate and getting married accounts for adolescents’ greater attention to social interactions."},{"n":40,"text":"According to Steinberg, the presence of peers increases the speed and effectiveness of teenagers’ leaning."},{"n":41,"text":"Teenagers’ parents are often concerned about negative peer influence."},{"n":42,"text":"Activating the brain’s social network involved in socially motivated learning and memory may allow students to tap unused mental powers."},{"n":43,"text":"The presence of peer intensifies the feeling of rewards in teens’ brains."},{"n":44,"text":"When we absorb information for the purpose of imparting it to others, we do so with greater secretary and depth."},{"n":45,"text":"Some experts are suggesting that we turn peer influence to good use in education."}],"qnums":[36,37,38,39,40,41,42,43,44,45],"answers":{"36":"H","37":"C","38":"L","39":"J","40":"G","41":"A","42":"I","43":"F","44":"K","45":"D"}},{"id":"2018_06_1_careful1","kind":"careful","passageNo":1,"passage":"【 Passage One 】\n\nQuestions 46 to 50 are based on the following passage.\n\nThe Ebro Delta, in Spain, famous as a battleground during the Spanish Civil War, is now the setting for a different contest, one that is pitting rice farmers against two enemies: the rice-eating giant apple snail, and rising sea levels. What happens here will have a bearing on the future of European rice production and the overall health of southern European wetlands.\n\nLocated on the Mediterranean just two hours south of Barcelona, the Ebro Delta produces 120 million kilograms of rice a year, making it one of the continent’s most important rice-growing areas. As the sea creeps into these freshwater marshes, however, rising salinity （盐分） is hampering rice production. At the same time, this sea-water also kills off the greedy giant apple snail, an introduced pest that feeds on young rice plants. The most promising strategy has become to harness one foe against the other.\n\nThe battle is currently being waged on land, in greenhouses at the University of Barcelona. Scientists working under the banner “Project Neurice” are seeking varieties of rice that can withstand the increasing salinity without losing the absorbency that makes European rice ideal for traditional Spanish and Italian dishes.\n\n“The project has two sides,” says Xavier Serrat, Neurice project manager and researcher at the University of Barcelona. “The short-term fight against the snail, and a mid- to long-term fight against climate change. But the snail has given the project greater urgency.”\n\nOriginally from South America, the snails were accidentally introduced into the Ebro Delta by Global Aquatic Technologies, a company that raised the snails for fresh-water aquariums （水族馆）, but failed to prevent their escape. For now, the giant apple snail’s foothold in Europe is limited to the Ebro Delta. But the snail continues its march to new territory, says Serrat. “The question is not if it will reach other rice-growing areas of Europe, but when.”\n\nOver the next year and a half investigators will test the various strains of saline-tolerant rice they’ve concocted. In 2018, farmers will plant the varieties with the most promise in the Ebro Delta and Europe’s other two main rice-growing regions—along the Po in Italy, and France’s Rhône. A season in the field will help determine which, if any, of the varieties are ready for commercialization.\n\nAs an EU-funded effort, the search for salt-tolerant varieties of rice is taking place in all three countries. Each team is crossbreeding a local European short-grain rice with a long-grain Asian variety that carries the salt-resistant gene. The scientists are breeding successive generations to arrive at varieties that incorporate salt tolerance but retain about 97 percent of the European rice genome （基因组）.","questions":[{"n":46,"stem":"Why does the author mention the Spanish Civil War at the beginning of the passage?","options":[{"key":"A","text":"It had great impact on the life of Spanish rice farmers."},{"key":"B","text":"It is of great significance in the records of Spanish history."},{"key":"C","text":"Rice farmers in the Ebro Delta are waging a battle of similar importance."},{"key":"D","text":"Rice farmers in the Ebro Delta are experiencing as hard a time as in the war."}],"answer":"C"},{"n":47,"stem":"What may be the most effective strategy for rice farmers to employ in fighting their enemies?","options":[{"key":"A","text":"Striking the weaker enemy first."},{"key":"B","text":"Eliminating the enemy one by one。"},{"key":"C","text":"Killing two bird with one stone."},{"key":"D","text":"Using one evil to combat the other."}],"answer":"D"},{"n":48,"stem":"What do we learn about “Project Neurice”?","options":[{"key":"A","text":"Its goals will have to be realized at a cost."},{"key":"B","text":"It aims to increase the yield of Spanish rice."},{"key":"C","text":"Its immediate priority is to bring the pest under control."},{"key":"D","text":"It tries to kill the snails with the help of climate change."}],"answer":"C"},{"n":49,"stem":"What does Neurice project manager say about the giant apple snail?","options":[{"key":"A","text":"It can survive only on southern European wetlands."},{"key":"B","text":"It will invade other rice-growing regions of Europe."},{"key":"C","text":"It multiplies at a speed beyond human imagination."},{"key":"D","text":"It was introduced into the rice fields on purpose."}],"answer":"B"},{"n":50,"stem":"What is the ultimate goal of the EU-funded program?","options":[{"key":"A","text":"Cultivating ideal salt-resistant rice varieties."},{"key":"B","text":"Increasing the absorbency of the Spanish rice."},{"key":"C","text":"Introducing Spanish rice to the rest of Europe."},{"key":"D","text":"Popularizing the rice crossbreeding technology."}],"answer":"A"}],"qnums":[46,47,48,49,50]},{"id":"2018_06_1_careful2","kind":"careful","passageNo":2,"passage":"【 Passage Two 】\n\nQuestions 51 to 55 are based on the following passage\n\nPhotography was once an expensive, laborious ordeal reserved for life’s greatest milestones. Now, the only apparent cost to taking infinite photos of something as common as a meal is the space on your hard drive and your dining companion’s patience.\n\nBut is there another cost, a deeper cost, to documenting a life experience instead of simply enjoying it? “You hear that you shouldn’t take all these photos and interrupt the experience, and it’s bad for you, and we’re not living in the present moment,” says Kristin Diehl, associate professor of marketing at the University of Southern California Marshall School of Business.\n\nDiehl and her fellow researchers wanted to find out if that was true, so they embarked on a series of nine experiments in the lab and in the field testing people’s enjoyment in the presence or absence of a camera. The results, published in the Journal of Personality and Social Psychology, surprised them. Taking photos actually makes people enjoy what they’re doing more, not less.\n\n“What we find is you actually look at the world slightly differently, because you’re looking for things you want to capture, that you may want to hang onto,” Diehl explains. “That gets people more engaged in the experience, and they tend to enjoy it more.”\n\nTake sightseeing. In one experiment, nearly 200 participants boarded a double-decker bus for a tour of Philadelphia. Both bus tours forbade the use of cell phones but one tour provided digital cameras and encouraged people to take photos. The people who took photos enjoyed the experience significantly more, and said they were more engaged, than those who didn’t.\n\nSnapping a photo directs attention, which heightens the pleasure you get from whatever you’re looking at, Diehl says. It works for things as boring as archaeological（考古的）museums, where people were given eye-tracking glasses and instructed either to take photos or not. “People look longer at things they want to photograph,” Diehl says. They report liking the exhibits more, too.\n\nTo the relief of Instagrammers（Instagram用户）everywhere, it can even make meals more enjoyable. When people were encouraged to take at least three photos while they ate lunch, they were more immersed in their meals than those who weren’t told to take photos.\n\nWas it the satisfying click of the camera? The physical act of the snap? No, they found; just the act of planning to take a photo—and not actually taking it—had the same joy-boosting effect. “If you want to take mental photos, that works the same way,” Diehl says. “Thinking about what you would want to photograph also gets you more engaged.”","questions":[{"n":51,"stem":"What does the author say about photo-taking in the past?","options":[{"key":"A","text":"It was a painstaking effort for recording life’s major events."},{"key":"B","text":"It was a luxury that only a few wealthy people could enjoy."},{"key":"C","text":"It was a good way to preserve one’s precious images."},{"key":"D","text":"It was a skill that required lots of practice to master."}],"answer":"A"},{"n":52,"stem":"Kristin Diehl conducted a series of experiments on photo-taking to find out_________.","options":[{"key":"A","text":"what kind of pleasure it would actually bring to photo-takers"},{"key":"B","text":"whether people enjoyed it when they did sightseeing"},{"key":"C","text":"how it could help to enrich people’s life experiences"},{"key":"D","text":"whether it prevented people enjoying what they were doing"}],"answer":"D"},{"n":53,"stem":"What do the results of Dienl’s experiments show about people taking pictures?","options":[{"key":"A","text":"They are distracted from what they are doing."},{"key":"B","text":"They can better remember what they see or do."},{"key":"C","text":"They are more absorbed in what catches their eye."},{"key":"D","text":"They can have a better understanding of the world."}],"answer":"C"},{"n":54,"stem":"What is found about museum visitors with the aid of eye-tracking glasses?","options":[{"key":"A","text":"They come out with better photographs of the exhibits."},{"key":"B","text":"They focus more on the exhibits when taking pictures."},{"key":"C","text":"They have a better view of what are on display."},{"key":"D","text":"They follow the historical events more easily."}],"answer":"B"},{"n":55,"stem":"What do we learn from the last paragraph?","options":[{"key":"A","text":"It is better to make plans before taking photos."},{"key":"B","text":"Mental photos can be as beautiful as snapshots."},{"key":"C","text":"Photographers can derive great joy from the click of the camera."},{"key":"D","text":"Even the very thought of taking a photo can have a positive effect."}],"answer":"D"}],"qnums":[51,52,53,54,55]}]}],"_meta":{"source":"https://github.com/202704948-design/astrbot_plugin_cet6","license":"AGPL-3.0","generatedAt":"2026-11-24T13:55:05.603Z","schemaVersion":2,"papers":27,"sections":82,"skipped":14}};
-const REAL_LISTENING_ANSWERS = {"version":1,"source":"Drhm1224/cet6-all-in-one (via alei37/dsh-cet6-tutor)","sourceUrl":"https://github.com/Drhm1224/cet6-all-in-one","license":"AGPL-3.0","generatedAt":"2026-11-24T13:55:05.606Z","count":14,"answers":{"2023_06_1":{"1":"B","2":"B","3":"C","4":"A","5":"D","6":"C","7":"A","8":"D","9":"A","10":"B","11":"D","12":"C","13":"D","14":"B","15":"C","16":"A","17":"C","18":"B","19":"D","20":"C","21":"B","22":"D","23":"A","24":"D","25":"A"},"2023_06_2":{"1":"D","2":"A","3":"C","4":"B","5":"D","6":"C","7":"D","8":"A","9":"A","10":"B","11":"C","12":"A","13":"B","14":"D","15":"C","16":"D","17":"A","18":"C","19":"C","20":"B","21":"C","22":"B","23":"B","24":"A","25":"D"},"2023_12_1":{"1":"B","2":"C","3":"A","4":"D","5":"D","6":"C","7":"D","8":"B","9":"D","10":"A","11":"C","12":"B","13":"A","14":"D","15":"C","16":"A","17":"B","18":"B","19":"C","20":"B","21":"D","22":"A","23":"D","24":"C","25":"C"},"2023_12_2":{"1":"D","2":"A","3":"C","4":"B","5":"A","6":"A","7":"B","8":"C","9":"B","10":"D","11":"C","12":"A","13":"B","14":"D","15":"A","16":"A","17":"B","18":"D","19":"B","20":"A","21":"C","22":"D","23":"B","24":"A","25":"A"},"2023_12_3":{"1":"D","2":"A","3":"C","4":"C","5":"D","6":"A","7":"B","8":"D","9":"D","10":"B","11":"A","12":"A","13":"D","14":"D","15":"B","16":"D","17":"B","18":"B","19":"C","20":"D","21":"C","22":"C","23":"A","24":"D","25":"A"},"2024_06_1":{"1":"D","2":"B","3":"C","4":"A","5":"A","6":"B","7":"D","8":"C","9":"A","10":"B","11":"B","12":"D","13":"C","14":"C","15":"D","16":"A","17":"C","18":"B","19":"A","20":"B","21":"D","22":"D","23":"A","24":"D","25":"C"},"2024_06_2":{"1":"D","2":"C","3":"A","4":"B","5":"D","6":"C","7":"D","8":"A","9":"A","10":"D","11":"B","12":"B","13":"C","14":"D","15":"C","16":"D","17":"A","18":"C","19":"C","20":"B","21":"C","22":"B","23":"B","24":"A","25":"D"},"2024_12_1":{"1":"B","2":"A","3":"C","4":"C","5":"A","6":"B","7":"A","8":"D","9":"A","10":"B","11":"B","12":"D","13":"C","14":"C","15":"D","16":"A","17":"C","18":"B","19":"A","20":"B","21":"D","22":"D","23":"A","24":"D","25":"C"},"2024_12_2":{"1":"A","2":"C","3":"A","4":"B","5":"D","6":"C","7":"D","8":"A","9":"A","10":"D","11":"B","12":"B","13":"C","14":"D","15":"C","16":"D","17":"A","18":"C","19":"C","20":"B","21":"C","22":"B","23":"B","24":"A","25":"D"},"2024_12_3":{"1":"D","2":"C","3":"A","4":"C","5":"A","6":"B","7":"A","8":"D","9":"C","10":"B","11":"C","12":"B","13":"C","14":"B","15":"A","16":"A","17":"B","18":"C","19":"A","20":"D","21":"C","22":"B","23":"D","24":"C","25":"A"},"2025_06_1":{"1":"C","2":"B","3":"D","4":"A","5":"A","6":"D","7":"C","8":"D","9":"C","10":"B","11":"A","12":"C","13":"C","14":"B","15":"B","16":"D","17":"A","18":"B","19":"B","20":"C","21":"B","22":"D","23":"A","24":"D","25":"A"},"2025_06_2":{"1":"B","2":"A","3":"C","4":"D","5":"A","6":"B","7":"D","8":"C","9":"B","10":"C","11":"A","12":"C","13":"A","14":"B","15":"D","16":"C","17":"B","18":"D","19":"C","20":"D","21":"C","22":"C","23":"D","24":"B","25":"C"},"2025_12_1":{"1":"D","2":"D","3":"B","4":"C","5":"A","6":"B","7":"D","8":"C","9":"D","10":"A","11":"C","12":"B","13":"B","14":"C","15":"D","16":"B","17":"A","18":"D","19":"C","20":"B","21":"D","22":"C","23":"A","24":"C","25":"D"},"2025_12_2":{"1":"B","2":"A","3":"C","4":"D","5":"A","6":"B","7":"D","8":"C","9":"B","10":"C","11":"A","12":"C","13":"A","14":"B","15":"D","16":"C","17":"B","18":"D","19":"B","20":"B","21":"C","22":"B","23":"C","24":"C","25":"B"}}};
-
-    // ===== parts/16-listening-data.js ========================================
-// Generated by scripts/build-real-listening.mjs — do not edit by hand.
-// Offline copy of the real CET-6 listening bank (27 papers, 2019–2025).
-const REAL_LISTENING_BANK = {"2024_12_2":{"meta":{"year":"2024","month":"12","set_num":"2","mp3_file":"cet6_2024_12_2.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"C","3":"A","4":"B","5":"D","6":"C","7":"D","8":"B","9":"A","10":"B","11":"B","12":"D","13":"C","14":"C","15":"A","16":"D","17":"B","18":"B","19":"A","20":"C","21":"B","22":"A","23":"D","24":"D","25":"A"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"options":{"A":"Changing his major.","B":"His family situation.","C":"Revising his graduation thesis.","D":"His passion for Art History."}},{"q_num":2,"options":{"A":"He doesn’t think it legitimate to depend on his father.","B":"He thinks his financial situation has now changed.","C":"He doesn’t think it will provide him with a living.","D":"He thinks it nourishes the financially secure only."}},{"q_num":3,"options":{"A":"Try his best to socialize and build a network in the art industry.","B":"Seek financially viable employment opportunities after graduation.","C":"Investigate all possible ways to become a celebrity in the art world.","D":"Strike a balance between intellectual pursuits and financial security."}},{"q_num":4,"options":{"A":"Money.","B":"Time.","C":"Determination.","D":"Optimism."}},{"q_num":5,"options":{"A":"Their decision on investigating beef consumption.","B":"Their original ideas about the domestic market.","C":"Their different approaches to a case study.","D":"Their end-of-semester business projects."}},{"q_num":6,"options":{"A":"Expanding farmland out west.","B":"Importing most of the beef.","C":"Raising cattle domestically.","D":"Continuing to boost economic growth."}},{"q_num":7,"options":{"A":"Technical equipment.","B":"Business consultancy.","C":"Beef.","D":"Car washing."}},{"q_num":8,"options":{"A":"Car owners of all walks of life.","B":"High-end customers in big cities.","C":"Consumers craving for professional service.","D":"Well-off dealers seeking a profitable markup."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"options":{"A":"Parents’ talking with them during TV time raises their curiosity levels.","B":"Their daily television exposure cuts parent-child conversation time.","C":"The more TV they watch the poorer their progress in development.","D":"Their socioeconomic levels impact their academic achievement."}},{"q_num":10,"options":{"A":"Kids’ enhanced learning.","B":"Kids’ curiosity levels.","C":"Kids’ reading and math.","D":"Kids’ behavioral development."}},{"q_num":11,"options":{"A":"It can hinder kids from getting on with their peers.","B":"It can cut into kids’ time on exploratory activities.","C":"It can arouse kids’ interest in how people interact in real life.","D":"It can widen the gap between kids from different economic statuses."}},{"q_num":12,"options":{"A":"Exerting ourselves too hard in order to attain our life’s goals.","B":"Being possessed with a single thought of professional success.","C":"Trying every means to beat others in terms of personal aspirations.","D":"Being mindlessly driven to possess more and more material things."}},{"q_num":13,"options":{"A":"We might isolate ourselves from our fellow beings.","B":"We might acquire an incorrect sense of well-being.","C":"We might end up pursuing all the wrong things.","D":"We might make a mess of our personal lives."}},{"q_num":14,"options":{"A":"They should be based on solid theoretical concepts:","B":"They should take personal interests into account.","C":"They should include goals to help other people.","D":"They should increase our sense of worthiness."}},{"q_num":15,"options":{"A":"Drifting through life aimlessly.","B":"Giving up the chance to fulfill yourself.","C":"Abandoning all that life has to offer.","D":"Spoiling your character and integrity."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"options":{"A":"Grade-raising ways and means.","B":"Pressure-alleviating exercise.","C":"Revision-conducting approaches.","D":"Brain-boosting food and drink."}},{"q_num":17,"options":{"A":"Buying it from coffee shops.","B":"Building up a tolerance of it.","C":"Drinking it after 2 pm.","D":"Consuming it with sugar."}},{"q_num":18,"options":{"A":"By taking varied vitamin supplements.","B":"By consuming a rich variety of foods.","C":"By eating both oranges and frozen berries.","D":"By getting components packaged in tablets."}},{"q_num":19,"options":{"A":"Many people across advanced economies think the world is going from bad to worse.","B":"The news focuses on reporting catastrophes that occur across the world.","C":"A significant part of the world is experiencing another great recession.","D":"Many people have no idea of those living under miserable conditions."}},{"q_num":20,"options":{"A":"It has experienced ups and downs like any other historical trend.","B":"It is hailed as a miracle by both economists and ordinary people.","C":"It is the only way for all countries to share economic prosperity.","D":"It has given more and more countries a rare chance to thrive."}},{"q_num":21,"options":{"A":"Their fortunes may take a downturn.","B":"They can be classified as middle class.","C":"Their living standards have been deteriorating.","D":"They are experiencing a radical transformation."}},{"q_num":22,"options":{"A":"Why smells can activate emotional memories.","B":"How powerful the sense of smell can become.","C":"How scent particles revive memories forgotten.","D":"Why the scent of bread has a strong mental impact."}},{"q_num":23,"options":{"A":"The brain cells’ processing of memories experienced as strongly emotional.","B":"The activation of the brain’s emotion processing area by chemical particles:","C":"The interaction between chemical particles and the brain cells responsible for smell.","D":"The sensations of scents going directly to the brain’s emotional and memory centers."}},{"q_num":24,"options":{"A":"Imagination.","B":"Association.","C":"Experience.","D":"Context."}},{"q_num":25,"options":{"A":"The appreciation of their beauty is not subject to objective standards.","B":"The universal principle of beauty prevents a wide array of embodiments.","C":"The way their creators apply the principle of beauty may not be pleasing to everybody.","D":"Their creators interpret the universal principle of beauty each in their preferred way."}}]}}},"2025_06_1":{"meta":{"year":"2025","month":"06","set_num":"1","mp3_file":"cet6_2025_06_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"C","2":"B","3":"D","4":"A","5":"A","6":"D","7":"C","8":"D","9":"C","10":"B","11":"A","12":"C","13":"B","14":"B","15":"B","16":"D","17":"A","18":"B","19":"A","20":"D","21":"C","22":"D","23":"A","24":"D","25":"B"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"options":{"A":"Met the computer technician.","B":"Told the man about her trouble.","C":"Called the man’s company.","D":"Visited Alpha Maintenance."}},{"q_num":2,"options":{"A":"Consulted someone in charge.","B":"Came as soon as possible.","C":"Informed the central office at once.","D":"Designated an engineer to the case."}},{"q_num":3,"options":{"A":"Frustration.","B":"Intimidation.","C":"Desperation.","D":"Indignation."}},{"q_num":4,"options":{"A":"Whether the contents have been backed up.","B":"Whether they can find help somewhere else.","C":"Whether all data stored on the hard drive has got lost.","D":"Whether they need to wipe the system directories clean. Questions 5 to 8 are based on the conversation you have just heard."}},{"q_num":5,"options":{"A":"It’s boring.","B":"It’s challenging.","C":"It’s a beautiful thing.","D":"It’s unlike most jobs."}},{"q_num":6,"options":{"A":"Arbitrating between disagreeing solicitors.","B":"Preventing disputes from escalating.","C":"Buying and selling property.","D":"Mediating land disputes."}},{"q_num":7,"options":{"A":"Courts are intended for fixing major legal disputes.","B":"Courts are getting too bureaucratic to function.","C":"Courts can be frustrating and expensive.","D":"Courts can be frightening and arbitrary."}},{"q_num":8,"options":{"A":"The ability to make arguments in a unique way.","B":"The skill of preventing conflicts between parties concerned.","C":"The skill of foreseeing any potential stakes in their work.","D":"The ability to express themselves clearly and forcefully"}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"options":{"A":"They looked into the relationship between one’s prior knowledge and creativity.","B":"They offered novel ways to help older adults to keep their memories from aging.","C":"They proposed an explanation for old people’s difficulty in retrieving memories.","D":"They advanced a new model concerning human information storage and retrieval."}},{"q_num":10,"options":{"A":"Young adults rely on memory while older adults keep notes as a reminder.","B":"Older adults often retrieve irrelevant memories along with what they want","C":"Young adults accumulate knowledge much more quickly than older adults.","D":"Older adults generally perform cognitive tasks much slower than young adults."}},{"q_num":11,"options":{"A":"They show preserved, and sometimes enhanced, creativity.","B":"They frequently suffer from disorderly crowded memories.","C":"They can rely on their accumulated wisdom in an emergency.","D":"They may well be served by forgetting their prior knowledge. Questions 12 to 15 are based on the passage you have just heard."}},{"q_num":12,"options":{"A":"They are actually proud of the goods and services they produce.","B":"They are worried about being alienated from the outside world.","C":"They are rarely in control of many things related to their work.","D":"They are longing to share the profits made from their work."}},{"q_num":13,"options":{"A":"The steady decrease in productivity.","B":"The adverse effect on physical health.","C":"The feeling of being time poor.","D":"The rising economic inequality."}},{"q_num":14,"options":{"A":"It alters the structure of work.","B":"It puts jobs and wages at risk.","C":"It liberates people from tedious and laborious work.","D":"It creates new work opportunities in the IT industry."}},{"q_num":15,"options":{"A":"Finding meaning in work.","B":"Prioritizing life over work.","C":"Improving relationships in the community.","D":"Realizing one’s social value in the workplace."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"options":{"A":"Affect our attitude to novel tasks.","B":"Distinguish us in the social world.","C":"Outweigh IQ in importance.","D":"Impact academic achievements."}},{"q_num":17,"options":{"A":"By pressing a hidden button.","B":"By pushing a big button on top.","C":"By pressing two buttons at the same time.","D":"By helping the babies push the right button."}},{"q_num":18,"options":{"A":"Perform difficult tasks successfully just by observing how adults acted.","B":"Make generalizable inferences about persistence from a few examples.","C":"Adapt themselves to different social contexts.","D":"Work hard to interact with experimenters. Questions 19 to 21 are based on the recording you have just heard."}},{"q_num":19,"options":{"A":"Offering advice on overcoming habitual lateness.","B":"Exemplifying various recreational opportunities.","C":"Scrutinizing individuals’ defining traits.","D":"Suggesting ways for setting priorities."}},{"q_num":20,"options":{"A":"Make the breakfast simpler.","B":"Take the alarms seriously.","C":"Ready yourself in the early dawn.","D":"Get prepared the night before."}},{"q_num":21,"options":{"A":"Finish the prior task 30 minutes earlier.","B":"Keep ourselves from hitting a bump.","C":"Leave time in between activities.","D":"Try to avoid possible hold-ups. Questions 22 to 25 are based on the recording you have just heard"}},{"q_num":22,"options":{"A":"Their lifestyles vary.","B":"Their traits vary.","C":"They have different customs.","D":"They have different feels."}},{"q_num":23,"options":{"A":"They are not as willing to help strangers.","B":"They are not as patient with one another.","C":"They violate traffic rules more frequently.","D":"They become more easily irritated in public."}},{"q_num":24,"options":{"A":"It was practiced by Boston’s founding fathers.","B":"It is not deemed exotic by Proper Bostonians.","C":"It was adopted by Boston’s upper class.","D":"It is not part of Boston’s local culture."}},{"q_num":25,"options":{"A":"Stick to its own way of showing courtesy to strangers.","B":"Follow the examples set by Paris and New York City.","C":"Learn from the world’s major cities in promoting tourism.","D":"Take pride in its history and adhere to its cultural tradition."}}]}}},"2025_06_2":{"meta":{"year":"2025","month":"06","set_num":"2","mp3_file":"cet6_2025_06_2.mp3","has_mp3":true,"meta_source":"upstream","answers_source":"override"},"answers":{"1":"B","2":"A","3":"C","4":"D","5":"A","6":"B","7":"D","8":"C","9":"B","10":"C","11":"A","12":"C","13":"A","14":"B","15":"D","16":"C","17":"B","18":"D","19":"C","20":"D","21":"C","22":"C","23":"D","24":"B","25":"C"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"options":{"A":"They have to make a choice by the end of the day.","B":"Both candidates are very keen on getting the job.","C":"They hold different views on the procedure.","D":"Both candidates are quite competitive."}},{"q_num":2,"options":{"A":"Both Rachel and Peter came across as respectful and professional.","B":"Rachel scored moderately higher grades than Peter at school.","C":"Both Rachel and Peter excelled in their academic pursuit.","D":"Peter appeared slightly stronger than Rachel physically."}},{"q_num":3,"options":{"A":"His use of body language.","B":"His accumulation of experience.","C":"His unusual state of mind.","D":"His knowledge about the company."}},{"q_num":4,"options":{"A":"Compare the candidates side by side again.","B":"Ask the board to cast the deciding vote.","C":"Find a way to break the tie next time.","D":"Let John make the final decision."}},{"q_num":5,"options":{"A":"The private label “L’Orange”.","B":"The woman's latest collection.","C":"This season's new fashion.","D":"The head designer's role."}},{"q_num":6,"options":{"A":"Something reflecting the social norms.","B":"Something meeting public expectations.","C":"Something slightly absurd.","D":"Something a bit ambiguous."}},{"q_num":7,"options":{"A":"Merge styles often at opposite ends of the fashion spectrum.","B":"Learn from the designs of the Asian rural mountain villagers.","C":"Make velvet capes look both majestic and masculine.","D":"Draw intricate patterns onto a traditional power suit."}},{"q_num":8,"options":{"A":"Obtaining the woman's signature.","B":"Seeing the woman's new creations.","C":"Incorporating indigenous aspects into his work.","D":"Sharing more ideas with the woman next time."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"options":{"A":"They could readily recognize their owner simply by looking.","B":"They could understand the implications of human commands.","C":"They could be domesticated to act as our companions.","D":"They could follow pointing gestures without training."}},{"q_num":10,"options":{"A":"Cultivating them to be intelligent creatures.","B":"Training them to behave like domesticated dogs.","C":"Understanding how humans impact their behavior.","D":"Taking measures to reduce their numbers."}},{"q_num":11,"options":{"A":"Tame them through repeated training.","B":"Treat them with sensitivity and respect.","C":"Make them responsive to our commands.","D":"Watch their behavior and try to improve it."}},{"q_num":12,"options":{"A":"The temperature inside it varies from place to place.","B":"Proper placement facilitates access to food products.","C":"Its different shelves are designed for different purposes.","D":"The space in an average fridge changes from top to bottom."}},{"q_num":13,"options":{"A":"To slow the rising of temperature in it.","B":"To provide a big box of evenly cold air.","C":"To prevent germs from growing quickly.","D":"To keep the food cold as long as possible."}},{"q_num":14,"options":{"A":"On the top shelf.","B":"In the middle section.","C":"On the inside of its doors.","D":"At the back of its bottom shelf."}},{"q_num":15,"options":{"A":"They will be extra-chilly.","B":"They will be hard to defrost.","C":"They will be contaminated.","D":"They will be ruined."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"options":{"A":"Chronic depression.","B":"Growing feebleness.","C":"Hip fracture.","D":"Fatal infections."}},{"q_num":17,"options":{"A":"It feels real and relevant.","B":"It contributes to psychology.","C":"It outcompetes lots of academics’ research.","D":"It wins recognition outside of Birmingham."}},{"q_num":18,"options":{"A":"By bringing together experts old and young.","B":"By counting on advanced modem technology.","C":"By making full use of her expertise.","D":"By combining multiple perspectives"}},{"q_num":19,"options":{"A":"They don't teach basic organization.","B":"They don't focus on teaching techniques.","C":"They attach little importance to recipes.","D":"They hire very few distinguished chefs."}},{"q_num":20,"options":{"A":"It's unique to celebrity chefs.","B":"It's a way of transformation.","C":"It’s too demanding for them.","D":"It's a way of life to them."}},{"q_num":21,"options":{"A":"Respect others so as to be respected.","B":"Use time and resources in a wise way.","C":"Cultivate a habit of self-discipline.","D":"Learn from philosophers earnestly"}},{"q_num":22,"options":{"A":"The motive for hard work.","B":"The reason for stagnation.","C":"The basis for self-improvement.","D":"The justification for self-confidence."}},{"q_num":23,"options":{"A":"Feel confidence, happiness and satisfaction.","B":"Believe they have achieved their life goals.","C":"Use a key tool for setting ambitious goals.","D":"Stop imagining further progress in life."}},{"q_num":24,"options":{"A":"We feel we are always falling behind others.","B":"We have to adapt to the ever-changing goal.","C":"There are various misconceptions about goal setting.","D":"There are always problems with the goal originally set."}},{"q_num":25,"options":{"A":"Ignoring biases against women in the workplace.","B":"Giving birth to children and taking care of them.","C":"Failing to mandate breaks for childbirth and care.","D":"Lacking resources to address biological problems."}}]}}},"2022_09_1":{"meta":{"year":"2022","month":"09","set_num":"1","mp3_file":"cet6_2022_09_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"C","2":"D","3":"A","4":"B","5":"C","6":"B","7":"B","8":"D","9":"D","10":"C","11":"A","12":"D","13":"C","14":"B","15":"A","16":"D","17":"A","18":"A","19":"B","20":"C","21":"D","22":"B","23":"C","24":"A","25":"B"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"options":{"A":"It enables people to earn more money.","B":"It teaches the importance of financing.","C":"It helps people with budgeting.","D":"It introduces a novel way to invest."}},{"q_num":2,"options":{"A":"As computer coding has become an increasingly sought-after skill, more K-12 schools are working it into their curriculums. Some sttes have considered allowing students to forgo (ik3#) foreign language for coding classes, despite opposition from eductors.","B":"There’s a debte over whether it’s approprite to teach coding in elementary schools, with fierce opinions on each side. When it comes to allowing coding to fill foreign language requirements, though, most eductors agree; Coding should be added to curriculums, but not A the expense of foreign language","C":"The idea is tht computer progrtming is a language, allowing people to communicte with machines and progrts. It’s the language of the 21st century and more valuable than a ntural language, some advoctes argue. The computer science field is growing faster than schools can keep up because of budget con","D":"According to the 2016 U.S. News/Raytheon STEM Index, computer science jobs have helped boost wages in the U.S., and computer-relted jobs hold the top seven positions in STEM fields for highest number of workers. Foreign language interest, on the other hand, is declining for the first time since"}},{"q_num":3,"options":{"A":"Keep track of his money.","B":"Live within his means.","C":"Find more sources of income.","D":"Refrain from buying luxuries."}},{"q_num":4,"options":{"A":"It offers a greter variety of items.","B":"It helps avoid unnecessary spending.","C":"It changes one’s way of living.","D":"It saves one’s time for shopping. ‘Questions 5 to 8 are based on the converstion you have just heard,"}},{"q_num":5,"options":{"A":"It is brand-new.","B":"It has plenty of rooms.","C":"It belongs to her mother.","D":"It has been vacant for months."}},{"q_num":6,"options":{"A":"Space.","B":"Tranquillity.","C":"Appliances.","D":"Loction."}},{"q_num":7,"options":{"A":"Talk to his wife about the contract terms.","B":"Pay the first month’s rent and a deposit.","C":"Check the references of the flt owner.","D":"Consult his solicitor one more time."}},{"q_num":8,"options":{"A":"She can have a wonderful view of the pond. _","B":"She will be much closer to her work place. _","C":"She can make friends with new neighbours.","D":"She will have plenty of space for her shoes."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"options":{"A":"The more commercials they see, the more brands they get to know.","B":"The more commercials they see, the more they adore celebrities. A","C":"The more television they wtch, the fewer conflicts in the ftily.","D":"The more television they wtch, the greter their parents’ stress."}},{"q_num":10,"options":{"A":"Inform children of the ftily’s financial sitution.","B":"Shift children’s Atention to interesting activities.","C":"Involve children in making purchasing decisions.","D":"Help children understand advertising’s intent."}},{"q_num":11,"options":{"A":"Their limited cognitive ability.","B":"Their strong ntural curiosity.","C":"Their admirtion for celebrities.","D":"Their lack of social experience. Questions 12 to 15 are based on the passage you have just heard,"}},{"q_num":12,"options":{"A":"Bad guys may do good deeds.","B":"Bad guys may go unpunished.","C":"Good guys may not always cooperte.","D":"Good guys may get unfair tretment."}},{"q_num":13,"options":{"A":"By wht we do.","B":"By fair evalution.","C":"In comparison with others.","D":"In accordance with set standards."}},{"q_num":14,"options":{"A":"Learn from them earnestly.","B":"Compete with them actively.","C":"Leave them alone temporarily.","D":"Cooperte with them sincerely."}},{"q_num":15,"options":{"A":"Being dismissed as hypocritical.","B":"Not getting the reward they deserve.","C":"Having to make too many sacrifices.","D":"Being misunderstood by people around."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"options":{"A":"They are increasingly aware of gender differences.","B":"They engage themselves in positive recollection.","C":"They begin to see the importance of friendship.","D":"They make friends with peers of the ste sex."}},{"q_num":17,"options":{"A":"Competing for position.","B":"Pursuing fashion.","C":"Forging close ties with friends.","D":"Fulfilling ftily obligtions."}},{"q_num":18,"options":{"A":"They prioritize romance over friendship.","B":"They try to strengthen ste-sex friendships.","C":"They begin to take friendship more seriously.","D":"They compete intensely for romantic partners. ‘Questions 19 to 21 are based on the recording you have just heard."}},{"q_num":19,"options":{"A":"They regard it as a mtter of sheer privacy.","B":"They are worried about being turned down.","C":"They fear tht their condition will be made widely known.","D":"They are afraid to be discriminted against once recruited."}},{"q_num":20,"options":{"A":"After receiving a job offer.","B":"During a job interview.","C":"When confirming an interview.","D":"Upon completing a cover letter."}},{"q_num":21,"options":{"A":"Describe the true stte of their health.","B":"Provide all the informtion required.","C":"Stress the irrelevance of their disability to the job.","D":"Avoid mentioning the nte of their disability. Questions 22 to 25 are based on the recording you have just heard,"}},{"q_num":22,"options":{"A":"Their scores were least affected by music with speech.","B":"It was the poorest when there was background speech. A","C":"Their scores were most depressed with instrumental music.","D":"It was disrupted by the sound of an air conditioner or fan."}},{"q_num":23,"options":{"A":"It has to do with the type and volume of the background noise.","B":"It has to do with short-term memory for listening comprehension.","C":"It depends on the overlap in processing different kinds of informtion.","D":"It depends on the participants’ ability to concentrte on the task A hand."}},{"q_num":24,"options":{"A":"Keep everything as quiet as possible.","B":"Play nothing but instrumental music.","C":"Use vocal mterial as little as possible.","D":"Wear a pair of earphones or headphones."}},{"q_num":25,"options":{"A":"Sociable people were immune to all distractions.","B":"Shy quiet people were most adversely impacted.","C":"Less outgoing people were more affected by silence.","D":"Confident people were unaffected by high-arousal music."}}]}}},"2022_12_1":{"meta":{"year":"2022","month":"12","set_num":"1","mp3_file":"cet6_2022_12_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"B","3":"A","4":"D","5":"C","6":"C","7":"D","8":"B","9":"B","10":"A","11":"C","12":"D","13":"C","14":"B","15":"A","16":"D","17":"A","18":"B","19":"C","20":"A","21":"B","22":"B","23":"C","24":"C","25":"D"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"She hasn’t started writing it.","B":"She hasn’t decided on a topic.","C":"She is proofreading the first draft.","D":"She is working on the references."}},{"q_num":2,"question":"","options":{"A":"He lent many books to the man for reference.","B":"He offered the man advice on resource hunting.","C":"He published a lot in a number of reputable journals.","D":"He told the man to be selective when using e-resources."}},{"q_num":3,"question":"","options":{"A":"He didn’t think her dissertation topic viable.","B":"He wasn’t interested in her dissertation topic.","C":"He didn’t want her to rush through her dissertation.","D":"He wasn’t specific about the length of her dissertation."}},{"q_num":4,"question":"","options":{"A":"Change her research methodology.","B":"Narrow down her dissertation topic.","C":"Consult her professor more.","D":"Follow the man’s advice."}},{"q_num":5,"question":"","options":{"A":"He has translated 12 books.","B":"He is a well-known nutritionist.","C":"His books sell well worldwide.","D":"His latest book sold a million copies."}},{"q_num":6,"question":"","options":{"A":"The desire of Americans to try exotic cuisines.","B":"The demand for information about food safety.","C":"The fact that over half of Americans are overweight.","D":"The fact that science books are difficult to read."}},{"q_num":7,"question":"","options":{"A":"The general public.","B":"Those who are overweight.","C":"Those who want to lose weight.","D":"The medical community."}},{"q_num":8,"question":"","options":{"A":"Switch to a vegetarian diet.","B":"Follow a personalized diet.","C":"Adhere to doctors’ advice.","D":"Cut carbohydrate intake."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"The rate of their growth increased dramatically.","B":"The growth of their new brain cells doubled.","C":"They began to show signs of depression.","D":"They began to get irritated and restless."}},{"q_num":10,"question":"","options":{"A":"To avoid them in the future.","B":"To warn others against them.","C":"To make good sense of them.","D":"To reflect on their causes."}},{"q_num":11,"question":"","options":{"A":"Produce a surprising healing effect.","B":"Weaken one’s immunity in the long run.","C":"Make people more susceptible to illness.","D":"Provide protection against mental illnesses."}},{"q_num":12,"question":"","options":{"A":"Placing their own interests over their staff’s.","B":"Being overwhelmed by their daily routines.","C":"Lacking the ability to relate to their staff.","D":"Spending too much time handling email."}},{"q_num":13,"question":"","options":{"A":"Their leadership may be challenged.","B":"Their companies may go bankrupt.","C":"Unexpected events may occur.","D":"Major problems may result."}},{"q_num":14,"question":"","options":{"A":"Keep an eye on their employees.","B":"Motivate and inspire their team.","C":"Sacrifice some of the immediate goals. _","D":"Have greater ambition in overall planning."}},{"q_num":15,"question":"","options":{"A":"Cultivate self-control.","B":"Filter their email boxes.","C":"Respond only after work.","D":"Check only when necessary"}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"The key to increasing healthy food supply.","B":"The best way to improve marketing research.","C":"The impact of advertisements on consumption.","D":"The importance of the appearance of food."}},{"q_num":17,"question":"","options":{"A":"By focusing on the nutrients in different foods.","B":"By emphasizing the diversity of food.","C":"By stressing pleasing aesthetics of food.","D":"By winning the support of marketing professors."}},{"q_num":18,"question":"","options":{"A":"They can attract customers with the healthy qualities of their products.","B":"They can boost sales of healthy foods by making them visually appealing.","C":"They can turn to marketing professors for advice.","D":"They can rely on advertising for sales promotion."}},{"q_num":19,"question":"","options":{"A":"It has witnessed a spectacular surge in demand.","B":"It has met much criticism from environmentalists.","C":"It has seen more small businesses offering environment-friendly products.","D":"It has experienced increasingly fierce competition among global companies."}},{"q_num":20,"question":"","options":{"A":"Consumers now know much more about technology.","B":"Their mass production has sharply reduced the price.","C":"Consumers tend to favor all that is novel.","D":"Their quality has been greatly improved."}},{"q_num":21,"question":"","options":{"A":"Purchasing only this kind of products for home cleaning.","B":"Writing positive comments about them on social media.","C":"Demonstrating on TV how effective these products are.","D":"Telling one another about their incomparable virtues."}},{"q_num":22,"question":"","options":{"A":"Increasing cleaners’ workload.","B":"Blocking the fountains’ works.","C":"Breaking a time-honored ritual.","D":"Polluting the fountains’ water."}},{"q_num":23,"question":"","options":{"A":"They are occasionally retrieved by curious tourists.","B":"They are regularly donated to charity organizations.","C":"They are mostly used for the fountains’ maintenance.","D":"They are usually used as wages for fountain cleaners."}},{"q_num":24,"question":"","options":{"A":"It is invested in a series of businesses.","B":"It is used exclusively for its maintenance.","C":"It is used to run a supermarket for the needy.","D":"It is estimated to be about $40,000 a month."}},{"q_num":25,"question":"","options":{"A":"He was arrested for stealing money from four fountain cleaners.","B":"He was sentenced to 34 years’ imprisonment.","C":"He collected rare coins from around the world.","D":"He stole a lot of money from a fountain with a magnetic stick."}}]}}},"2022_12_2":{"meta":{"year":"2022","month":"12","set_num":"2","mp3_file":"cet6_2022_12_2.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"A","3":"D","4":"C","5":"C","6":"D","7":"B","8":"B","9":"A","10":"B","11":"C","12":"A","13":"C","14":"D","15":"B","16":"C","17":"A","18":"B","19":"B","20":"D","21":"A","22":"D","23":"D","24":"A","25":"C"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"Prioritizing happiness over money.","B":"Joining the club to get her new book.","C":"Managing one’s personal finances wisely.","D":"Consuming more only when earning more."}},{"q_num":2,"question":"","options":{"A":"She was in debt.","B":"She was a financial adviser.","C":"She earned $30,000 a month.","D":"She enjoyed a happy life."}},{"q_num":3,"question":"","options":{"A":"It reflects one’s earning power.","B":"It varies with one’s environment.","C":"It mirrors one’s sense of wellbeing.","D":"It changes with one’s goals in life."}},{"q_num":4,"question":"","options":{"A":"It would give him more time to be with his loved ones.","B":"It would be good for those who value relationships.","C":"It would mean major sacrifices for him.","D":"It would deprive him of his individuality."}},{"q_num":5,"question":"","options":{"A":"It was the artist’s first landscape.","B":"It was a painting by Christopher.","C":"It was donated by the artist herself.","D":"It was displayed at a retirement party."}},{"q_num":6,"question":"","options":{"A":"It was the painting that instantly made her rich.","B":"It has cost him a lot of money to purchase it.","C":"It was recently purchased by the gallery.","D":"It is owned by an anonymous collector."}},{"q_num":7,"question":"","options":{"A":"It reflects her emotions.","B":"It contains ample details.","C":"It appears perfectly symmetrical.","D":"It depicts the beauty of desolation."}},{"q_num":8,"question":"","options":{"A":"She is eccentric like any other artist.","B":"She is a very nice and intelligent artist.","C":"She is as lucky as any acclaimed artist. |","D":"She is one of the most productive artists."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"It is vital to one’s mental health.","B":"It leads to reconciliation and peace.","C":"It promotes interpersonal relationship.","D":"It keeps one from traumatic experience."}},{"q_num":10,"question":"","options":{"A":"When the offender has power over the victim.","B":"When the offender is not willing to apologize.","C":"When the offender is not duly penalized.","D":"When the offender adds insult to injury."}},{"q_num":11,"question":"","options":{"A":"Talk with the offender calmly.","B":"Accept the offender’s apology.","C":"Find out why he committed the offense.","D":"Determine how serious the offense was."}},{"q_num":12,"question":"","options":{"A":"The number of passengers dropped sharply.","B":"It served more and more commuters.","C":"The number of stations increased to 50.","D":"It became the longest in the United Kingdom."}},{"q_num":13,"question":"","options":{"A":"To increase capacity to meet growing needs.","B":"To make way for other means of transport.","C":"To have its systems modernised.","D":"To avoid further financial losses."}},{"q_num":14,"question":"","options":{"A":"It is generally recognised as a world heritage site.","B":"It is the fastest way to reach the city’s south side.","C":"It constitutes a source of revenue for the city.","D":"It helps reduce traffic jams in the city centre."}},{"q_num":15,"question":"","options":{"A":"They are usually crowded.","B":"They use high-tech systems.","C":"They accept smartcards only.","D":"They are colourfully decorated."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"They are quite friendly to humans.","B":"They are shrinking in numbers.","C":"They are unafraid of humans.","D":"They are especially fond of garbage."}},{"q_num":17,"question":"","options":{"A":"It is strictly forbidden.","B":"It is an uncommon sight.","C":"It is a gesture of human generosity.","D":"It is allowed only in certain areas."}},{"q_num":18,"question":"","options":{"A":"Share their food with the bear they see.","B":"Be prepared to run into a hungry bear.","C":"Try to be friendly with the bear they meet.","D":"Refrain from teasing bears with cubs."}},{"q_num":19,"question":"","options":{"A":"It refers to opinions that are radical and widespread.","B":"It means making judgments without adequate knowledge.","C":"It refers to deep-rooted beliefs about someone or something.","D":"It means sticking to one’s judgments even when proved wrong."}},{"q_num":20,"question":"","options":{"A":"They often lead to war between religious groups.","B":"They keep certain occupations from thriving.","C":"They allow myths and half-truths to persist.","D":"They prevent us from getting to the truth."}},{"q_num":21,"question":"","options":{"A":"When we start to feel superior.","B":"When we mix with prejudiced people.","C":"When we live in an isolated neighborhood.","D":"When we try to keep up with those around us."}},{"q_num":22,"question":"","options":{"A":"Motivated.","B":"Disappointed.","C":"Perplexed.","D":"Shocked."}},{"q_num":23,"question":"","options":{"A":"They would change with the passage of time.","B":"They would benefit young people’s adult life.","C":"They would help kids grow.","D":"They would last a lifetime."}},{"q_num":24,"question":"","options":{"A":"He had become mature.","B":"He suffered poor health.","C":"He had lots of stories to tell.","D":"He regretted leaving Vietnam."}},{"q_num":25,"question":"","options":{"A":"Make friends with his students.","B":"Show his students how to do their best.","C":"Help his students get through the growing pains.","D":"Share his personal experience with his students."}}]}}},"2023_03_1":{"1":"B","2":"C","3":"A","4":"B","5":"A","6":"D","7":"D","8":"C","9":"C","10":"A","11":"D","12":"D","13":"A","14":"C","15":"B","16":"C","17":"B","18":"D","19":"C","20":"A","21":"B","22":"A","23":"D","24":"A","25":"B","sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"Ina kitchen.","B":"In a restaurant.","C":"In a food store.","D":"In a supermarket."}},{"q_num":2,"question":"","options":{"A":"She eats meat occasionally.","B":"She enjoys cheeseburgers.","C":"She is a partial vegetarian.","D":"She is allergic to seafood."}},{"q_num":3,"question":"","options":{"A":"Changing one’s eating habit.","B":"Dealing with one’s colleagues.","C":"Following the same diet for years.","D":"Keeping awake at morning meetings."}},{"q_num":4,"question":"","options":{"A":"They are both animal lovers.","B":"They enjoy perfect health.","C":"They only eat organic food.","D":"They are cutting back on coffee."}},{"q_num":5,"question":"","options":{"A":"The man had an attitude problem.","B":"The man made little contribution to the company.","C":"The man paid attention to trivial things.","D":"The man got a poor evaluation from his colleagues."}},{"q_num":6,"question":"","options":{"A":"They make unhelpful decisions for solving problems.","B":"They favor some employees’ suggestions over others’.","C":"They reject employees’ reasonable arguments for work efficiency.","D":"They use manipulative language to mask their irrational choices."}},{"q_num":7,"question":"","options":{"A":"Itis a must for rational judgment.","B":"It is more important now than ever.","C":"It is a good quality in the workplace.","D":"It is more of a sin than a virtue."}},{"q_num":8,"question":"","options":{"A":"Smoothing relationships in the workplace.","B":"Making rational and productive decisions.","C":"Preserving their power and prestige.","D":"Focusing on employees’ carcer growth."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"They show genius which defies description.","B":"They create very high commercial value.","C":"They accomplish feats many of us cannot.","D":"They bring great honor to their country."}},{"q_num":10,"question":"","options":{"A":"They try to be positive role models to children.","B":"They work in spare time to teach children sports.","C":"They take part in kids’ extra-curricular activities.","D":"They serve as spokespersons for luxury goods."}},{"q_num":11,"question":"","options":{"A":"Being super sports stars without appearing arrogant.","B":"Preventing certain athletes from getting in trouble with the law.","C":"Keeping athletes away from drug or alcohol problems.","D":"Separating an athlete’s professional life from their personal life."}},{"q_num":12,"question":"","options":{"A":"They are dreams coming true to the brides.","B":"They are joyous and exciting occasions.","C":"They should be paid up by the attendees.","D":"They always cost more than expected."}},{"q_num":13,"question":"","options":{"A":"It was cancelled.","B":"It cost $60,000.","C":"It had eight guests only.","D":"It was held in Las Vegas."}},{"q_num":14,"question":"","options":{"A":"Postpone her wedding.","B":"Ask her friends for help.","C":"Keep to her budget.","D":"Invite more guests."}},{"q_num":15,"question":"","options":{"A":"She called it romantic.","B":"She rejected it flatly.","C":"She said she would think about it.","D":"She welcomed it with open arms."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"It determines people’s moods.","B":"It can impact people’s wellbeing.","C":"It can influence people’s personalities.","D":"It is closely related to people’s emotions."}},{"q_num":17,"question":"","options":{"A":"They make people more reproductive.","B":"They tend to produce positive feelings.","C":"They increase people's life expectancy.","D":"They may alter people's genes gradually."}},{"q_num":18,"question":"","options":{"A":"The Americans are apparently more outgoing than the Chinese.","B":"People share many personality traits despite their nationalities.","C":"People in the same geographical area may differ in personality.","D":"The link between temperature and personality is fairly weak."}},{"q_num":19,"options":{"A":"The number of older Americans living alone is on the rise.","B":"Correlations have been found between loneliness and ill health.","C":"Chronic loneliness does harm to senior citizens in particular.","D":"A growing number of US seniors face the risk of early mortality."}},{"q_num":20,"question":"","options":{"A":"Loneliness is probably reversible.","B":"Loneliness rarely results from living alone.","C":"Being busy helps fight loneliness.","D":"Medication is available for treating loneliness."}},{"q_num":21,"question":"","options":{"A":"Living with one's children.","B":"Meaningful social contact.","C":"Meeting social expectations.","D":"Timely medical intervention."}},{"q_num":22,"question":"","options":{"A":"She had a successful career in finance.","B":"She wrote stories about women travelers.","C":"She made regular trips to Asian countries.","D":"She invested in several private companies."}},{"q_num":23,"question":"","options":{"A":"Buy a ranch.","B":"Set up a travel agency.","C":"Travel round the world.","D":"Start a blog."}},{"q_num":24,"question":"","options":{"A":"Create something unique to enter the industry.","B":"Gain support from travel advertising companies.","C":"Try to find a full-time job in the travel business.","D":"Work hard to attract attention from publishers."}},{"q_num":25,"question":"","options":{"A":"Attracting sufficient investment.","B":"Avoiding too much advertising early on.","C":"Creating an exotic corporate culture.","D":"Refraining from promoting similar products."}}],"total_q":10}},"answers":{"1":"B","2":"C","3":"A","4":"B","5":"A","6":"D","7":"D","8":"C","9":"C","10":"A","11":"D","12":"D","13":"A","14":"C","15":"B","16":"C","17":"B","18":"D","19":"C","20":"A","21":"B","22":"A","23":"D","24":"A","25":"B"},"total":25,"meta":{"year":"2023","month":"03","set_num":"1","mp3_file":"cet6_2023_03_1.mp3","has_mp3":true,"meta_source":"derived-from-id"}},"2023_06_1":{"meta":{"year":"2023","month":"06","set_num":"1","mp3_file":"cet6_2023_06_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"D","3":"C","4":"A","5":"B","6":"D","7":"D","8":"C","9":"A","10":"B","11":"C","12":"B","13":"C","14":"D","15":"A","16":"B","17":"C","18":"A","19":"D","20":"B","21":"C","22":"B","23":"D","24":"A","25":"D"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"It was spacious and tranquil.","B":"It was warm and comfortable.","C":"It was shabby and solitary.","D":"It was tiny and noisy."}},{"q_num":2,"question":"","options":{"A":"She no longer hates people talking loudly in the dorm.","B":"She misses her roommates she used to complain about.","C":"She begins to enjoy the movies she once found irritating.","D":"She finds the crowded dorm as cozy as her new apartment."}},{"q_num":3,"question":"","options":{"A":"He found the apartment perfectly furnished.","B":"He had a feeling of despair and frustration.","C":"He had a similar feeling to the woman’s.","D":"He felt the new place was like paradise."}},{"q_num":4,"question":"","options":{"A":"Go to see the woman’s apartment.","B":"Make a phone call to his parents.","C":"Buy some furniture for the woman.","D":"Decorate the woman’s apartment."}},{"q_num":5,"question":"","options":{"A":"He works as a literary critic.","B":"He hosts an educational program.","C":"He has initiated a university reform.","D":"He has published a book recently."}},{"q_num":6,"question":"","options":{"A":"It fails to keep up with the radical changes of society.","B":"It fails to ensure universities get sufficient resources.","C":"It has not prepared young people for the job market.","D":"It has not fostered the growth of the arts disciplines."}},{"q_num":7,"question":"","options":{"A":"More of the budget should go to science and technology.","B":"The underfunded music discipline should be prioritized.","C":"Subdisciplines like sculpture should get more funding.","D":"Literature should get as much funding as engineering."}},{"q_num":8,"question":"","options":{"A":"Build a prosperous nation.","B":"Make skilled professionals.","C":"Create ingenious artists.","D":"Cultivate better citizens."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"It is quite common.","B":"It is rarely noticed.","C":"It seldom annoys people.","D":"It occurs when one is alone."}},{"q_num":10,"question":"","options":{"A":"Seeing things in black and white.","B":"Engaging in regular contemplation.","C":"Having a special understanding of creativity.","D":"Knowing how to make their mental batteries work."}},{"q_num":11,"question":"","options":{"A":"Engaging in intense activity.","B":"Fantasizing in one’s down time.","C":"Working on a particular project.","D":"Reflecting during one’s relaxation."}},{"q_num":12,"question":"","options":{"A":"Farmers helped Native Americans grow crops.","B":"There were expansive university campuses.","C":"There existed post offices.","D":"Migrants found gold there."}},{"q_num":13,"question":"","options":{"A":"It helped to boost the economy in the American West.","B":"It provided job opportunities for many gold seekers.","C":"It extended the influence of the federal government.","D":"It kept people in the deserts and plains connected."}},{"q_num":14,"question":"","options":{"A":"It employed Native Americans to work as postmen.","B":"It commissioned private wagons to carry the mail.","C":"It subsidized the locals who acted as postmasters.","D":"It centralized postal services in its remote areas."}},{"q_num":15,"question":"","options":{"A":"He analyzed interactive maps of mail routes.","B":"He read a large collection of books on the topic.","C":"He examined its historical trends with data science.","D":"He collected data about its impact on local business."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"Higher levels of anxiety may improve people’s memory.","B":"Some experiences are easier to remember than others.","C":"Most people tend to remember things selectively.","D":"Simple things may leave a deep impression on one’s memory."}},{"q_num":17,"question":"","options":{"A":"They classified the participants’ mindset.","B":"They showed some photos to the participants.","C":"They measured the participants’ anxiety levels.","D":"They tested the size of the participants’ vocabulary."}},{"q_num":18,"question":"","options":{"A":"Anxiety has become a serious problem for an increasing number of people.","B":"Extreme levels of anxiety can adversely affect cognitive performance.","C":"People diagnosed with anxiety disorder may forget things selectively.","D":"There is no direct correlation between memory and levels of anxiety."}},{"q_num":19,"question":"","options":{"A":"They compare products from different companies before making a choice.","B":"They get information from other consumers’ postings and comments.","C":"They lose patience when their phone call is no promptly answered.","D":"They expect to get instantaneous responses to their inquiry."}},{"q_num":20,"question":"","options":{"A":"Giving them rewards on the spot.","B":"Broadening their scope of interest.","C":"Speaking directly to their emotions.","D":"Focusing on the details of the product."}},{"q_num":21,"question":"","options":{"A":"Change the rules of the game in the market every year.","B":"Keep up with the latest technological developments.","C":"Learn from technological innovators to do business.","D":"Make greater efforts to build up consumers’ confidence."}},{"q_num":22,"question":"","options":{"A":"People have only one social engagement per week.","B":"Working together enhances friendship.","C":"Few people have devoted friends.","D":"Friendships benefit work."}},{"q_num":23,"question":"","options":{"A":"The impact of friends on people’s self-esteem.","B":"How supportive friends can be in the workplace.","C":"How to boost one’s sense of value and worthiness.","D":"The role of family ties in people’s mental well-being."}},{"q_num":24,"question":"","options":{"A":"They show little interest in their friends’ work.","B":"They tend to be much more difficult to make.","C":"They are more trustworthy and reliable.","D":"They increase people’s job satisfaction."}},{"q_num":25,"question":"","options":{"A":"Allow employees to have a flexible work schedule.","B":"Encourage employees to be friends with colleagues.","C":"Help employees balance work and family responsibilities.","D":"Organize activities to nourish friendships outside of work."}}]}}},"2023_06_2":{"meta":{"year":"2023","month":"06","set_num":"2","mp3_file":"cet6_2023_06_2.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"D","3":"C","4":"A","5":"B","6":"D","7":"D","8":"C","9":"A","10":"D","11":"C","12":"B","13":"C","14":"D","15":"A","16":"B","17":"C","18":"A","19":"D","20":"B","21":"B","22":"B","23":"D","24":"A","25":"D"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"She is attracted to the beauty of modern buildings.","B":"She is preoccupied with her dream to be an architect.","C":"She is influenced by her father who teaches architecture.","D":"She is drawn to its integration of design and engineering."}},{"q_num":2,"question":"","options":{"A":"Through hard work.","B":"With the professor’s help.","C":"By studying the subject online.","D":"By taking prerequisite courses."}},{"q_num":3,"question":"","options":{"A":"It is groundbreaking.","B":"It is long-lasting.","C":"It is immaterial.","D":"It is immortal."}},{"q_num":4,"question":"","options":{"A":"Economics.","B":"Philosophy.","C":"Computer science.","D":"Western art."}},{"q_num":5,"question":"","options":{"A":"He has occasionally been harassed by his fans.","B":"He has been guarded by a discreet assistant.","C":"He is well known to the public.","D":"He is a famous football coach."}},{"q_num":6,"question":"","options":{"A":"Serve as a personal assistant.","B":"Play a key role in Real Madrid.","C":"Run common daily chores for the woman.","D":"Help promote Mr. Sanchez’s public profile."}},{"q_num":7,"question":"","options":{"A":"He is honest and always tells the truth.","B":"He once worked part-time in university.","C":"He cares little about his working hours.","D":"He has little previous work experience."}},{"q_num":8,"question":"","options":{"A":"He has a strong ability to connect with people.","B":"He has a high proficiency in several languages.","C":"He has a sound knowledge of sports consultancy.","D":"He has a natural capacity to cooperate with others."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"They bring more benefits to young people.","B":"They require less supervision and training.","C":"They are more suitable to young people.","D":"They have fewer rules and pressures."}},{"q_num":10,"question":"","options":{"A":"They prevent kids from enjoying adventure sports.","B":"They help kids guard against any possible injuries.","C":"They rob kids of the chance to cultivate their courage.","D":"They deprive kids of the opportunity to develop team spirit."}},{"q_num":11,"question":"","options":{"A":"Help them take up these sports when they are more mature.","B":"Let them participate in some less risky outdoor activities.","C":"Ask them to try some forms of indoor sports.","D":"Introduce them to these sports step by step."}},{"q_num":12,"question":"","options":{"A":"Consumers often have a craving for the latest model.","B":"Such products tend to comprise parts that are irreplaceable.","C":"Tech firms intentionally design products to have short lifespans.","D":"Manufacturers use effective strategies to promote fancier products."}},{"q_num":13,"question":"","options":{"A":"Indicate the competitiveness of their products.","B":"List a repairability score of their products.","C":"Specify the major parts of their products.","D":"Detail the life cycle of their products."}},{"q_num":14,"question":"","options":{"A":"Take the initiative to reduce electronic waste.","B":"Take due caution in upgrading their products.","C":"Invest in constructing more recycling facilities.","D":"Substitute all toxic substances with non-toxic ones."}},{"q_num":15,"question":"","options":{"A":"It can be solved.","B":"It is certain to worsen.","C":"It will be fixed by tech companies.","D":"It is unavoidable in the long run."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"How internet monitoring can be implemented.","B":"How to encourage productive internet surfing.","C":"How cyberloafing affects overall productivity.","D":"How to prevent employees from cyberloafing."}},{"q_num":17,"question":"","options":{"A":"Cyberloafing is a sign of workers’ laziness.","B":"Cyberloafing may relieve employees of stress.","C":"Employee engagement is closely related to job satisfaction.","D":"Overuse of social media may lead to decline in productivity."}},{"q_num":18,"question":"","options":{"A":"Taking mini-breaks means better job performance.","B":"Cyberloafing generally does more harm than good.","C":"Worker turnover is linked to the time allowed for cyberloafing.","D":"Employees who indulge in internet surfing are most likely to quit."}},{"q_num":19,"question":"","options":{"A":"There were no wooden buildings.","B":"There were environmental problems.","C":"There were no trees.","D":"There were few settlers."}},{"q_num":20,"question":"","options":{"A":"He served as chairman of the Nebraska State Board of Agriculture.","B":"He urged the state to start the Nebraska State Gardening Society.","C":"He engaged himself in a large number of aesthetic projects.","D":"He founded a newspaper and used it to promote his ideas."}},{"q_num":21,"question":"","options":{"A":"A special prize was awarded to Julius Morton.","B":"One million trees were planted throughout Nebraska.","C":"The state government declared it the official Arbor Day.","D":"Nebraska earned the nickname “the Tree Planters State”."}},{"q_num":22,"question":"","options":{"A":"They spread across Europe and Asia in a few decades.","B":"They lived mostly in Africa for about 200,000 years.","C":"They preferred to live in Europe rather than in Asia.","D":"They moved out of Africa about 60,000 years ago."}},{"q_num":23,"question":"","options":{"A":"The discovery of two modern human teeth in China.","B":"The traces of human migration out of Africa to Asia.","C":"The human fossils discovered most recently in Africa.","D":"The Luna cave in Guangxi Zhuang Autonomous Region."}},{"q_num":24,"question":"","options":{"A":"There must have been some reason for human migration.","B":"There have been changes in animals’ living conditions.","C":"Humans adapted themselves to the environment there.","D":"Humans had access to abundant food sources there."}},{"q_num":25,"question":"","options":{"A":"How humans settled down on the Arabian Peninsula.","B":"When modern humans started to disperse out of Africa.","C":"What path modern humans took to migrate out of Africa.","D":"Why fresh water is so important for human survival."}}]}}},"2023_12_1":{"meta":{"year":"2023","month":"12","set_num":"1","mp3_file":"cet6_2023_12_1.mp3","has_mp3":true,"meta_source":"upstream","answers_source":"override"},"answers":{"1":"B","2":"C","3":"A","4":"D","5":"D","6":"C","7":"D","8":"B","9":"D","10":"A","11":"C","12":"B","13":"A","14":"D","15":"C","16":"A","17":"B","18":"B","19":"C","20":"B","21":"D","22":"A","23":"D","24":"C","25":"C"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"It is clear that he is expected to enjoy a healthy life.","B":"There is nothing wrong with his digestive system.","C":"There is some indication of an issue with his blood circulation.","D":"He doesn’t know he has long been suffering from poor health."}},{"q_num":2,"question":"","options":{"A":"Mistaking symptoms of illness for stress.","B":"Complaining they are being overworked.","C":"Being unaware of the stress they are under.","D":"Suffering from illness without recognising it."}},{"q_num":3,"question":"","options":{"A":"Prescribe some medication for him.","B":"Give him another physical check-up.","C":"Explain to him the common consequence of stress.","D":"Buy some sleeping pills for him from the drugstore."}},{"q_num":4,"question":"","options":{"A":"It calls for responsible management.","B":"It proves to be quite profitable.","C":"It is remarkably promising.","D":"It is full of competition."}},{"q_num":5,"question":"","options":{"A":"To avoid being in the limelight.","B":"To seek medical help for his injury.","C":"To pursue a less competitive career.","D":"To stay away from his hostile teammates."}},{"q_num":6,"question":"","options":{"A":"It has ups and downs.","B":"It proves rewarding.","C":"It does not last long.","D":"It is not so profitable."}},{"q_num":7,"question":"","options":{"A":"He was a financial advisor.","B":"He suffered from poor health.","C":"He became a basketball coach.","D":"He was back in the news."}},{"q_num":8,"question":"","options":{"A":"Study issues of public health.","B":"Alleviate the obesity problem.","C":"Raise sufficient public funding.","D":"Train young basketball players."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"When she started teaching at Edinburgh University in Scotland.","B":"While she was doing her doctoral studies on American Literature.","C":"After publishing her first novel Behind the Scenes at the Museum.","D":"After winning the 1986 Woman’s Own Short Story Competition."}},{"q_num":10,"question":"","options":{"A":"The themes of love and loss.","B":"The code of human behaviour.","C":"The sins and flaws of eccentrics.","D":"The manners of fashionable circles."}},{"q_num":11,"question":"","options":{"A":"They are usually ignorant of complex human relations.","B":"They successfully imitate the manners of celebrities.","C":"They often get rewarded instead of being punished.","D":"They are generally looked down upon in society."}},{"q_num":12,"question":"","options":{"A":"It is what members use to alleviate tension in a team.","B":"It is what employers are increasingly seeking after.","C":"It is conducive to getting over a recession.","D":"It is necessary for learning a new task."}},{"q_num":13,"question":"","options":{"A":"Make better choices.","B":"Follow innovative ideas.","C":"Achieve recognition duly.","D":"Accumulate work experience."}},{"q_num":14,"question":"","options":{"A":"Workers show more emotional intelligence.","B":"Workers use brains more than muscles.","C":"People usually work flexible hours.","D":"People often work in teams."}},{"q_num":15,"question":"","options":{"A":"Leave the group as soon as possible.","B":"Anticipate setbacks well in advance.","C":"Decide on new priorities speedily.","D":"Stick to original goals confidently."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"What differentiates people from animals.","B":"Why philosophers disagree with scientists.","C":"Where humans’ great cognitive capacity originates.","D":"When being creative becomes a biological mandate."}},{"q_num":17,"question":"","options":{"A":"It is what tells apart two adjacent generations.","B":"It is what sharpens our appetite for novelty.","C":"It is something only geniuses can achieve.","D":"It is something every human being can do."}},{"q_num":18,"question":"","options":{"A":"It seeks inspiration for novel inventions.","B":"It constantly absorbs new information.","C":"It uses existing ideas to create new ones.","D":"It repeats precedent on a regular basis."}},{"q_num":19,"question":"","options":{"A":"Dogs know when their owners are not feeling well.","B":"Dogs have the cognition for telling right from wrong.","C":"Dogs have an aptitude for developing skills to interact with humans.","D":"Dogs know when their human companions can no longer stand them."}},{"q_num":20,"question":"","options":{"A":"They can readily detect different ill smells of viruses.","B":"They can easily tell what bacteria cause odor change.","C":"They are particularly sensitive to strange smells.","D":"They have an extremely powerful sense of smell."}},{"q_num":21,"question":"","options":{"A":"It can ensure owners suffer fewer chronic diseases.","B":"It can benefit owners both physically and mentally.","C":"It can reduce owners’ risk of getting cancer or diabetes.","D":"It can alert owners to the seriousness of their conditions."}},{"q_num":22,"question":"","options":{"A":"Crack down on courses like science, technology, engineering and math.","B":"Restrict the ability of creative arts courses to recruit new students.","C":"Look at how to reform technical and vocational education.","D":"Ensure creative arts students get better value for money."}},{"q_num":23,"question":"","options":{"A":"Seemingly reasonable.","B":"Clearly well-grounded.","C":"Extremely irrational.","D":"Apparently simplistic."}},{"q_num":24,"question":"","options":{"A":"A high proportion of them haven’t tried to save money.","B":"Most of them never hope to buy a house or to retire.","C":"Forty percent of them earn less than £25,000 a year.","D":"The majority of them have fairly well-paying jobs."}},{"q_num":25,"question":"","options":{"A":"The context of a bank balance.","B":"Britain’s economy as a whole.","C":"The specific degree a student earns.","D":"Britain’s defective educational system."}}]}}},"2023_12_2":{"meta":{"year":"2023","month":"12","set_num":"2","mp3_file":"cet6_2023_12_2.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"D","3":"C","4":"C","5":"C","6":"B","7":"B","8":"C","9":"D","10":"B","11":"A","12":"C","13":"D","14":"A","15":"B","16":"B","17":"D","18":"A","19":"C","20":"D","21":"A","22":"D","23":"C","24":"B","25":"A"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"Renting a car instead of driving their own.","B":"Surfing online to check out the best deals.","C":"Exploring more summer holiday resorts.","D":"Spending their holidays in a novel way."}},{"q_num":2,"question":"","options":{"A":"He once owned a van.","B":"He was well travelled.","C":"He did not find holiday homes appealing.","D":"He did not like to be locked into one place."}},{"q_num":3,"question":"","options":{"A":"Ensure the safety of passengers.","B":"Drive under any weather condition.","C":"Receive instructions via computers.","D":"Generate their own electricity."}},{"q_num":4,"question":"","options":{"A":"Having one’s basic needs covered while away from home.","B":"Enjoying the freedom to choose where to go and work.","C":"Slowing down in one’s increasingly hectic life.","D":"Riding one’s mountain bike on vacation."}},{"q_num":5,"question":"","options":{"A":"She has missed several important appointments lately.","B":"Her job performance has worsened over the past month.","C":"She has lagged behind most of her co-workers in output.","D":"Her physical health has deteriorated these past few weeks."}},{"q_num":6,"question":"","options":{"A":"Serious health issues.","B":"Disturbance of her mind.","C":"Some problems at home.","D":"Penalty for curtailed output."}},{"q_num":7,"question":"","options":{"A":"The woman’s work proficiency.","B":"The woman’s whole-hearted support.","C":"His engaging personality.","D":"His management capability."}},{"q_num":8,"question":"","options":{"A":"The woman will resume her work in two weeks.","B":"The man will be back at his 100% in a couple of weeks.","C":"The woman will be off work on the next two Mondays.","D":"The man will help the woman get back to her usual self."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"It can have an impact on our moods and emotions.","B":"It can enable us to live a healthier and longer life.","C":"It can improve our financial status significantly.","D":"It can help us achieve better work performance."}},{"q_num":10,"question":"","options":{"A":"One’s health tends to differ before and after marriage.","B":"One’s health status is related to one’s social background.","C":"The wealthier one’s spouse is, the healthier one becomes.","D":"The spouse’s level of education can impact one’s health."}},{"q_num":11,"question":"","options":{"A":"They benefited a lot from their career achievements.","B":"They showed interest in their spouse’s occupations.","C":"They had much in common with their spouses.","D":"They had more education than their spouses."}},{"q_num":12,"question":"","options":{"A":"Eliminating their root cause.","B":"Forecasting flood risks accurately.","C":"Identifying the cities’ geological features.","D":"Finding out the changing climate patterns."}},{"q_num":13,"question":"","options":{"A":"To validate his hypothesis about the gravity of floods.","B":"To determine the frequency of high tides causing floods.","C":"To improve his mathematical flooding model.","D":"To see the feasibility of his project on flooding."}},{"q_num":14,"question":"","options":{"A":"To study the consequences of high tides on flooded areas.","B":"To teach local citizens how to collect data of incoming floods.","C":"To forecast rapid floods in real time.","D":"To classify the flooding data processed."}},{"q_num":15,"question":"","options":{"A":"They set up Internet-connected water-level sensors.","B":"They tracked the rising tides with video-cameras.","C":"They used newly-developed supercomputing facilities.","D":"They observed the direction of water flow on the spot."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"To argue about the value of a college degree.","B":"To debate the validity of current survey data.","C":"To account for the drastic decline in employment among men.","D":"To compare men without college degrees with those who have."}},{"q_num":17,"question":"","options":{"A":"The increase in women taking up jobs. _","B":"The issue of changing job requirements.","C":"The factor of wages.","D":"The impact of inflation."}},{"q_num":18,"question":"","options":{"A":"Men’s unwillingness to accept low wages in times of growing inflation.","B":"The wage gap between those with college degrees and those without.","C":"More jobs requiring their holders to have a college degree nowadays.","D":"The sharp decline in marriage among men with no college degrees."}},{"q_num":19,"question":"","options":{"A":"More and more people attach importance to protecting endangered animals.","B":"More and more people prioritize animal welfare when buying things to wear.","C":"An increasing number of people demand to free animals being kept in cages.","D":"An increasing number of people follow the latest trend of becoming vegetarians."}},{"q_num":20,"question":"","options":{"A":"Avoided the use of leather and fur.","B":"Labelled all their products as vegan.","C":"Refrained from using chemicals in their products.","D":"Utilized a silk substitute made from mushrooms."}},{"q_num":21,"question":"","options":{"A":"Whether they actually signify a substantial change.","B":"Whether they effectively protect animals at large.","C":"Whether they can be considered sustainable.","D":"Whether they can be regarded as ethical."}},{"q_num":22,"question":"","options":{"A":"The era we live in is the most peaceful in history.","B":"The world has seen more violence in recent years.","C":"The environmental welfare has worsened in the world.","D":"The belief is less prevalent that the world is going to hell."}},{"q_num":23,"question":"","options":{"A":"They were actually not in their right mind.","B":"They believed the world was deteriorating.","C":"They did not wish to live in the previous century.","D":"They were convinced by the statistics presented to them."}},{"q_num":24,"question":"","options":{"A":"The subjectivity of mass media.","B":"The current state of affairs.","C":"Our psychological biases.","D":"Our ancestors’ influence."}},{"q_num":25,"question":"","options":{"A":"Spreading exciting news around us far and wide.","B":"Vacuuming up depressing or enraging stories.","C":"Calculating dangerous risks to our survival.","D":"Paying attention to negative information."}}]}}},"2024_06_1":{"meta":{"year":"2024","month":"06","set_num":"1","mp3_file":"cet6_2024_06_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"C","2":"B","3":"D","4":"C","5":"C","6":"B","7":"B","8":"D","9":"A","10":"B","11":"B","12":"D","13":"C","14":"C","15":"D","16":"A","17":"C","18":"B","19":"A","20":"B","21":"D","22":"C","23":"A","24":"D","25":"C"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"options":{"A":"Reply to the man's last proposal within a short time.","B":"Sign the agreement if one small change is made to it.","C":"Make a sponsorship deal for her client at the meeting.","D":"Give the man some good news regarding the contract"}},{"q_num":2,"options":{"A":"They are becoming impatient.","B":"They are afraid time is running out.","C":"They are used to making alterations.","D":"They are concerned about the details."}},{"q_num":3,"options":{"A":"To prevent geographical discrimination.","B":"To tap the food and beverage market.","C":"To avoid any conflict of interest","D":"To reduce unfair competition"}},{"q_num":4,"options":{"A":"It is a potential market for food and beverage.","B":"It is very attractive for real estate developers.","C":"It is a negligible market for his company.","D":"It is very different from other markets."}},{"q_num":5,"options":{"A":"They are thrilled by a rare astronomic phenomenon","B":"They are celebrating a big event on mountain tops.","C":"They are enthusiastic about big science-related stories.","D":"They are joined by astronomers all across North America."}},{"q_num":6,"options":{"A":"It will be the most formidable of its kind in over a century","B":"It will come closest to Earth in more than one hundred years","C":"It will eclipse many other such events in human history","D":"It will be seen most clearly from Denver's mountain tops."}},{"q_num":7,"options":{"A":"A blur.","B":"Stars.","C":"The edge of our galaxy.","D":"An ordinary flying object."}},{"q_num":8,"options":{"A":"Use professional equipment.","B":"Climb to the nearby heights","C":"Fix their eyes due north","D":"Make use of phone apps"}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"options":{"A":"Whether consumers should be warned against ultra-processed foods.","B":"Whether there is sufficient scientific consensus on dietary guidelines.","C":"Whether guidelines can form the basis for nutrition advice to consumers.","D":"Whether food scientists will agree on the concept of ultra-processed foods."}},{"q_num":10,"options":{"A":"By the labor cost for the final products","B":"By the degree of industrial processing.","C":"By the extent of chemical alteration.","D":"By the convention of classification."}},{"q_num":11,"options":{"A":"Increased consumers' expenses.","B":"Greater risk of chronic diseases.","C":"People‘s misunderstanding of nutrition.","D":"Children’s dislike for unprocessed foods"}},{"q_num":12,"options":{"A":"They begin to think of the benefits of constraints.","B":"They try to seek solutions from creative people.","C":"They try hard to maximize their mental energy.","D":"They begin to see the world in a different way"}},{"q_num":13,"options":{"A":"It is characteristic of all creative people.","B":"It is essential to pushing society forward.","C":"It is a creative persons response to limitation.","D":"It is an impetus to socio-economic development"}},{"q_num":14,"options":{"A":"Scarcity or abundance of resources has little impact on people's creativity.","B":"Innovative people are not constrained in connecting unrelated concepts","C":"People have no incentive to use available resources in new ways.","D":"Creative people tend to consume more available resources"}},{"q_num":15,"options":{"A":"It is key to a company's survival.","B":"It shapes and focuses problems:","C":"It is essential to meeting challenges","D":"It thrives best when constrained."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"options":{"A":"Because they are learned.","B":"Because they come naturally.","C":"Because they have to be properly personalized","D":"Because there can be more effective strategies"}},{"q_num":17,"options":{"A":"The extent of difference and of similarity between the two sides.","B":"The knowledge of the specific expectation the other side holds.","C":"The importance of one's goals and of the relationship.","D":"The approaches one adopts to conflict management."}},{"q_num":18,"options":{"A":"The fox.","B":"The owl.","C":"The shark","D":"The turtle."}},{"q_num":19,"options":{"A":"Help save species from extinction and boost human health.","B":"Understand how plants and animals perished over the past","C":"Help gather information publicly available to researchers","D":"Find out the cause of extinction of Britain's 66,000 species"}},{"q_num":20,"options":{"A":"It was once dominated by dinosaurs","B":"It has entered the sixth mass extinction","C":"Its prospects depend on future human behavior","D":"Its climate change is aggravated by humans"}},{"q_num":21,"options":{"A":"It dwarfs all other efforts to conserve, protect and restore biodiversity on earth","B":"It is costly to get started and requires the joint efforts of thousands of scientists","C":"It can help to bring back the large numbers of plants and animals that have gone extinct","D":"It is the most exciting, most relevant, most timely and most internationally inspirational"}},{"q_num":22,"options":{"A":"Cultural identity","B":"Social evolution.","C":"The Copernican revolution.","D":"Human individuality"}},{"q_num":23,"options":{"A":"It is a delusion to be disposed of.","B":"It is prevalent even among academics.","C":"It is a myth spread by John Donne’s poem.","D":"It is rooted in the mindset of the 17th century"}},{"q_num":24,"options":{"A":"He believes in Copernican philosophical doctrines about the universe.","B":"He has gained ample scientific evidence at the University of Reading.","C":"He has found that our inner self and material self are interconnected.","D":"He contends most of our body cells can only live a few days or weeks."}},{"q_num":25,"options":{"A":"Its grid infrastructure's capacity has fallen behind its development of green energy","B":"Its overabundance of green energy has forced power plants to suspend operation during daytime.","C":"It is arguable whether cities that manage to run off renewables have sustainable hydroelectric capabilities.","D":"Its renewable energy supplies are unstable both at night and during the day"}}]}}},"2024_06_2":{"meta":{"year":"2024","month":"06","set_num":"2","mp3_file":"cet6_2024_06_2.mp3","has_mp3":true,"meta_source":"upstream","answers_source":"override"},"answers":{"1":"D","2":"C","3":"A","4":"B","5":"D","6":"C","7":"D","8":"A","9":"A","10":"D","11":"B","12":"B","13":"C","14":"D","15":"C","16":"D","17":"A","18":"C","19":"C","20":"B","21":"C","22":"B","23":"B","24":"A","25":"D"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"options":{"A":"Read numerous comments users put online.","B":"Blended all his food without using a machine.","C":"Searched for the state-of-the-art models of blenders","D":"Did thorough research on the price of kitchen appliances"}},{"q_num":2,"options":{"A":"Eating any blended food.","B":"Buying a blender herself.","C":"Using machines to do her cooking.","D":"Making soups and juices for herself."}},{"q_num":3,"options":{"A":"Cooking every meal creatively in the kitchen","B":"Paying due attention to his personal hygiene.","C":"Eating breakfast punctually every morning.","D":"Making his own fresh fruit juice regularly"}},{"q_num":4,"options":{"A":"One-tenth of it is sugar","B":"It looks healthy and attractive.","C":"One's fancy may be tickled by it.","D":"It contains an assortment of nutrients."}},{"q_num":5,"options":{"A":"How he has made himself popular as the mayor of Berkton","B":"How the residents will turn Berkton into a tourist attraction.","C":"How charming he himself considers the village of Berkton to be.","D":"How he has led people of Berkton to change the village radically."}},{"q_num":6,"options":{"A":"It was developed only to a limited extent","B":"It was totally isolated as a sleepy village.","C":"It was relatively unknown to the outside","D":"It was endowed with rare natural resources."}},{"q_num":7,"options":{"A":"The people in Berkton were in a harmonious atmosphere","B":"The majority of residents lived in harmony with their neighbors","C":"The majority of residents enjoyed cosy housing conditions","D":"AII the houses in Berkton looked aesthetically similar."}},{"q_num":8,"options":{"A":"They have helped boost the local economy.","B":"They have made the residents unusually proud.","C":"They have contributed considerably to its popularity.","D":"They have brought happiness to everyone in the village."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"options":{"A":"They have created the smallest remote-controlled walking robot in the world.","B":"They are going to publish their research findings in the journal Science Robotics.","C":"They are the first to build a robot that can bend, crawl, walk, turn and even jump.","D":"They are engaged in research on a remote-controlled robot which uses special power."}},{"q_num":10,"options":{"A":"It changes its shape by complex hardware","B":"It is operated by a special type of tiny motor","C":"It moves from one place to another by memory","D":"It is powered by the elastic property of its body."}},{"q_num":11,"options":{"A":"Replace humans in exploratory tasks","B":"Perform tasks in tightly confined spaces.","C":"Explore the structure of clogged arteries.","D":"Assist surgeons in highly complex surgery"}},{"q_num":12,"options":{"A":"She threw up in the bathroom.","B":"She slept during the entire ride.","C":"She dozed off for a few minutes.","D":"She boasted of her marathon race."}},{"q_num":13,"options":{"A":"They are mostly immune to cognitive impairment.","B":"They can sleep soundly during a rough ride at sea.","C":"They are genetically determined to need less sleep","D":"They constitute about 13 percent of the population."}},{"q_num":14,"options":{"A":"Whether there is a way to reach elite status.","B":"Whether it is possible to modify one's genes.","C":"Whether having a baby impacts one's passion.","D":"Whether one can train themselves to sleep less."}},{"q_num":15,"options":{"A":"It is in fact quite possible to nurture a passion for sleep.","B":"Babies can severely disrupt their parents' sleep patterns","C":"Being forced to rise early differs from being an early bird.","D":"New parents are forced to jump out of bed at the crack of dawn"}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"options":{"A":"We have poor awareness of how many controversial issues are being debated.","B":"No one knows better than yourself what you are thinking about at the moment.","C":"No one can change your opinions more than those who speak in a convincing tone.","D":"We are likely to underestimate how much we can be swayed by a convincing article."}},{"q_num":17,"options":{"A":"Their belief about physical punishment changed","B":"Their memory pushed them toward a current belief.","C":"The memory of their initial belief came back to them.","D":"Their experiences of physical punishment haunted them"}},{"q_num":18,"options":{"A":"They apparently have little to do with moderate beliefs","B":"They don't reflect the changes of view on physical punishment","C":"They may not apply to changes to extreme or deeply held beliefs.","D":"They are unlikely to alter people's position without more evidence"}},{"q_num":19,"options":{"A":"American moms have been increasingly inclined to live alone.","B":"The American population has been on the rise in the past 25 years","C":"American motherhood has actually been on the decline.","D":"The fertility rates in America have in fact been falling sharply."}},{"q_num":20,"options":{"A":"More new mothers tend to take greater care of their children","B":"More new mothers are economically able to raise children.","C":"A larger proportion of women take pride in their children.","D":"A larger proportion of women really enjoy motherhood."}},{"q_num":21,"options":{"A":"The meaning of motherhood has changed considerably.","B":"More and more mothers go shopping to treat themselves.","C":"More mothers have adult children celebrating the holiday.","D":"The number of American mothers has been growing steadily"}},{"q_num":22,"options":{"A":"Add to indoor toxic pollutants.","B":"Absorb poisonous chemicals.","C":"Beautify the home environment.","D":"Soak up surrounding moisture."}},{"q_num":23,"options":{"A":"NASA did experiments in sealed containers resembling the super-insulated offices of 1970s.","B":"It was based on experiments under conditions unlike those in most homes or offices.","C":"NASA conducted tests in outer space whose environment is different from ours","D":"It drew its conclusion without any contrastive data from other experiments."}},{"q_num":24,"options":{"A":"Natural ventilation proves much more efficient for cleaning the air than house plants","B":"Houseplants disperse chemical compounds more quickly with people moving around.","C":"Natural ventilation turns out to be most effective with doors and windows wide open","D":"Houseplants in a normal environment rarely have any adverse impact on the air."}},{"q_num":25,"options":{"A":"Alter our perceptions of ourselves.","B":"Compare various job opportunities.","C":"Look into newly emerging sectors","D":"Exercise self-discipline consciously."}}]}}},"2024_12_1":{"meta":{"year":"2024","month":"12","set_num":"1","mp3_file":"cet6_2024_12_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"D","2":"D","3":"B","4":"C","5":"A","6":"A","7":"B","8":"C","9":"D","10":"B","11":"D","12":"C","13":"B","14":"A","15":"A","16":"C","17":"B","18":"D","19":"A","20":"D","21":"B","22":"B","23":"C","24":"D","25":"A"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"options":{"A":"Preparing for a job interview.","B":"Writing a work report together.","C":"Going through a couple of issues the company faces.","D":"Discussing the woman’s annual performance review."}},{"q_num":2,"options":{"A":"The overall culture of the company.","B":"The instruction from her supervisor.","C":"The honesty of the manager.","D":"The recognition of her merits."}},{"q_num":3,"options":{"A":"Her inadequate language proficiency.","B":"Her inability to interact with colleagues properly.","C":"Her inappropriate behavior at company meetings.","D":"Her simplistic approach to dealing with others."}},{"q_num":4,"options":{"A":"To avoid offending the recipients.","B":"To show her unique writing style.","C":"To save time.","D":"To be frank."}},{"q_num":5,"options":{"A":"Provide medical service to the community.","B":"Make healthcare in her hometown the best.","C":"Obtain a doctoral degree in internal medicine.","D":"Have a profound impact on people around her."}},{"q_num":6,"options":{"A":"They have constantly urged her to study hard.","B":"They have worked hard to finance her education.","C":"They have tried to create a positive learning environment.","D":"They have pursued the family’s dreams together with her."}},{"q_num":7,"options":{"A":"It is a key medical branch conducive to realizing her dreams.","B":"It connects many other specialties with its broad coverage.","C":"It has a long history in the man’s prestigious institution.","D":"It is a medical branch both of her parents specialize in."}},{"q_num":8,"options":{"A":"Problematic.","B":"Competitive.","C":"Inconsistent.","D":"Trustworthy."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"options":{"A":"To prevent hackers from cracking our secret codes.","B":"To show that all the guidelines are being followed.","C":"To provide evidence that passwords are forgotten.","D":"To convince our computer that we are human."}},{"q_num":10,"options":{"A":"Put an end to the hacking phenomenon.","B":"Help people remember their passwords.","C":"Reduce the intricacy of the password itself.","D":"Explain the need for different email accounts."}},{"q_num":11,"options":{"A":"Innovate technologies to ensure the safety of users’ accounts.","B":"Provide incentives for the application of creative passwords.","C":"Explore the possibility of using simpler secret codes.","D":"Take steps to encourage users to log in more often."}},{"q_num":12,"options":{"A":"Her work no longer interested her.","B":"Her training app did not fit her.","C":"Her fitness fell into a slump.","D":"Her business deteriorated,"}},{"q_num":13,"options":{"A":"Help users keep track of their fitness levels.","B":"Design personalised training programmes.","C":"Strengthen ties among users worldwide.","D":"Select well-qualified human coaches."}},{"q_num":14,"options":{"A":"They are never repeated.","B":"They help enrich her life.","C":"They are of no extreme intensity","D":"They keep her focused on her goal."}},{"q_num":15,"options":{"A":"They will not be able to take the place of human personal trainers.","B":"They will not be able to comprehend some of the profiles users put in.","C":"They cannot lead to optimal results with their mathematical approach.","D":"They cannot match humans in arranging meticulous workout schedules."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"options":{"A":"All societies are built upon the cornerstones of basic values.","B":"Everyone everywhere demonstrates seven character traits.","C":"All societies are kept together by seven basic moral rules.","D":"Everyone everywhere shares a universal moral standard."}},{"q_num":17,"options":{"A":"Ascertain whether deferring to authority was confined to right-wing people.","B":"Find out whether different societies had different versions of morality.","C":"Make clear whether all societies faced the same moral issues.","D":"Find out whether left-wing people still had a group loyalty."}},{"q_num":18,"options":{"A":"Make independent descriptions of cultures around the world.","B":"Strive to understand the basic differences between peoples.","C":"Appreciate the foundational value of the existing data.","D":"Carry out systematic field studies to gather new data."}},{"q_num":19,"options":{"A":"They might be the most important part of our eating experience.","B":"They can activate our brain functions in a most direct fashion.","C":"They can be viewed as the windows to our soul.","D":"They could mislead us in more ways than one."}},{"q_num":20,"options":{"A":"It attracts food companies’ growing attention.","B":"It adversely impacts one’s eating experience.","C":"It invariably determines how food sells.","D":"It changes the way people taste food."}},{"q_num":21,"options":{"A":"Enhance the taste.","B":"Make predictions.","C":"Identify distinct flavors.","D":"Enrich the eating experience."}},{"q_num":22,"options":{"A":"Social status.","B":"Financial resources.","C":"Meaning.","D":"Happiness."}},{"q_num":23,"options":{"A":"Their effect on people’s happiness has long been overstated.","B":"Their influence on people’s life varies with social contexts.","C":"They can affect people’s experience of meaning.","D":"They can ensure people’s overall well-being."}},{"q_num":24,"options":{"A":"It used questions totally different from those in their first study.","B":"It focused on the sense of meaning of French participants.","C":"It analysed cases from a daily poll of US residents.","D":"It examined data collected from multiple countries."}},{"q_num":25,"options":{"A":"On a small fruit farm near the Straits of Malacca, Lim Kok Ann is down to just one tree growing kedondong, a crunchy,","B":"But less than an hour away in the Malaysian countryside, inside three giant, silver domes, scientists are trying to change","C":"Prof Azam-Ali explains that just four crops --- wheat, maize, rice and soybean --- provide two-thirds of the world’s food","D":"It’s a timely quest. The food sector is already responsible for nearly a third of global greenhouse gas emissions. By 2050"}}]}}},"2019_06_1":{"meta":{"year":"2019","month":"06","set_num":"1","mp3_file":"cet6_2019_06_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"C","2":"A","3":"B","4":"A","5":"C","6":"D","7":"B","8":"D","9":"A","10":"B","11":"C","12":"D","13":"A","14":"D","15":"A","16":"B","17":"D","18":"C","19":"D","20":"B","21":"A","22":"A","23":"B","24":"C","25":"A"},"total":25,"sections":{"A":{"type":"长对话","total_q":8,"questions":[{"q_num":1,"options":{"A":"Preparations for the party.","B":"A six-month-long negotiation.","C":"Gift wrapping for the colleagues.","D":"A project with a troublesome client."}},{"q_num":2,"options":{"A":"Start a small business.","B":"Take wedding photos.","C":"Advertise her company.","D":"Throw a celebration party."}},{"q_num":3,"options":{"A":"Surprised.","B":"Flattered.","C":"Nervous.","D":"Hesitant."}},{"q_num":4,"options":{"A":"Start her own bakery.","B":"Improve her baking skill.","C":"Prepare food for the wedding.","D":"Share her cooking experience."}},{"q_num":5,"options":{"A":"They have to spend more time studying.","B":"They have to participate in club activities.","C":"They have to choose a specific academic discipline.","D":"They have to be more responsible for what they do."}},{"q_num":6,"options":{"A":"Behave like adults.","B":"Set a long-term goal.","C":"Make a lot of friends.","D":"Get ready for a career."}},{"q_num":7,"options":{"A":"Those who share her academic interests.","B":"Those who go to the same clubs as she does.","C":"Those who can help her when she is in need.","D":"Those who respect her student commitments."}},{"q_num":8,"options":{"A":"Those helpful for cultivating individual interests.","B":"Those conducive to improving their social skills.","C":"Those conducive to their academic studies.","D":"Those helpful for tapping their potential."}}]},"B":{"type":"短文理解","total_q":7,"questions":[{"q_num":9,"options":{"A":"They are prepared to work harder than anyone else.","B":"They break away from traditional ways of thinking.","C":"They bring their potential into full play.","D":"They are good at refining old formulas."}},{"q_num":10,"options":{"A":"They made explosive news in the sports world.","B":"They promoted the scientific use of skiing poles.","C":"They resulted in a brandnew style of skiing technique.","D":"They contributed to the popularity of skiing worldwide."}},{"q_num":11,"options":{"A":"He won three gold medals in one Winter Olympics.","B":"He broke three world skiing records in three years.","C":"He competed in all major skiing events in the world.","D":"He was recognized as a genius in the world of sports."}},{"q_num":12,"options":{"A":"They appear restless.","B":"They die almost instantly.","C":"They become upset.","D":"They lose consciousness."}},{"q_num":13,"options":{"A":"It contributes to the shaping of your mind.","B":"It leaves you with a long-lasting impression.","C":"It keeps returning to you every now and then.","D":"It has an instant effect on your body chemistry."}},{"q_num":14,"options":{"A":"To enjoy good health while in dark moods.","B":"To be free from frustration and failure.","C":"To feel happy without good health.","D":"To succeed while feeling irritated."}},{"q_num":15,"options":{"A":"They function in a similar way.","B":"They are closely connected.","C":"They are too complex to understand.","D":"They reinforce each other constantly."}}]},"C":{"type":"讲座/讲话","total_q":10,"questions":[{"q_num":16,"options":{"A":"They differ in their appreciation of music.","B":"They finger the piano keys in different ways.","C":"They choose different pieces of music to play.","D":"They focus their attention on different things."}},{"q_num":17,"options":{"A":"They manage to cooperate well with their teammates.","B":"They use effective tactics to defeat their competitors.","C":"They attach great importance to high performance.","D":"They try hard to meet the spectators' expectations."}},{"q_num":18,"options":{"A":"It gives rise to controversy among experts.","B":"It supports a piece of conventional wisdom.","C":"It adopts a conventional approach to research.","D":"It marks a breakthrough in behavioral science."}},{"q_num":19,"options":{"A":"The great variety of slimming products.","B":"The increasing range of fancy products.","C":"People's craze for good health.","D":"People's envy of slim models."}},{"q_num":20,"options":{"A":"They look charming.","B":"They look unhealthy.","C":"They appear vigorous.","D":"They appear strange."}},{"q_num":21,"options":{"A":"Peer pressure.","B":"Media influence.","C":"Culture and upbringing.","D":"Wealth and social status."}},{"q_num":22,"options":{"A":"The growing interest in skin studies.","B":"The relation between hair and skin.","C":"The need of skin protection.","D":"The color of human skin."}},{"q_num":23,"options":{"A":"The necessity to save energy.","B":"The need to breathe with ease.","C":"Adaptation to the hot environment.","D":"Dramatic climate changes on earth."}},{"q_num":24,"options":{"A":"Leaves and grass.","B":"Their skin coloring.","C":"Man-made shelter.","D":"Hair on their skin."}},{"q_num":25,"options":{"A":"Their genetic makeup began to change.","B":"Their pace of evolution began to quicken.","C":"Their communities began to grow steadily.","D":"Their children began to mix with each other."}}]}}},"2019_06_2":{"meta":{"year":"2019","month":"06","set_num":"2","mp3_file":"cet6_2019_06_2.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"D","2":"B","3":"A","4":"D","5":"A","6":"C","7":"B","8":"D","9":"C","10":"B","11":"A","12":"C","13":"A","14":"D","15":"B","16":"A","17":"D","18":"C","19":"B","20":"A","21":"B","22":"C","23":"D","24":"C","25":"B"},"total":25,"sections":{"A":{"type":"长对话","total_q":8,"questions":[{"q_num":1,"options":{"A":"Why Roman Holiday was more famous than Breakfast at Tiffany’s.","B":"Why Audrey Hepburn had more female fans than male ones.","C":"Why the woman wanted to be like Audrey Hepburn.","D":"Why so many girls adored Audrey Hepburn."}},{"q_num":2,"options":{"A":"Her unique personality.","B":"Her physical condition.","C":"Her shift of interest to performing arts.","D":"Her family’s suspension of financial aid."}},{"q_num":3,"options":{"A":"She was not an outgoing person.","B":"She was easy-going on the whole.","C":"She was modest and hardworking.","D":"She was usually not very optimistic."}},{"q_num":4,"options":{"A":"She was influenced by the roles she played in the films.","B":"Her parents taught her to sympathize with the needy.","C":"She learned to volunteer when she was a child.","D":"Her family benefited from other people’s help."}},{"q_num":5,"options":{"A":"Give a presentation","B":"Raise some questions","C":"Start a new company","D":"Attend a board meeting"}},{"q_num":6,"options":{"A":"It will cut production costs","B":"It will raise productivity","C":"No staff will be dismissed","D":"No new staff will be hired"}},{"q_num":7,"options":{"A":"The timeline of restructuring","B":"The reasons for restructuring","C":"The communication channels","D":"The company’s new missions"}},{"q_num":8,"options":{"A":"By consulting their own department managers.","B":"By emailing questions to the man or the woman.","C":"By exploring various channels of communication.","D":"By visiting the company’s own computer network."}}]},"B":{"type":"短文理解","total_q":7,"questions":[{"q_num":9,"options":{"A":"It helps passengers to take care of their pet animals.","B":"It has animals to help passengers carry their luggage.","C":"It uses therapy animals to soothe nervous passengers.","D":"It allows passengers to have animals travel with them."}},{"q_num":10,"options":{"A":"Avoiding possible dangers","B":"Finding their way around","C":"Identifying drug smugglers","D":"Looking after sick passengers"}},{"q_num":11,"options":{"A":"Schedule their flights around the animal visits.","B":"Photograph the therapy animals at the airport.","C":"Keep some animals for therapeutic purposes.","D":"Bring their pet animals on board their plane."}},{"q_num":12,"options":{"A":"Beside a beautifully painted wall in Arles.","B":"Beside the gate of an ancient Roman city.","C":"At the site of an ancient Roman mansion.","D":"At the entrance to a reception hall in Rome."}},{"q_num":13,"options":{"A":"A number of different images","B":"A number of mythological heroes","C":"Various musical instruments","D":"Paintings by famous French artists"}},{"q_num":14,"options":{"A":"The originality and expertise shown.","B":"The worldly sophistication displayed.","C":"The stunning images vividly depicted.","D":"The impressive skills and costly dyes."}},{"q_num":15,"options":{"A":"His artistic taste is superb.","B":"His identity remains unclear. D) He was a rich Italian merchant.","C":"He was a collector of antiques.","D":".Then"}}]},"C":{"type":"讲座/讲话","total_q":10,"questions":[{"q_num":16,"options":{"A":"They encourage international cooperation.","B":"They believe that more hands will make light work.","C":"They want to follow closely the international trend.","D":"Many of their projects have become complicated."}},{"q_num":17,"options":{"A":"Many of them wish to win international recogniton","B":"They believe that more hands will make light work","C":"They want to follow closely the international trend","D":"Many of their projects have become complicated"}},{"q_num":18,"options":{"A":"It requires mathematicians to work independently","B":"It is faced with many unprecedented challenges","C":"It lags behind other disciplines in collaboration","D":"It calls for more research funding to catch up"}},{"q_num":19,"options":{"A":"Scientists tried to send a balloon to Venus.","B":"Scientists discovered water on Venus.","C":"Scientists found Venus had atmosphere.","D":"Scientists observed Venus from a space vehicle."}},{"q_num":20,"options":{"A":"It resembles Earth in many aspects","B":"It is the same as fiction has portrayed","C":"It is a paradise of romance for alien life","D":"It undergoes geological changes like Earth"}},{"q_num":21,"options":{"A":"It might have been hotter than it is today.","B":"It might have been a cozy habitat for life.","C":"It used to have more water than Earth.","D":"It used to be covered with rainforests."}},{"q_num":22,"options":{"A":"Causes of sleeplessness","B":"Cross-cultural communication","C":"Cultural psychology","D":"Motivation and positive feelings"}},{"q_num":23,"options":{"A":"They attach great importance to sleep.","B":"They often have trouble falling asleep.","C":"They pay more attention to sleep efficiency.","D":"They generally sleep longer than East Asians."}},{"q_num":24,"options":{"A":"By asking people to report their sleep habits.","B":"By observing people’s sleep patterns in labs.","C":"By having people wear motion-detecting watches.","D":"By videotaping people’s daily sleeping processes."}},{"q_num":25,"options":{"A":"It has made remarkable progress in the past few decades.","B":"It has not yet explored the cross-cultural aspect of sleep.","C":"It has not yet produced anything conclusive.","D":"contrary L ) shooting"}}]}}},"2019_12_1":{"meta":{"year":"2019","month":"12","set_num":"1","mp3_file":"cet6_2019_12_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"D","2":"B","3":"A","4":"D","5":"A","6":"C","7":"B","8":"D","9":"C","10":"B","11":"A","12":"C","13":"A","14":"D","15":"B","16":"A","17":"D","18":"C","19":"B","20":"A","21":"B","22":"C","23":"D","24":"C","25":"B"},"total":25,"sections":{"A":{"type":"长对话","total_q":8,"questions":[{"q_num":1,"options":{"A":"It focuses exclusively on jazz","B":"It sponsors major jazz concerts","C":"It has several branches in London","D":"It displays albums by new music talents"}},{"q_num":2,"options":{"A":"It originated with cowboys.","B":"Its market has now shrunk.","C":"Its listeners are mostly young people.","D":"It remains as widespread as hip hop music."}},{"q_num":3,"options":{"A":"Its definition is varied and complicated","B":"It is still going through experimentation","C":"It is frequently accompanied by singing","D":"Its style has remained largely unchanged,"}},{"q_num":4,"options":{"A":"Learn to play them","B":"Take music lessons","C":"Listen to them yourself","D":"Consult jazz musicians"}},{"q_num":5,"options":{"A":"She paid her mortgage","B":"She called on the man","C":"She made a business plan","D":"She went to the bank"}},{"q_num":6,"options":{"A":"Her previous debt hadn’t been cleared yet","B":"Her credit history was considered poor","C":"She had apparently asked for too much","D":"She didn’t pay her mortgage in time"}},{"q_num":7,"options":{"A":"Pay a debt long overdue","B":"Buy a piece of property","C":"Start her own business","D":"Check her credit history"}},{"q_num":8,"options":{"A":"Seek advice from an expert about fundraising","B":"Ask for smaller loans from different lenders","C":"Build up her own finances step by step","D":"Revise her business proposal carefully"}}]},"B":{"type":"短文理解","total_q":7,"questions":[{"q_num":9,"options":{"A":"It is profitable and environmentally friendly.","B":"Their desire to improve farming equipment.","C":"Their hope to revitalize traditional farming.","D":"Their wish to set a new farming standard."}},{"q_num":10,"options":{"A":"Their urge to make farming more enjoyable","B":"Their desire to improve farming equipment","C":"Their hope to revitalize traditional farming","D":"Their wish to set a new farming standard"}},{"q_num":11,"options":{"A":"It saves a lot of electricity.","B":"It needs little maintenance.","C":"It causes hardly any pollution.","D":"It loosens soil while weeding."}},{"q_num":12,"options":{"A":"It has turned certain insects into a new food source.","B":"It has started to expand business outside the UK.","C":"It has imported some exotic foods from overseas.","D":"It has joined hands with Sainsbury’s to sell pet insects."}},{"q_num":13,"options":{"A":"It was really unforgettable.","B":"It was a pleasant surprise.","C":"It hurt his throat slightly.","D":"It made him feel strange."}},{"q_num":14,"options":{"A":"They are more tasty than beef,chicken or pork,","B":"They are more nutritious than soups and salads.","C":"They contain more protein than conventional meats.","D":"They will soon gain popularity throughout the world."}},{"q_num":15,"options":{"A":"It is environmentally friendly","B":"It is a promising industry","C":"It requires new technology","D":"It saves huge amounts of labour"}}]},"C":{"type":"讲座/讲话","total_q":10,"questions":[{"q_num":16,"options":{"A":"To categorize different types of learners.","B":"To find out what students prefer to learn.","C":"To understand the mechanism of the human brain.","D":"To see if they are inherent traits affecting learning."}},{"q_num":17,"options":{"A":"It was defective.","B":"It was misguided.","C":"It was original in design.","D":"It was thought-provoking."}},{"q_num":18,"options":{"A":"Auditory aids are as important as visual aids","B":"Visual aids are helpful to all types of learners","C":"Reading plain texts is more effective than viewing pictures","D":"Scientific concepts are hard to understand without visual aids"}},{"q_num":19,"options":{"A":"Not playing a role in a workplace revolution","B":"Not benefiting from free-market capitalism","C":"Not earning enough money to provide for the family","D":"Not spending enough time on family life and leisure"}},{"q_num":20,"options":{"A":"People would be working only fifteen hours a week now.","B":"The balance of power in the workplace would change.","C":"Technological advances would create many new jobs.","D":"Most workers could afford to have a house of their own."}},{"q_num":21,"options":{"A":"Loss of workers’ personal dignity.","B":"Deprivation of workers’ creativity.","C":"Deterioration of workers’ mental health.","D":"Unequal distribution of working hours."}},{"q_num":22,"options":{"A":"It is the worst managed airport in German history.","B":"It is now the biggest and busiest airport in Europe.","C":"It has become something of a joke among Germans.","D":"It has become a typical symbol of German efficiency."}},{"q_num":23,"options":{"A":"The city’s airports are outdated.","B":"The city had just been reunified.","C":"The city wanted to boost its economy.","D":"The city wanted to attract more tourists."}},{"q_num":24,"options":{"A":"The municipal government kept changing hands.","B":"The construction firm breached the contract.","C":"Shortage of funding delayed its construction.","D":"Problems of different kinds kept popping up."}},{"q_num":25,"options":{"A":"Tourism industry in Berlin suffers.","B":"All kinds of equipment gets rusted.","C":"Huge maintenance costs accumulate.","D":"Complaints by local residents increase."}}]}}},"2019_12_2":{"meta":{"year":"2019","month":"12","set_num":"2","mp3_file":"cet6_2019_12_2.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"B","3":"A","4":"C","5":"D","6":"B","7":"C","8":"B","9":"C","10":"D","11":"D","12":"A","13":"B","14":"C","15":"A","16":"D","17":"A","18":"B","19":"D","20":"A","21":"C","22":"C","23":"B","24":"D","25":"C"},"total":25,"sections":{"A":{"type":"长对话","total_q":8,"questions":[{"q_num":1,"options":{"A":"Magazine reporter.","B":"Fashion designer.","C":"Website designer.","D":"Features editor."}},{"q_num":2,"options":{"A":"Designing sports clothing.","B":"Consulting fashion experts.","C":"Answering daily emails.","D":"Interviewing job-seekers."}},{"q_num":3,"options":{"A":"It is challenging.","B":"It is fascinating.","C":"It is tiresome.","D":"It is fashionable."}},{"q_num":4,"options":{"A":"Her persistence.","B":"Her experience.","C":"Her competence.","D":"Her confidence. Questions 5 to 8 are based on the conversation you have just heard."}},{"q_num":5,"options":{"A":"It is enjoyable.","B":"It is educational.","C":"It is divorced from real life.","D":"It is adapted from a drama."}},{"q_num":6,"options":{"A":"All the roles are played by famous actors and actresses.","B":"It is based on the real-life experiences of some celebrities.","C":"Its plots and events reveal a lot about Frankie’s actual life.","D":"It is written , directed, edited and produced by Frankie himself."}},{"q_num":7,"options":{"A":"Go to the theater and enjoy it.","B":"Recommend it to her friends.","C":"Watch it with the man.","D":"Download and watch it."}},{"q_num":8,"options":{"A":"It has drawn criticisms from scientists.","B":"It has been showing for over a decade.","C":"and","D":". Then mark the corresponding letter on Answer Sheet I with a single"}}]},"B":{"type":"短文理解","total_q":7,"questions":[{"q_num":9,"options":{"A":"They are likely to get injured when moving too fast.","B":"They believe in team spirit for good performance.","C":"They need to keep moving to avoid getting hurt.","D":"They have to learn how to avoid body contact."}},{"q_num":10,"options":{"A":"They do not have many years to live after retirement.","B":"They tend to live a longer life with early retirement.","C":"They do not start enjoying life until full retirement.","D":"They keep themselves busy even after retirement."}},{"q_num":11,"options":{"A":"It prevents us from worrying.","B":"It slows down our aging process.","C":"It enables us to accomplish more in life.","D":"It provides us with more chances to learn. Passage Two Questions 12 to 15 are based on the passage you have just heard."}},{"q_num":12,"options":{"A":"It tends to dwell upon their joyous experiences.","B":"It wanders for almost half of their waking time.","C":"It has trouble concentrating after a brain injury.","D":"It tends to be affected by their negative feelings."}},{"q_num":13,"options":{"A":"To find how happiness relates to daydreaming.","B":"To observe how one’s mind affects one’s behavior.","C":"To see why daydreaming impacts what one is doing.","D":"To study the relation between health and daydreaming."}},{"q_num":14,"options":{"A":"Subjects with clear goals in mind outperformed those without clear goals.","B":"The difference in performance between the two groups was insignificant.","C":"and","D":". Then"}},{"q_num":15,"options":{"A":"Subjects with clear goals in mind outperformed those without clear goals.","B":"The difference in performance between the two groups was insignificant.","C":"Non-daydreamers were more focused on their tasks than daydreamers.","D":"Daydreamers did better than non-daydreamers in task performance."}}]},"C":{"type":"讲座/讲话","total_q":10,"questions":[{"q_num":16,"options":{"A":"They are the oldest buildings in Europe.","B":"They are part of the Christian tradition.","C":"They are renovated to attract tourists.","D":"They are in worsening condition."}},{"q_num":17,"options":{"A":"They have a history of 14 centuries.","B":"They are 40 metres tall on average.","C":"Adults’ influence on children.","D":"Abilities of human babies."}},{"q_num":18,"options":{"A":"Wood was harmonious with nature.","B":"Wooden buildings kept the cold out.","C":"Timber was abundant in Scandinavia.","D":"The Vikings liked wooden structures. Questions 19 to 21 are based on the recording you have just heard."}},{"q_num":19,"options":{"A":"Similarities between human babies and baby animals.","B":"Cognitive features of different newly born mammals.","C":"Adults’ influence on children.","D":"Abilities of human babies."}},{"q_num":20,"options":{"A":"They can distinguish a happy tune from a sad one.","B":"They love happy melodies more than sad ones.","C":"They fall asleep easily while listening to music.","D":"They are already sensitive to beats and rhythms."}},{"q_num":21,"options":{"A":"Infants’ facial expressions.","B":"Babies’ emotions.","C":"Babies’ interaction with adults.","D":"Infants’ behaviors. Questions 22 to 25 are based on the recording you have just heard."}},{"q_num":22,"options":{"A":"It may harm the culture of today’s workplace.","B":"It may hinder individual career advancement.","C":"It may result in unwillingness to take risks.","D":"It may put too much pressure on team members."}},{"q_num":23,"options":{"A":"They can hardly give expression to their original views.","B":"They can become less motivated to do projects of their own.","C":"They may find it hard to get their contributions recognized.","D":"They may eventually lose their confidence and creativity."}},{"q_num":24,"options":{"A":"They can enlarge their professional circle.","B":"They can get chances to engage in research.","C":"They can make the best use of their expertise.","D":"They can complete the project more easily."}},{"q_num":25,"options":{"A":"It may cause lots of arguments in a team.","B":"It may prevent making a timely decision.","C":"It may give rise to a lot of unnecessary expenses.","D":"It may deprive a team of business opportunities."}}]}}},"2020_07_1":{"meta":{"year":"2020","month":"07","set_num":"1","mp3_file":"cet6_2020_07_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"D","3":"B","4":"C","5":"B","6":"D","7":"A","8":"C","9":"A","10":"D","11":"B","12":"A","13":"D","14":"C","15":"C","16":"C","17":"D","18":"A","19":"D","20":"B","21":"C","22":"A","23":"D","24":"B","25":"C"},"total":25,"sections":{"A":{"type":"长对话","total_q":8,"questions":[{"q_num":1,"options":{"A":"She is a great athlete.","B":"She is a famed speaker.","C":"She is a famous scientist.","D":"She is a noted inventor."}},{"q_num":2,"options":{"A":"How knowledge of human biochemistry has been evolving.","B":"How nutrition helps athletes' performance in competitions.","C":"How scientific training enables athletes to set new records.","D":"How technology has helped athletes to scale new heights."}},{"q_num":3,"options":{"A":"Our physical structures.","B":"Our scientific knowledge.","C":"Our biochemical process.","D":"Our concept of nutrition."}},{"q_num":4,"options":{"A":"It may increase the expenses of sports competitions.","B":"It may lead to athletes' over reliance on equipment.","C":"It may give an unfair advantage to some athletes.","D":"It may change the nature of sports competitions."}},{"q_num":5,"options":{"A":"Experience.","B":"Flexibility.","C":"Family background.","D":"Business connections."}},{"q_num":6,"options":{"A":"Buying directly from factories.","B":"Shipping goods in bulk by sea.","C":"Having partners in many parts of the world.","D":"Using the same container back and forth."}},{"q_num":7,"options":{"A":"Warehouses.","B":"Factories.","C":"Investors.","D":"Retailers."}},{"q_num":8,"options":{"A":"Trendy style.","B":"Unique design.","C":"and","D":". Then mark the corresponding letter on Answer Sheet I with a single line through the centre. Questions 9 to 11 are based on the passage you have just heard."}}]},"B":{"type":"短文理解","total_q":7,"questions":[{"q_num":9,"options":{"A":"It helps employees to reduce their stress.","B":"It prevents employees from feeling bored.","C":"It strengthens harmony among employees.","D":"It helps employees to view things positively."}},{"q_num":10,"options":{"A":"Weekends are conducive to reducing stress.","B":"Humor is vital to interpersonal relationships.","C":"All workers experience some emotional stress.","D":"Humor can help workers excel at routine tasks."}},{"q_num":11,"options":{"A":"Smash the toys to release their bottled-up resentments.","B":"Take the boss doll apart as long as they reassemble it.","C":"Design and install stress-reducing gadgets.","D":"Strike at the boss doll as hard as they like. Questions 12 to 15 are based on the passage you have just heard."}},{"q_num":12,"options":{"A":"The recent finding of a changed gene in obese mice.","B":"A breakthrough in understanding gene modification.","C":"A newly discovered way for people to lose weight.","D":"The self-repairing ability of a gene in obese mice."}},{"q_num":13,"options":{"A":"It renders an organism unable to fight diseases.","B":"It prevents the mice's fatty tissues from growing.","C":"It helps organisms adapt to environmental changes.","D":"It renders mice unable to sense when to stop eating."}},{"q_num":14,"options":{"A":"Human beings have more obesity genes than most mice do.","B":"Half of a person's total weight variation can be controlled.","C":"People are born with a tendency to have a certain weight.","D":"The function of the obesity genes is yet to be explored."}},{"q_num":15,"options":{"A":"The worsening of natural environment.","B":"The abundant provision of rich foods.","C":"and","D":". Then mark the corresponding letter on Answer Sheet 1 with a single line through the centre. Questions 16 to 18 are based on the recording you have just heard."}}]},"C":{"type":"讲座/讲话","total_q":10,"questions":[{"q_num":16,"options":{"A":"Similarity in interests.","B":"Mental stimulation.","C":"Openness.","D":"Compassion."}},{"q_num":17,"options":{"A":"The willingness to offer timely help.","B":"The joy found in each other\" s company.","C":"Personal bonds.","D":"Emotional factors."}},{"q_num":18,"options":{"A":"Failure to keep a promise.","B":"Lack of frankness.","C":"Feelings of betrayal.","D":"Loss of contact. Questions 19 to 21 are based on the recording you have just heard."}},{"q_num":19,"options":{"A":"Along the low-lying Colorado River.","B":"At the Dinosaur National Monument.","C":"Along the border of the U. S. and Canada.","D":"At museums of natural history in large cities."}},{"q_num":20,"options":{"A":"Volcanic explosions could bring whole animal species to extinction.","B":"Some natural disaster killed a whole herd of dinosaurs in the area.","C":"The pit should be carefully preserved for the study of dinosaurs.","D":"The whole region must have been struck by a devastating flood."}},{"q_num":21,"options":{"A":"They floated down an eastward flowing river.","B":"They lay buried deep in the sand for millions of years.","C":"They were skeletons of dinosaurs inhabiting the locality.","D":"They were remains of dinosaurs killed in a volcanic explosion. Questions 22 to 25 are based on the recording you have just heard."}},{"q_num":22,"options":{"A":"Indulging in seeking leisure and material comfort.","B":"Attaching too much importance to independence.","C":"Failing to care for parents in the traditional way.","D":"Leaving their parents on the verge of starvation."}},{"q_num":23,"options":{"A":"They have great difficulty living by themselves.","B":"They have little hope of getting any family care.","C":"They have fond memories of their good old days.","D":"They have a sense of independence and autonomy."}},{"q_num":24,"options":{"A":"People in many parts of the world preferred small-size families.","B":"There have been extended families in most parts of the world.","C":"Many elderly people were unwilling to take care of their grandchildren.","D":"So many young Americans refused to live together with their parents."}},{"q_num":25,"options":{"A":"Leave their younger generations alone.","B":"Avoid being a burden to their children.","C":"Stay healthy by engaging in joyful activities.","D":"View things from their children\" s perspective."}}]}}},"2020_09_1":{"meta":{"year":"2020","month":"09","set_num":"1","mp3_file":"cet6_2020_09_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"D","3":"A","4":"B","5":"B","6":"C","7":"D","8":"C","9":"A","10":"B","11":"D","12":"A","13":"D","14":"C","15":"B","16":"A","17":"D","18":"C","19":"B","20":"D","21":"A","22":"B","23":"C","24":"A","25":"A"},"total":25,"sections":{"A":{"type":"长对话","total_q":8,"questions":[{"q_num":1,"options":{"A":"She can devote all her life to pursuing her passion.","B":"Her accumulted expertise helps her to achieve her goals.","C":"She can spread her academic ideas on a weekly TV show.","D":"Her research findings are widely acclaimed in the world."}},{"q_num":2,"options":{"A":"Provision of guidance for nuclear labs in Europe.","B":"Touring the globe to Atend science TV shows.","C":"Overseeing two research groups A Oxford.","D":"Science eduction and scientific research."}},{"q_num":3,"options":{"A":"A better understanding of a subject.","B":"A stronger will to meet challenges.","C":"A broader knowledge of relted fields.","D":"A closer reltionship with young people."}},{"q_num":4,"options":{"A":"By applying the ltest research methods","B":"By making full use of the existing dta.","C":"By building upon previous discoveries.","D":"By utilizing more powerful computers. ‘Questions 5 to 8 are based on the converstion you have just heard,"}},{"q_num":5,"options":{"A":"They can predict future events.","B":"They have no special meanings","C":"They have cultural connottions","D":"They cannot be easily explained."}},{"q_num":6,"options":{"A":"It was canceled due to bad wether.","B":"She overslept and missed the flight","C":"She dreted of a plane crash.","D":"It was postponed to the following day."}},{"q_num":7,"options":{"A":"They can be affected by people’s childhood experiences.","B":"They may sometimes seem ridiculous to a rtional mind.","C":"They usually result from people’s unpleasant memories.","D":"They can have an impact as gret as rtional thinking."}},{"q_num":8,"options":{"A":"They call for scientific methods to interpret.","B":"They mirror their long-cherished wishes.","C":"They reflect their complicted emotions.","D":"They are often relted to irrtional feelings. FAR, HOR"}}]},"B":{"type":"短文理解","total_q":7,"questions":[{"q_num":9,"options":{"A":"Radio waves.","B":"Sound waves.","C":"Robots.","D":"SAellites."}},{"q_num":10,"options":{"A":"It may be freezing fast beneth the glacier.","B":"It may have micro-organisms living in it.","C":"It may have certain rare minerals in it.","D":"It may be as deep as four kilometers."}},{"q_num":11,"options":{"A":"Help understand life in freezing conditions.","B":"Help find new sources of fresh wter.","C":"Provide informtion about other planets.","D":"Shed light on possible life in outer space. ‘Questions 12 to 15 are based on the passage you have just heard,"}},{"q_num":12,"options":{"A":"He found there had been little research on their language.","B":"He was trying to preserve the languages of the Indian tribes.","C":"His contact with a social worker had gretly aroused his interest in the tribe.","D":"His meeting with Gonzalez had made him eager to learn more about the tribe."}},{"q_num":13,"options":{"A":"He taught Copeland to speak the Tarahumaras language.","B":"He persuaded the Tarahumaras to accept Copeland’s gifts.","C":"He recommended one of his best friends as an interpreter.","D":"He acted as an intermediary between Copeland and the villagers."}},{"q_num":14,"options":{"A":"Unpredictable.","B":"Unjustifiable.","C":"Laborious.","D":"Tedious."}},{"q_num":15,"options":{"A":"Their apprecition of help from the outsiders.","B":"Their sense of sharing and caring.","C":"Their readiness to adapt to technology.","D":"Their belief in creting wealth for themselves."}}]},"C":{"type":"讲座/讲话","total_q":10,"questions":[{"q_num":16,"options":{"A":"They tend to be silenced into submission.","B":"They find it hard to defend themselves.","C":"They will feel proud of being pioneers.","D":"They will feel somewht encouraged."}},{"q_num":17,"options":{"A":"One who advoctes violence in effecting change.","B":"One who craves for relentless transformtions.","C":"One who acts in the interests of the oppressed.","D":"One who rebels against the existing social order."}},{"q_num":18,"options":{"A":"They tried to effect social change by force.","B":"They disrupted the ntion’s social stability.","C":"They served as a driving force for progress.","D":"They did more harm than good to humanity. ‘Questions 19 to 21 are based on the recording you have just heard,"}},{"q_num":19,"options":{"A":"Few of us can ignore changes in our immedite environment.","B":"It is impossible for us to be immune from outside influence.","C":"Few of us can remain unaware of wht happens around us.","D":"It is important for us to keep in touch with our own world. HAH, HR"}},{"q_num":20,"options":{"A":"Make up his mind to start all over again.","B":"Stop making unfair judgements of others.","C":"Try to find a more exciting job somewhere else.","D":"Recognise the negtive impact of his coworkers."}},{"q_num":21,"options":{"A":"They are quite susceptible to suicide.","B":"They improve people’s quality of life","C":"They suffer a gret deal from ill health.","D":"They help people solve mental problems. ‘Questions 22 to 25 are based on the recording you have just heard,"}},{"q_num":22,"options":{"A":"Few people can identify its texture.","B":"Few people can describe it precisely.","C":"Its real value is open to interprettion","D":"Its importance is often over-estimted."}},{"q_num":23,"options":{"A":"It has never seen any change.","B":"It has much to do with color.","C":"It is a well-protected government secret.","D":"It is a subject of study by many forgers."}},{"q_num":24,"options":{"A":"People had little faith in paper money.","B":"They could last longer in circultion.","C":"It predicted their value would increase.","D":"They were more difficult to counterfeit."}},{"q_num":25,"options":{"A":"The stabiliztion of the dollar value","B":"The issuing of government securities.","C":"A gold standard for American currency.","D":"A steady apprecition of the U.S. dollar."}}]}}},"2020_12_1":{"meta":{"year":"2020","month":"12","set_num":"1","mp3_file":"cet6_2020_12_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"C","2":"A","3":"D","4":"A","5":"B","6":"C","7":"B","8":"D","9":"B","10":"A","11":"B","12":"B","13":"A","14":"C","15":"D","16":"A","17":"D","18":"A","19":"C","20":"C","21":"B","22":"D","23":"A","24":"D","25":"B"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"She has not received any letter from the man.","B":"Her claim has been completely disregarded.","C":"She has failed to reach the manager again.","D":"Her house has not been repaired in time."}},{"q_num":3,"question":"","options":{"A":"The woman's failure to pay her house insurance in time.","B":"The woman's inaccurate description of the whole incident.","C":"The woman's ignorance of the insurance company's policy.","D":"The woman's misreading of the insurance company's letter."}},{"q_num":4,"question":"","options":{"A":"Revise the terms and conditions of the contract.","B":"Consult her lawyer about the insurance policy.","C":"Talk to the manager of Safe House Insurance.","D":"File a lawsuit against the insurance company."}},{"q_num":5,"question":"","options":{"A":"They are both worried about the negative impact of technology.","B":"They differ greatly in their knowledge of modern technology.","C":"They disagree about the future of AI technology.","D":"They work in different fields of AI technology."}},{"q_num":6,"question":"","options":{"A":"Stimulating and motivating.","B":"Simply writing AI software.","C":"More demanding and requiring special training.","D":"Less time-consuming and focusing on creation."}},{"q_num":2,"options":{"A":"Their caravan was washed away by the flood.","B":"The ground floor of their cottage was flooded.","C":"Their entire house was destroyed by the flood.","D":"The roof of their cottage collapsed in the flood."}},{"q_num":7,"options":{"A":"Old people would be taken care of solely by unfeeling robots.","B":"Humans would be tired of communicating with one another.","C":"Digital life could replace human civilization.","D":"There could be jobs nobody wants to do."}},{"q_num":8,"options":{"A":"It will be smarter than human beings.","B":"Chips will be inserted in human brains.","C":"It will take away humans’ jobs altogether.","D":"Life will become like a science fiction film."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"Try to earn as much money as possible.","B":"Invest shrewdly in lucrative businesses.","C":"Save one-fifth of their net monthly income.","D":"Restrain themselves from high-risk investments."}},{"q_num":10,"question":"","options":{"A":"Cut 20% of their daily spending.","B":"Ask a close friend for advice.","C":"Try to stick to their initial plan.","D":"Start by doing something small."}},{"q_num":11,"question":"","options":{"A":"A proper mindset.","B":"An ambitious plan.","C":"An optimistic attitude.","D":"A keen interest. Questions 12 to 15 are based on the passage you have just heard."}},{"q_num":12,"question":"","options":{"A":"She found her outfit inappropriate.","B":"She was uninterested in advertising.","C":"She often checked herself in a mirror.","D":"She was unhappy with fashion trends."}},{"q_num":13,"question":"","options":{"A":"To save the expenses on clothing.","B":"To keep up with the current trends.","C":"To meet the expectations of fashion-conscious clients.","D":"To save the trouble of choosing a unique outfit every day."}},{"q_num":14,"question":"","options":{"A":"It boosts one’s confidence when looking for employment.","B":"It matters a lot in jobs involving interaction with others.","C":"It helps people succeed in whatever they are doing.","D":"It enhances people’s ability to work independently."}},{"q_num":15,"question":"","options":{"A":"Design their own uniform to appear unique.","B":"Fight the ever-changing trends in fashion.","C":"Do whatever is possible to look smart.","D":"Wear classic pieces to impress their clients."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"Their failure to accumulate wealth.","B":"Their obsession with consumption.","C":"The deterioration of the environment.","D":"The ever-increasing costs of housing."}},{"q_num":17,"question":"","options":{"A":"Things that we cherish most.","B":"Things that boost efficiency.","C":"Things that cost less money.","D":"Things that are rare to find."}},{"q_num":18,"question":"","options":{"A":"They are mostly durable.","B":"They are easily disposable.","C":"They serve multiple purposes.","D":"They benefit the environment. Questions 19 to 21 are based on the recording you have just heard."}},{"q_num":19,"question":"","options":{"A":"All respondents were afraid of making a high expense claim.","B":"A number of respondents gave an average answer of 400 miles.","C":"Most of the respondents got compensated for driving 384 miles.","D":"Over 10% of the respondents lied about the distance they drove."}},{"q_num":20,"question":"","options":{"A":"They endeavored to actually be honest.","B":"They wanted to protect their reputation.","C":"They cared about other people’s claims.","D":"They responded to colleagues’ suspicion."}},{"q_num":21,"question":"","options":{"A":"They seem positive.","B":"They are illustrative.","C":"They seem intuitive.","D":"They are conclusive. Questions 22 to 25 are based on the recording you have just heard."}},{"q_num":22,"question":"","options":{"A":"Older people’s aversion to new music.","B":"Older people’s changing musical tastes.","C":"Insights into the features of good music.","D":"Deterioration in the quality of new music."}},{"q_num":23,"question":"","options":{"A":"They seldom listen to songs released in their teens.","B":"They can make subtle distinctions about music.","C":"They find all music sounds the same.","D":"They no longer listen to new music."}},{"q_num":24,"question":"","options":{"A":"The more you experience something, the better you’ ll appreciate it.","B":"The more you experience something, the longer you’ Il remember it.","C":"The more you are exposed to something, the deeper you’ Il understand it.","D":"The more you are exposed to something, the more familiar it'll be to you."}},{"q_num":25,"question":"","options":{"A":"Agroup of corn farmers stands huddled around an agronomist (4%) and his computer on the side of an irrigation machine in central South Africa. The agronomist has just flown over the field with a hybrid unmanned aerial vehicle (UAV) that takes off and lands using propellers yet maintains distance and","B":"The UAV is fitted with a four spectral band precision sensor that conducts onboard processing immediately after the flight, allowing farmers and field staff to address, almost immediately, any crop -12-CET6( # 1 #)-4","C":"emotional K. merging","D":"fragments L. predict E. impaired M. probably F. imprisoned N. pump G. incentives O. swelling H. inherently"}}]}}},"2020_12_2":{"meta":{"year":"2020","month":"12","set_num":"2","mp3_file":"cet6_2020_12_2.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"B","2":"A","3":"C","4":"B","5":"D","6":"D","7":"C","8":"A","9":"C","10":"D","11":"B","12":"B","13":"D","14":"A","15":"A","16":"C","17":"D","18":"C","19":"D","20":"D","21":"A","22":"C","23":"D","24":"B","25":"B"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"A driving test.","B":"A video game.","C":"Traffic routes.","D":"Cargo logistics."}},{"q_num":2,"question":"","options":{"A":"He found it instructive and realistic.","B":"He bought it when touring Europe.","C":"He was really drawn to its other versions.","D":"He introduced it to his brother last year."}},{"q_num":3,"question":"","options":{"A":"Traveling all over the country.","B":"Driving from one city ta another.","C":"The details in the driving simulator.","D":"The key role of the logistics industry."}},{"q_num":4,"question":"","options":{"A":"Clearer road signs.","B":"More people driving safely.","C":"Stricter traffic rules.","D":"More self-driving trucks on the road."}},{"q_num":5,"question":"","options":{"A":"It isn’t so enjoyable as he expected.","B":"It isn’t so motivating as he believed.","C":"It doesn’t enable him to earn as much money as he used to.","D":"It doesn’t seem to offer as much freedom as he anticipated."}},{"q_num":6,"question":"","options":{"A":"Not all of them care about their employees’ behaviors.","B":"Few of them are aware of their employees’ feelings.","C":"Few of them offer praise and reward to their employees.","D":"Not all of them know how to motivate their employees."}},{"q_num":7,"question":"","options":{"A":"Job satisfaction.","B":"Self-awareness.","C":"Autonomy.","D":"Money."}},{"q_num":8,"question":"","options":{"A":"The importance of cultivating close relationships with clients.","B":"The need for getting recommendations from their managers.","C":"The advantages of permanent full-time employment.","D":"The way to explore employees’ interests and talents."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"Consumers visualize their activities in different weather.","B":"Good weather triggers consumers’ desire to go shopping.","C":"Weather conditions influence consumers’ buying behavior.","D":"Consumers’ mental states change with the prices of goods."}},{"q_num":10,"question":"","options":{"A":"Active consumption.","B":"Direct correlation.","C":"Individual association.","D":"Mental visualization."}},{"q_num":11,"question":"","options":{"A":"Enabling them to simplify their mathematical formulas.","B":"Helping them determine what to sell and at what price.","C":"Enabling them to sell their products at a higher price.","D":"Helping them advertise a greater variety of products."}},{"q_num":12,"question":"","options":{"A":"A naturally ventilated office is more comfortable.","B":"A cool office will boost employees’ productivity.","C":"Office air-conditioning should follow guidebooks.","D":"Air-conditioning improves ventilation in the office."}},{"q_num":13,"question":"","options":{"A":"People in their comfort zone of temperature are more satisfied with their productivity.","B":"People in different countries vary in their tolerance to uncomfortable temperatures.","C":"Twenty-two degrees is the optimal temperature for office workers.","D":"There is a range of temperatures for people to feel comfortable."}},{"q_num":14,"question":"","options":{"A":"It will have no negative impact on work.","B":"It will be immediately noticeable.","C":"It will sharply decrease work efficiency.","D":"It will cause a lot of discomfort."}},{"q_num":15,"question":"","options":{"A":"They tend to favor lower temperatures.","B":"They suffer from rapid temperature changes.","C":"They are not bothered by temperature extremes.","D":"They become less sensitive to high temperatures."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"It overlooked the possibility that emotions may be controlled.","B":"It ignored the fact that emotions are personal and subjective.","C":"It classified emotions simply as either positive or negative.","D":"It measured positive and negative emotions independently."}},{"q_num":17,"question":"","options":{"A":"Sitting alone without doing anything seemed really distressing.","B":"Solitude adversely affected the participants’ mental well-being.","C":"Sitting alone for 15 minutes made the participants restless.","D":"Solitude had a reductive effect on high-arousal emotions."}},{"q_num":18,"question":"","options":{"A":"It proved hard to depict objectively.","B":"It went hand in hand with sadness.","C":"It helped increase low-arousal emotions.","D":"It tended to intensify negative emotions."}},{"q_num":19,"question":"","options":{"A":"It uses up much less energy than it does in deep thinking.","B":"It remains inactive without burning calories noticeably.","C":"It continues to burn up calories to help us stay in shape.","D":"It consumes almost a quarter of the body’s total energy."}},{"q_num":20,"question":"","options":{"A":"Much of the consumption has nothing to do with conscious activities.","B":"It has something to do with the difficulty of the activities in question.","C":"Energy usage devoted to active learning accounts fora big part of it.","D":"A significant amount of it is for performing difficult cognitive tasks."}},{"q_num":21,"question":"","options":{"A":"It is believed to remain basically constant.","B":"It is a prerequisite for any mental activity.","C":"It is conducive to relieving mental exhaustion.","D":"It is thought to be related to food consumption."}},{"q_num":22,"question":"","options":{"A":"Job candidates rarely take it seriously.","B":"Job seekers tend to have a ready answer.","C":"Job seekers often feel at a loss where to start in answering it.","D":"Job candidates can respond freely due to its open- ended nature."}},{"q_num":23,"question":"","options":{"A":"Follow their career coaches’ guidelines.","B":"Strive to take control of their narrative.","C":"Do their best to impress the interviewer.","D":"Repeat the information on their resume."}},{"q_num":24,"question":"","options":{"A":"To reflect on their past achievements as well as failures.","B":"To produce examples for different interview questions.","C":"To discuss important details they are going to present.","D":"To identify a broad general strength to elaborate on."}},{"q_num":25,"question":"","options":{"A":"Getting acquainted with the human resources personnel.","B":"Finding out why the company provides the job opening.","C":"Figuring out what benefits the company is able to offer them.","D":"Tailoring their expectations to the company’s long-term goal."}}]}}},"2021_06_1":{"meta":{"year":"2021","month":"06","set_num":"1","mp3_file":"cet6_2021_06_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"B","3":"C","4":"A","5":"B","6":"D","7":"D","8":"C","9":"B","10":"C","11":"B","12":"A","13":"D","14":"C","15":"D","16":"D","17":"B","18":"A","19":"D","20":"A","21":"C","22":"B","23":"C","24":"B","25":"A"},"total":25,"sections":{"A":{"type":"长对话","total_q":8,"questions":[{"q_num":1,"options":{"A":"He is going to leave his present job.","B":"He is going to attend a job interview.","C":"He will meet his new manager in two weeks.","D":"He will tell the management how he really feels."}},{"q_num":2,"options":{"A":"It should be carefully analyzed.","B":"It should be kept private.","C":"It can be quite useful to senior managers.","D":"It can improve interviewees’ job prospects."}},{"q_num":3,"options":{"A":"It may do harm to his fellow employees.","B":"It may displease his immediate superiors.","C":"It may adversely affect his future career prospects.","D":"It may leave a negative impression on the interviewer. AR 20214F 6H 1"}},{"q_num":4,"options":{"A":"Pour out his frustrations on a rate-your-employer website.","B":"Network with his close friends to find a better employer.","C":"She suffered from water shortage.","D":"She had to endure many hardships."}},{"q_num":5,"options":{"A":"Her career as a botanist.","B":"Her latest documentary.","C":"Her month-long expedition.","D":"Her unsuccessful journey."}},{"q_num":6,"options":{"A":"She was caught in a hurricane.","B":"She had to live like a vegetarian.","C":"She suffered from water shortage.","D":"She had to endure many hardships."}},{"q_num":7,"options":{"A":"They could no longer bear the humidity.","B":"They had no more food in the canoe.","C":"A flood was approaching.","D":"A hurricane was coming."}},{"q_num":8,"options":{"A":"It was memorable.","B":"It was unbearable.","C":"and","D":". Then mark the corresponding letter on Answer Sheet I with a single line through the centre. Questions 9 to 11 are based on the passage you have just heard,"}}]},"B":{"type":"短文理解","total_q":7,"questions":[{"q_num":9,"options":{"A":"It ensures the accuracy of their arguments.","B":"It diminishes laymen’s interest in science.","C":"It hurts laymen’s dignity and self-esteem.","D":"It makes their expressions more explicit."}},{"q_num":10,"options":{"A":"They will see the complexity of science.","B":"They feel great respect towards scientists.","C":"Find appropriate topics.","D":"Stimulate their interest."}},{"q_num":11,"options":{"A":"Explain all the jargon terms.","B":"Do away with jargon terms.","C":"Find appropriate topics.","D":"Stimulate their interest. Questions 12 to 15 are based on the passage you have just heard,"}},{"q_num":12,"options":{"A":"There were oil deposits below a local gassy hill.","B":"The erupting gas might endanger local children.","C":"There was oil leakage-along the Gulf Coast.","D":"The local gassy hill might start a huge fire."}},{"q_num":13,"options":{"A":"The massive gas underground.","B":"Their lack of the needed skill.","C":"Their lack of suitable tools.","D":"The sand under the hill."}},{"q_num":14,"options":{"A":"It was not as effective as he claimed.","B":"It rendered many oil workers jobless.","C":"It gave birth to the oil drilling industry.","D":"It was not popularized until years later."}},{"q_num":15,"options":{"A":"It ruined the state’s cotton and beef industries.","B":"It totally destroyed the state’s rural landscape.","C":"Unsuitable jobs.","D":"Bad managers."}}]},"C":{"type":"讲座/讲话","total_q":10,"questions":[{"q_num":16,"options":{"A":"Insufficient motivation.","B":"Tough regulations.","C":"Overburdening of managers.","D":"Lack of regular evaluation. FH 202142 6 A 2"}},{"q_num":17,"options":{"A":"Ineffective training.","B":"Toxic company culture.","C":"Overburdening of managers.","D":"Lack of regular evaluation. FR 202147 6H 2"}},{"q_num":18,"options":{"A":"It was based only on the perspective of employees.","B":"It provided meaningful clues to solving the problem.","C":"It was conducted from frontline managers’ point of view.","D":"It collected feedback from both employers and employees. Questions 19 to 21 are based on the recording you have just heard."}},{"q_num":19,"options":{"A":"It is expanding at an accelerating speed.","B":"It is bringing prosperity to the region.","C":"It is yielding an unprecedented profit.","D":"It is seeing an automation revolution."}},{"q_num":20,"options":{"A":"It creates a lot of new jobs.","B":"It exhausts resources sooner.","C":"It causes conflicts between employers and employees.","D":"It calls for the retraining of unskilled mining workers."}},{"q_num":21,"options":{"A":"They will wait to see its effect.","B":"They welcome it with open arms.","C":"They accept it with reservations.","D":"They are strongly opposed to it. Questions 22 to 25 are based on the recording you have just heard,"}},{"q_num":22,"options":{"A":"They have experienced a gradual decline since the year of 2017.","B":"Their annual death rate is about twice that of the global average.","C":"They kill more people than any infectious disease.","D":"Their cost to the nation’s economy is incalculable."}},{"q_num":23,"options":{"A":"They are not as reliable as claimed.","B":"They rise and fall from year to year.","C":"They don’t reflect the changes in individual countries.","D":"They show a difference between rich and poor nations."}},{"q_num":24,"options":{"A":"Many of them are investing heavily in infrastructure.","B":"Many of them have seen a decline in road-death rates.","C":"Many of them are following the example set by Thailand.","D":"Many of them have increasing numbers of cars on the road."}},{"q_num":25,"options":{"A":"A hundred years before iconic figures like Bill Gates and Steve Jobs permeated our lives, an Irish- Italian inventor laid the foundation of the communication explosion of the 21st century. Guglielmo Marconi was arguably the first truly global figure in modern communication. Not only was he the first","B":"Today’s globally networked media and communication system has its origins in the 19th century, when, for the first time, messages were sent electronically across great distances. The telegraph, the telephone, and radio were the obvious predecessors of the Internet, iPods, and mobile phones.. What ma","C":"bias H) portraying M) temperament","D":"In 1901 he succeeded in signaling across the Atlantic, from the west coast of England to Newfoundland in the USA, despite the claims of science that it could not be done. In 1924 he convinced the British government to encircle the world with a chain of wireless stations using the latest technology t"}}]}}},"2021_06_2":{"meta":{"year":"2021","month":"06","set_num":"2","mp3_file":"cet6_2021_06_2.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"D","3":"C","4":"A","5":"B","6":"C","7":"D","8":"B","9":"D","10":"A","11":"B","12":"D","13":"C","14":"B","15":"C","16":"B","17":"A","18":"C","19":"D","20":"B","21":"C","22":"A","23":"C","24":"D","25":"B"},"total":25,"sections":{"A":{"type":"长对话","total_q":8,"questions":[{"q_num":1,"options":{"A":"Weird.","B":"Efficient.","C":"Tolerant.","D":"Toxic."}},{"q_num":2,"options":{"A":"They are arrogant.","B":"They are ignorant.","C":"They are ambitious.","D":"They are accommodating. ©"}},{"q_num":3,"options":{"A":"They can think big.","B":"They can air their views.","C":"They can break conventions.","D":"They can work flexible hours."}},{"q_num":4,"options":{"A":"It can alter people’s mindsets.","B":"It can lead to new discoveries.","C":"It enables people to learn and grow.","D":"It is conducive to critical thinking."}},{"q_num":5,"options":{"A":"He kept looking for the best place to stay. C. He had a great time sightseeing and relaxing.","B":"He met many tourists from other countries. D. He managed to visit a different city each day.","C":"He had a great time sightseeing and relaxing.","D":"He managed to visit a different city each day."}},{"q_num":6,"options":{"A":"Prioritize what is essential to their best advantage.","B":"Stretch out the process in search of the optimal.","C":"Deliberate the consequences that may occur.","D":"Take all relevant factors into consideration."}},{"q_num":7,"options":{"A":"Time pressure.","B":"Tight budget.","C":"Modern technology.","D":"Fierce competition."}},{"q_num":8,"options":{"A":"Research as many different options as possible.","B":"Avoid going over the same options repeatedly.","C":"Focus on what is practical.","D":"Trust their gut instinct."}}]},"B":{"type":"短文理解","total_q":7,"questions":[{"q_num":9,"options":{"A":"It is beneficial to poor as well as rich communities.","B":"It is conducive to children’s future development.","C":"It is welcome to parents but not to children.","D":"It is not of much help to younger children."}},{"q_num":10,"options":{"A":"It may put some students in remote areas at a disadvantage.","B":"It gives the majority of students ready access to their teachers.","C":"It effectively improves the learning quality of students in rural areas. ,","D":"It can bridge the learning gap between kids of different backgrounds."}},{"q_num":11,"options":{"A":"Diligent students tend to do their homework independently.","B":"The focus of homework should always be on school subjects.","C":"Doing homework exerts a positive effect on kids’ personality development.","D":"The benefits of doing homework vary widely from individual to individual."}},{"q_num":12,"options":{"A":"It was something he apologized for later.","B":"It was ridiculed by the New York Times.","C":"It was a forty-nine-year plan.","D":"It was considered visionary."}},{"q_num":13,"options":{"A":"It was of great significance to rocket science.","B":"It was completed in the state of New Mexico.","C":"It was somehow delayed about 12 minutes.","D":"It failed due to a sudden change of weather."}},{"q_num":14,"options":{"A":"A laboratory and test range was already set up there.","B":"Its climate was ideal for year-round rocket launching.","C":"A weather expert invited him to go there for his mission.","D":"Its remote valleys were appealing to him and his family."}},{"q_num":15,"options":{"A":"He won an award from the US government for his work.","B":"He gained recognition from rocket scientists worldwide.","C":"He was granted over 200 patents in rocket technology.","D":"He boosted the military strength of the United States."}}]},"C":{"type":"讲座/讲话","total_q":10,"questions":[{"q_num":16,"options":{"A":"It requires entrepreneurial experience.","B":"It is usually financially rewarding.","C":"It can be quite frustrating.","D":"It can be rather risky."}},{"q_num":17,"options":{"A":"It contributes to rapid business expansion.","B":"It inspires willingness to make sacrifices.","C":"It reduces conflict among team members.","D":"It encourages creation and innovation."}},{"q_num":18,"options":{"A":"They have unrealistic expectations.","B":"They often work without any pay.","C":"Few can find willing investors.","D":"Many are idealistic dreamers."}},{"q_num":19,"options":{"A":"They have better dietary habits.","B":"They bear fewer social responsibilities.","C":"They are born with a stronger ability to socialize.","D":"They are better able to survive or handle disease."}},{"q_num":20,"options":{"A":"They have a limited reproductive ability.","B":"They depend on adequate sleep to thrive.","C":"They keep dividing throughout one’s life.","D":"They strengthen with regular exercise."}},{"q_num":21,"options":{"A":"The process of ageing can ultimately be brought under control.","B":"Improved health care for the elderly will contribute to longevity.","C":"Prevention of heart disease and stroke will increase life expectancy.","D":"The resolution of age-related diseases will solve the mystery of ageing."}},{"q_num":22,"options":{"A":"They are reluctant to follow instructions.","B":"They fail to answer emails promptly.","C":"They cannot understand directives.","D":"They do not show due respect."}},{"q_num":23,"options":{"A":"They have not been trained to follow the rules.","B":"They are not satisfied with the management.","C":"They want to avoid unnecessary losses.","D":"They find their voice go unheeded."}},{"q_num":24,"options":{"A":"When they are on good terms with their managers.","B":"When they find their job goals easily attainable.","C":"When they find their supervisors helpful.","D":"When they are financially motivated."}},{"q_num":25,"options":{"A":"Notre Dame Cathedral in the heart of Paris was within “15 to 30 minutes” of complete destruction as","B":"The revelation of how close France came to losing its most famous cathedral emerged as police","C":"More than €650 million was raised in a few hours on Tuesday as French business leaders and global","D":"The cathedral is owned by the French state and has been at the centre of a years-long dispute over who"}}]}}},"2021_12_1":{"meta":{"year":"2021","month":"12","set_num":"1","mp3_file":"cet6_2021_12_1.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"D","2":"A","3":"D","4":"C","5":"B","6":"C","7":"D","8":"A","9":"C","10":"B","11":"D","12":"A","13":"C","14":"B","15":"D","16":"A","17":"B","18":"C","19":"D","20":"B","21":"C","22":"C","23":"A","24":"B","25":"D"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"He was enjoying his holiday.","B":"He was recovering in hospital.","C":"He was busy writing his essays.","D":"He was fighting a throat infection."}},{"q_num":2,"question":"","options":{"A":"He broke his wrist.","B":"He lost his antibiotics.","C":"He slipped on ice and fell.","D":"He was laughed at by some girls."}},{"q_num":3,"question":"","options":{"A":"Turn to her father for help.","B":"Call the repair shop to fix it.","C":"Ask the manufacturer for repairs.","D":"Replace it with a brand-new one."}},{"q_num":4,"question":"","options":{"A":"Help David retrieve his essays.","B":"Introduce David to her parents.","C":"Offer David some refreshments.","D":"Accompany David to his home."}},{"q_num":5,"question":"","options":{"A":"She is a critic of works on military affairs.","B":"She is an acclaimed hostess of Book Talk.","C":"She is a researcher of literary genres.","D":"She is a historian of military history."}},{"q_num":6,"question":"","options":{"A":"It is about the military history of Europe.","B":"It is set in the 18th and 19th centuries.","C":"It is her fifth book of military history.","D":"It is a war novel set in the future."}},{"q_num":7,"question":"","options":{"A":"She visited soldiers’ wives and mothers.","B":"She conducted surveys of many soldiers.","C":"She met a large number of soldiers in person.","D":"She looked into the personal lives of soldiers."}},{"q_num":8,"question":"","options":{"A":"She doesn’t have much freedom for imagination.","B":"It is not easy to make her readers believe in her.","C":"It is difficult to attract young readers.","D":"She has to combine fact with fiction."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"Santa Claus.","B":"A polar bear.","C":"Cocoa seeds.","D":"A glass bottle."}},{"q_num":10,"question":"","options":{"A":"To attract customer attention.","B":"To keep up with the times.","C":"To combat counterfeits.","D":"To promote its sales."}},{"q_num":11,"question":"","options":{"A":"It resembles a picture in the encyclopedia.","B":"It appears in the shape of a cocoa seed.","C":"It has the drink’s logo in the middle.","D":"It displays the image of Santa Claus."}},{"q_num":12,"question":"","options":{"A":"It often occurs among commuters.","B":"It promotes mutual understanding.","C":"It improves their mood considerably.","D":"It takes a great deal of effort to sustain."}},{"q_num":13,"question":"","options":{"A":"Social anxiety.","B":"Excessive caution.","C":"Lack of social skills.","D":"Preference for solitude."}},{"q_num":14,"question":"","options":{"A":"People usually regard it as an unforgettable lesson.","B":"Human brains tend to dwell on negative events.","C":"Negative events often hurt people deeply.","D":"People generally resent being rejected."}},{"q_num":15,"question":"","options":{"A":"Contagious.","B":"Temporary.","C":"Unpredictable.","D":"Measurable."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"It depends heavily on tourism.","B":"It is flourishing in foreign trade.","C":"It is mainly based on agriculture.","D":"It relies chiefly on mineral export."}},{"q_num":17,"question":"","options":{"A":"Tobacco.","B":"Bananas.","C":"Coffee.","D":"Sugar."}},{"q_num":18,"question":"","options":{"A":"They toil on farms.","B":"They live a poor life.","C":"They live in Spanish-style houses.","D":"They hire people to do housework."}},{"q_num":19,"question":"","options":{"A":"They will be more demanding of their next generation.","B":"They will end up lonely, dependent and dissatisfied.","C":"They will experience more setbacks than successes.","D":"They will find it difficult to get along with others."}},{"q_num":20,"question":"","options":{"A":"Failure to pay due attention to their behavior.","B":"Unwillingness to allow them to play with toys.","C":"Unwillingness to satisfy their wishes immediately.","D":"Failure to spend sufficient quality time with them."}},{"q_num":21,"question":"","options":{"A":"It will enable them to learn from mistakes.","B":"It will help them to handle disappointment.","C":"It will do much good to their mental health.","D":"It will build their ability to endure hardships."}},{"q_num":22,"question":"","options":{"A":"Failing to make sufficient preparations.","B":"Looking away from the hiring manager.","C":"Saying the wrong thing at the wrong time.","D":"Making a wrong judgment of the interview."}},{"q_num":23,"question":"","options":{"A":"Complaining about their previous job.","B":"Inquiring about their salary to be paid.","C":"Exaggerating their academic background.","D":"Understating their previous achievements."}},{"q_num":24,"question":"","options":{"A":"Those who have both skill and experience.","B":"Those who get along well with colleagues.","C":"Those who take initiative in their work.","D":"Those who are loyal to their managers."}},{"q_num":25,"question":"","options":{"A":"Last week, Burberry’s annual report revealed that £28.6 million worth of stock was burnt last year.","B":"The practice of destroying unsold stock, and even rolls of unused fabric, is commonplace for luxury","C":"Another reason for the commonplace practice is a financial incentive for brands exporting goods","D":"correlation L. span"}}]}}},"2021_12_2":{"meta":{"year":"2021","month":"12","set_num":"2","mp3_file":"cet6_2021_12_2.mp3","has_mp3":true,"meta_source":"upstream"},"answers":{"1":"A","2":"C","3":"D","4":"B","5":"C","6":"D","7":"A","8":"B","9":"D","10":"A","11":"C","12":"B","13":"D","14":"A","15":"C","16":"B","17":"D","18":"A","19":"B","20":"C","21":"D","22":"A","23":"B","24":"C","25":"D"},"total":25,"sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"It has given rise to much controversy.","B":"It has been very favorably received.","C":"It was primarily written for vegetarians. _","D":"It offends many environmentalists."}},{"q_num":2,"question":"","options":{"A":"She neglects people’s efforts in animal protection.","B":"She tries to force people to accept her radical ideas.","C":"She ignores the various benefits of public transport.","D":"She insists vegetarians are harming the environment."}},{"q_num":3,"question":"","options":{"A":"They are significant.","B":"They are revolutionary.","C":"They are rational.","D":"They are modest."}},{"q_num":4,"question":"","options":{"A":"It would help to protect the environment.","B":"It would generate money for public health.","C":"It would need support from the general public.","D":"It would force poor people to change their diet. Questions 5 to 8 are based on the conversation you have just heard."}},{"q_num":5,"question":"","options":{"A":"Where successful people’s strengths come from.","B":"Why many people fight so hard for success.","C":"How she achieved her life’s goal.","D":"What makes people successful. -12-CET6( # 2 #)-1"}},{"q_num":6,"question":"","options":{"A":"Having someone who has confidence in them.","B":"Having someone who is ready to help them.","C":"Having a firm belief in their own ability.","D":"Having a realistic attitude towards life."}},{"q_num":7,"question":"","options":{"A":"They adjust their goals accordingly.","B":"They try hard to appear optimistic.","C":"They stay positive.","D":"They remain calm."}},{"q_num":8,"question":"","options":{"A":"An understanding leadership.","B":"A nurturing environment.","C":"Mutual respect among colleagues.","D":"Highly cooperative teammates."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"They use their sense of hearing to capture their prey.","B":"Their food mainly consists of small animals and fish.","C":"They have big eyes and distinctive visual centers.","D":"Their ancestor is different from that of micro bats."}},{"q_num":10,"question":"","options":{"A":"With the help of moonlight.","B":"By means of echo location.","C":"With the aid of daylight vision.","D":"By means of vision and smell."}},{"q_num":11,"question":"","options":{"A":"To make up for their natural absence of vision.","B":"To adapt themselves to a particular lifestyle.","C":"To facilitate their travel over long distances.","D":"To survive in the ever-changing weather. Questions 12 to 15 are based on the passage you have just heard."}},{"q_num":12,"question":"","options":{"A":"They acquire knowledge not found in books.","B":"They learn how to interact with their peers.","C":"They become more emotionally aggressive.","D":"They get much better prepared for school."}},{"q_num":13,"question":"","options":{"A":"They are far from emotionally prepared.","B":"They tend to be more attracted by images.","C":"They can’t follow the conflicts in the show.","D":"They lack the cognitive and memory skills."}},{"q_num":14,"question":"","options":{"A":"Choose appropriate programs for their children.","B":"Help their children understand the program’s plot.","C":"Outline the program’s plot for their children first.","D":"Monitor their children’s watching of TV programs."}},{"q_num":15,"question":"","options":{"A":"Explain its message to their children.","B":"Check if their children have enjoyed it.","C":"Encourage their children to retell the story.","D":"Ask their children to describe its characters."}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"They are afraid of injuring their feet.","B":"They have never developed the habit.","C":"They believe a little dirt harms no one.","D":"They find it rather troublesome to do so."}},{"q_num":17,"question":"","options":{"A":"Different types of bacteria existed on public-toilet floors.","B":"There were more bacteria on sidewalks than in the home.","C":"Office carpets collected more bacteria than elsewhere.","D":"A large number of bacteria collected on a single shoe."}},{"q_num":18,"question":"","options":{"A":"The chemicals on shoes can deteriorate air quality.","B":"Shoes can upset family members with their noise.","C":"The marks left by shoes are hard to erase.","D":"Shoes can leave scratches on the floor. Questions 19 to 21 are based on the recording you have just heard."}},{"q_num":19,"question":"","options":{"A":"It is sinful and immoral.","B":"It is deemed uncivilized.","C":"It is an uncontrollable behavior.","D":"It is a violation of faith and trust."}},{"q_num":20,"question":"","options":{"A":"Assess their consequences.","B":"Guard against their harm.","C":"Accept them as normal.","D":"Find out their causes."}},{"q_num":21,"question":"","options":{"A":"Try to understand what messages they convey.","B":"Pay attention to their possible consequences.","C":"Consider them from different perspectives.","D":"Make sure they are brought under control. Questions 22 to 25 are based on the recording you have just heard."}},{"q_num":22,"question":"","options":{"A":"Cultivation of new varieties of crops.","B":"Measures to cope with climate change.","C":"Development of more effective pesticides.","D":"Application of more nitrogen-rich fertilizers."}},{"q_num":23,"question":"","options":{"A":"The expansion of farmland in developing countries.","B":"The research on crop rotation in developing countries.","C":"The cooperation of the world’s agricultural scientists.","D":"The improvement of agricultural infrastructure."}},{"q_num":24,"question":"","options":{"A":"For encouraging farmers to embrace new farming techniques.","B":"For aligning their research with advances in farming technology.","C":"For turning their focus to the needs of farmers in poorer countries.","D":"For cooperating closely with policymakers in developing countries."}},{"q_num":25,"question":"","options":{"A":"Arecent analysis found that most research mischaracterizes the relationship between music and skills enhancement.","B":"In , a paper appeared in the journal Psychological Science, titled “Music Lessons Enhance IQ.” -12-CET6( # 2 #)-4","C":"concurrently K. profile","D":"current L. prospering E. engaging M. reluctant F. fond N. showcase G. frame O. wardrobe H. locations"}}]}}},"2022_06_1":{"1":"A","2":"B","3":"C","4":"A","5":"D","6":"D","7":"C","8":"D","9":"A","10":"B","11":"B","12":"C","13":"D","14":"A","15":"B","16":"A","17":"D","18":"C","19":"C","20":"B","21":"D","22":"A","23":"A","24":"D","25":"D","sections":{"A":{"type":"长对话","questions":[{"q_num":1,"question":"","options":{"A":"He is a staff writer.","B":"He is an adventurer.","C":"He is an author of fiction.","D":"He is a father of four kids."}},{"q_num":2,"question":"","options":{"A":"They are interested in fairy tales.","B":"They are curious and autonomous.","C":"They are a headache to their parents.","D":"They are ignorant of politics."}},{"q_num":3,"question":"","options":{"A":"He offers them ample editorial guidance.","B":"He recommends model essays to them.","C":"He gives them encouragement.","D":"He teaches them proofreading."}},{"q_num":4,"question":"","options":{"A":"Her tastes in books changed.","B":"She realized the power of reading.","C":"Her reading opened her eyes to the world.","D":"She began to perceive the world differently. Questions 5 to 8 are based on the conversation you have just heard."}},{"q_num":5,"question":"","options":{"A":"She is a website designer.","B":"She is a university graduate.","C":"She is a main street store owner.","D":"She is a successful entrepreneur."}},{"q_num":6,"question":"","options":{"A":"They were repeatedly rejected by shops.","B":"They were popular with her classmates.","C":"They showed her natural talent.","D":"They were mostly failures."}},{"q_num":7,"question":"","options":{"A":"She had a strong interest in doing it.","B":"She did not like ready-made clothes.","C":"She could not find clothes of her size.","D":"She found clothes in shops unaffordable."}},{"q_num":8,"question":"","options":{"A":"Study fashion design at college.","B":"Improve her marketing strategy.","C":"Add designs for women.","D":"Expand her business."}}]},"B":{"type":"短文理解","questions":[{"q_num":9,"question":"","options":{"A":"Utilizing artificial intelligence to find a powerful new antibiotic.","B":"Discovering bacteria which are resistant to all known antibiotics.","C":"Identifying bacterial strains that are most harmful to human health.","D":"Removing a deadly strain of bacteria in humans with a new antibiotic."}},{"q_num":10,"question":"","options":{"A":"Ever increasing strains of bacteria.","B":"Bacteria’s resistance to antibiotics.","C":"The similarity between known drugs.","D":"The growing threat of bacteria to health."}},{"q_num":11,"question":"","options":{"A":"Dispense with experimental testing.","B":"Predict whether compounds are toxic.","C":"Foresee human reaction to antibiotics. |","D":"Combat bacteria’s resistance to antibiotics. Questions 12 to 15 are based on the passage you have just heard."}},{"q_num":12,"question":"","options":{"A":"By theorization.","B":"By generalization.","C":"By observation.","D":"By conversation."}},{"q_num":13,"question":"","options":{"A":"They are easy to detect.","B":"They are well intended.","C":"They are groundless.","D":"They are harmless."}},{"q_num":14,"question":"","options":{"A":"Mostly by chance,","B":"Basically objective.","C":"Subject to their mental alertness.","D":"Dependent on their analytical ability."}},{"q_num":15,"question":"","options":{"A":"Looking the speaker in the eye.","B":"Listening carefully to the speaker.","C":"Measuring the speaker’s breathing rate. D. Focusing on the speaker’s facial expressions.","D":". Then mark the"}}]},"C":{"type":"讲座/讲话","questions":[{"q_num":16,"question":"","options":{"A":"They don’t treat patients with due respect.","B":"They witness a lot of doctor-patient conflicts.","C":"They have to deal with social workers’ strikes.","D":"They don’t care how much patients have to pay."}},{"q_num":17,"question":"","options":{"A":"Appear submissive and grateful to doctors and nurses.","B":"Express a strong desire to be consulted or informed.","C":"Refrain from saying anything that sounds negative.","D":"Note down the names of all the doctors and nurses."}},{"q_num":18,"question":"","options":{"A":"Cooperative.","B":"Appreciative.","C":"Passive.","D":"Responsive. Questions 19 to 21 are based on the recording you have just heard."}},{"q_num":19,"question":"","options":{"A":"Its members work together despite risks of failure.","B":"It prioritizes recruiting young energetic members.","C":"Its members stay in touch even after it breaks up.","D":"It grows more and more mature professionally. -06-CET6( # 1 4)-2"}},{"q_num":20,"question":"","options":{"A":"Their differences are likely to impact productivity.","B":"Their similarity is conducive to future collaboration.","C":"Their connections strengthen with the passage of time.","D":"Their mutual understanding stems from a common goal."}},{"q_num":21,"question":"","options":{"A":"It is characterized by diversity.","B":"Its goals are quite inconsistent.","C":"Its members have similar backgrounds. _","D":"It is connected by a unique mechanism. Questions 22 to 25 are based on the recording you have just heard."}},{"q_num":22,"question":"","options":{"A":"Putting aside twenty percent of one’s earnings.","B":"Spending in anticipation of becoming wealthy.","C":"Living off a small proportion of one’s income.","D":"Saving as much as one can possibly manage."}},{"q_num":23,"question":"","options":{"A":"It empowers them to cope with irrational emotions.","B":"It will guarantee the profits from their investments.","C":"It will turn them into successful financial planners.","D":"It enables them to focus on long term investments."}},{"q_num":24,"question":"","options":{"A":"They count on others to take the responsibility.","B":"They change their investment strategy in time.","C":"They think they themselves are to blame.","D":"They persist rather than get discouraged."}},{"q_num":25,"question":"","options":{"A":"Fazila is a young woman that has been dealing with eczema (7%), a common skin condition, for the past five years, but never got it treated. The nearest hospital is an hour away, by boat and bus, and her skin condition didn’t seem serious enough to make the trek, so she ignored it—until a new technol","B":"The most dangerous thing for these remote island dwellers is land erosion. The second is lack of access to medical supplies and doctors. There are no doctors within miles, and while child mortality and maternal death have gone down in the rest of the country, this is not the case for the islands. Th","C":"On the islands, there’s even a colloquial (2 9) expression for the idea of making medical care your lowest priority: It’s known as “rog pushai rakha” in Bengali, which roughly translates to “stockpiling their diseases”—waiting to seek medical attention until a condition becomes extremely -06-CET6( #","D":"extract L. remedy E. flocked M. rhetorically F. incorporates N. sneaked G. legitimate O. versatile H. natural"}}]}},"answers":{"1":"A","2":"B","3":"C","4":"A","5":"D","6":"D","7":"C","8":"D","9":"A","10":"B","11":"B","12":"C","13":"D","14":"A","15":"B","16":"A","17":"D","18":"C","19":"C","20":"B","21":"D","22":"A","23":"A","24":"D","25":"D"},"total":25,"meta":{"year":"2022","month":"06","set_num":"1","mp3_file":"cet6_2022_06_1.mp3","has_mp3":true,"meta_source":"derived-from-id"}},"_meta":{"source":"https://github.com/202704948-design/astrbot_plugin_cet6","license":"AGPL-3.0","generatedAt":"2026-11-24T13:54:25.870Z","schemaVersion":2,"papers":27,"questions":675,"notes":"Upstream option text is sanitised; answer keys with letters outside A-D are repaired from the public override list."}};
-
-    // ===== parts/17-shadowing-data.js ========================================
-// AUTO-GENERATED by scripts/build-shadowing.mjs — do not edit by hand.
-// Source: data/shadowing-source.md (bilingual speech draft).
-const SHADOWING_SCRIPT = {"version":2,"source":"shadowing-source.md","title":"Is Investing in Stocks Gambling? 投资股票是赌博吗？","subtitle":"中英对照演讲稿｜约 10 分钟｜与 13 页 PPT 逐页对应","generatedAt":"2026-11-24T13:47:27.121Z","meta":{"wpm":112,"estimatedSeconds":532,"estimatedMinutes":9,"alignment":"dp-length-glossary"},"counts":{"sections":13,"sentences":124,"words":985,"estimatedMinutes":9},"sections":[{"id":"sec-1","title":"Slide 1｜封面","time":"0:00–0:15","sentences":[{"id":"sec-1-s1","en":"Good morning, everyone.","zh":"大家早上好。","cues":[],"notes":[],"words":3,"estimatedSeconds":2},{"id":"sec-1-s2","en":"Today I want to ask a question: Is investing in stocks gambling?","zh":"今天我想问一个问题：投资股票是赌博吗？","cues":[],"notes":[],"words":12,"estimatedSeconds":6},{"id":"sec-1-s3","en":"In other words, is the stock market just a big casino?","zh":"换句话说，股票市场只是一个大赌场吗？","cues":[],"notes":[],"words":11,"estimatedSeconds":6}]},{"id":"sec-2","title":"Slide 2｜举手互动","time":"0:15–1:30","sentences":[{"id":"sec-2-s1","en":"Before I start, let me do a quick show of hands. Please raise your hand if you think investing in stocks is basically gambling.","zh":"认为投资股票基本上就是赌博的同学，请举手。","cues":["自己先举手示范","停顿，扫视全场"],"notes":[],"words":24,"estimatedSeconds":13},{"id":"sec-2-s2","en":"Thank you.","zh":"谢谢。","cues":[],"notes":[],"words":2,"estimatedSeconds":1},{"id":"sec-2-s3","en":"Now raise your hand if you see it as a serious way to build wealth.","zh":"现在，认为它是一种正经的财富增值方式的同学，请举手。","cues":["停顿"],"notes":[],"words":15,"estimatedSeconds":8},{"id":"sec-2-s4","en":"Interesting.","zh":"很有意思。","cues":[],"notes":[],"words":1,"estimatedSeconds":1},{"id":"sec-2-s5","en":"I will not give you my answer yet.","zh":"我暂时不告诉大家我的答案。","cues":[],"notes":[],"words":8,"estimatedSeconds":4},{"id":"sec-2-s6","en":"After this talk, you can decide for yourself.","zh":"听完这次汇报，你们可以自己判断。","cues":[],"notes":[],"words":8,"estimatedSeconds":4}]},{"id":"sec-3","title":"Slide 3｜自白：我的收益图 + 梗图","time":"1:30–2:20","sentences":[{"id":"sec-3-s1","en":"First, let me be honest.","zh":"首先，坦诚地说。","cues":[],"notes":[],"words":5,"estimatedSeconds":3},{"id":"sec-3-s2","en":"Here is my own account.","zh":"这是我自己的账户。","cues":[],"notes":[],"words":5,"estimatedSeconds":3},{"id":"sec-3-s3","en":"So far in 2026, I am down 7.57 percent.","zh":"2026 年以来，我亏了 7.57%。","cues":[],"notes":[],"words":9,"estimatedSeconds":5},{"id":"sec-3-s4","en":"Here is something interesting about trading apps in our country.","zh":"我们国家的交易软件有个有趣的地方。","cues":[],"notes":[],"words":10,"estimatedSeconds":5},{"id":"sec-3-s5","en":"You can even flip the colours in settings.","zh":"颜色还能在设置里切换。","cues":[],"notes":[],"words":8,"estimatedSeconds":4},{"id":"sec-3-s6","en":"Red is a lucky color in our country.","zh":"在我们国家，红色是幸运的颜色。","cues":[],"notes":[],"words":8,"estimatedSeconds":4},{"id":"sec-3-s7","en":"So this green number is bad news for me.","zh":"所以这个绿色数字对我来说是坏消息。","cues":[],"notes":[],"words":9,"estimatedSeconds":5},{"id":"sec-3-s8","en":"But I still beat the Shanghai Composite by 3.39 percentage points.","zh":"但我仍然跑赢了上证综指 3.39 个百分点。","cues":[],"notes":[],"words":11,"estimatedSeconds":6},{"id":"sec-3-s9","en":"I lost money, but I still \"won\" in one way.","zh":"我亏了钱，但从某种意义上说，我还是“赢了”。","cues":[],"notes":[],"words":10,"estimatedSeconds":5},{"id":"sec-3-s10","en":"So, am I an investor or a gambler?","zh":"那么，我是投资者还是赌徒？","cues":[],"notes":[],"words":8,"estimatedSeconds":4}]},{"id":"sec-4","title":"Slide 4｜证据一：七亏两平一赚","time":"2:20–3:05","sentences":[{"id":"sec-4-s1","en":"Now let us look at the casino side.","zh":"现在我们来看支持“赌场论”的一面。","cues":[],"notes":[],"words":8,"estimatedSeconds":4},{"id":"sec-4-s2","en":"There is a famous saying among retail investors in our country.","zh":"国内散户中有一句流传很广的话。","cues":[],"notes":[],"words":11,"estimatedSeconds":6},{"id":"sec-4-s3","en":"Imagine ten people in the market.","zh":"想象市场里有十个人。","cues":[],"notes":[],"words":6,"estimatedSeconds":3},{"id":"sec-4-s4","en":"Seven lose money.","zh":"七个人亏钱，两个人保本，只有一个人赚钱。","cues":[],"notes":[],"words":3,"estimatedSeconds":2},{"id":"sec-4-s5","en":"Two break even.","zh":"七个人亏钱，两个人保本，只有一个人赚钱。","cues":[],"notes":[],"words":3,"estimatedSeconds":2,"zhShared":true},{"id":"sec-4-s6","en":"Only one makes money.","zh":"七个人亏钱，两个人保本，只有一个人赚钱。","cues":[],"notes":[],"words":4,"estimatedSeconds":2,"zhShared":true},{"id":"sec-4-s7","en":"The saying itself is only a saying.","zh":"这句话本身只是一句民间说法，但账户数据指向同一个方向：2025 年，A 股个人投资者账户里只有大约五分之一全年盈利，大多数人都亏了钱。","cues":[],"notes":[],"words":7,"estimatedSeconds":4},{"id":"sec-4-s8","en":"But the account data points the same way.","zh":"这句话本身只是一句民间说法，但账户数据指向同一个方向：2025 年，A 股个人投资者账户里只有大约五分之一全年盈利，大多数人都亏了钱。","cues":[],"notes":[],"words":8,"estimatedSeconds":4,"zhShared":true},{"id":"sec-4-s9","en":"In 2025, only about one in five individual A-share accounts finished the year in profit.","zh":"这句话本身只是一句民间说法，但账户数据指向同一个方向：2025 年，A 股个人投资者账户里只有大约五分之一全年盈利，大多数人都亏了钱。","cues":[],"notes":[],"words":15,"estimatedSeconds":8,"zhShared":true},{"id":"sec-4-s10","en":"Most people lost money.","zh":"这句话本身只是一句民间说法，但账户数据指向同一个方向：2025 年，A 股个人投资者账户里只有大约五分之一全年盈利，大多数人都亏了钱。","cues":[],"notes":[],"words":4,"estimatedSeconds":2,"zhShared":true},{"id":"sec-4-s11","en":"For them, the market really does feel like a casino.","zh":"对他们来说，市场确实像一个赌场。","cues":[],"notes":[],"words":10,"estimatedSeconds":5}]},{"id":"sec-5","title":"Slide 5｜证据二：赌徒式行为","time":"3:05–3:50","sentences":[{"id":"sec-5-s1","en":"Some investor behavior also looks like gambling. You check your phone every five minutes.","zh":"你每五分钟看一次手机。","cues":["指左侧循环图"],"notes":[],"words":14,"estimatedSeconds":8},{"id":"sec-5-s2","en":"Your heart beats faster when the price jumps.","zh":"价格一跳，你的心跳就加快。","cues":[],"notes":[],"words":8,"estimatedSeconds":4},{"id":"sec-5-s3","en":"After a loss, you want to trade again.","zh":"亏损之后，你想再交易一次。","cues":[],"notes":[],"words":8,"estimatedSeconds":4},{"id":"sec-5-s4","en":"You tell yourself, \"Just one more trade.","zh":"你告诉自己：“再来一次，我就能把亏的钱全赢回来。","cues":[],"notes":[],"words":7,"estimatedSeconds":4},{"id":"sec-5-s5","en":"I will win it all back.\"","zh":"你告诉自己：“再来一次，我就能把亏的钱全赢回来。","cues":[],"notes":[],"words":6,"estimatedSeconds":3,"zhShared":true},{"id":"sec-5-s6","en":"You feel excited.","zh":"你感到兴奋。","cues":[],"notes":[],"words":3,"estimatedSeconds":2},{"id":"sec-5-s7","en":"You lose.","zh":"你亏了钱。","cues":[],"notes":[],"words":2,"estimatedSeconds":1},{"id":"sec-5-s8","en":"Then you chase the loss.","zh":"接着你想把亏的钱赢回来。","cues":[],"notes":[],"words":5,"estimatedSeconds":3},{"id":"sec-5-s9","en":"Gambling creates the same loop.","zh":"赌博也制造同样的循环。","cues":[],"notes":[],"words":5,"estimatedSeconds":3}]},{"id":"sec-6","title":"Slide 6｜证据三：杠杆","time":"3:50–5:05","sentences":[{"id":"sec-6-s1","en":"Now let us talk about leverage, the thing that feels most like gambling and has made many people go bankrupt.","zh":"现在我们来谈谈杠杆，这个最像赌博的东西，也让很多人破产。","cues":[],"notes":[],"words":20,"estimatedSeconds":11},{"id":"sec-6-s2","en":"Without leverage, the math is simple.","zh":"没有杠杆时，计算很简单。","cues":[],"notes":[],"words":6,"estimatedSeconds":3},{"id":"sec-6-s3","en":"You invest 100 yuan.","zh":"你投资 100 元。","cues":[],"notes":[],"words":4,"estimatedSeconds":2},{"id":"sec-6-s4","en":"The stock falls by half.","zh":"股票下跌一半后，你还有 50 元。","cues":[],"notes":[],"words":5,"estimatedSeconds":3},{"id":"sec-6-s5","en":"You still have 50 yuan.","zh":"股票下跌一半后，你还有 50 元。","cues":[],"notes":[],"words":5,"estimatedSeconds":3,"zhShared":true},{"id":"sec-6-s6","en":"You lose half, but not everything.","zh":"你亏了一半，但不是全部。","cues":[],"notes":["可砍"],"words":6,"estimatedSeconds":3},{"id":"sec-6-s7","en":"With two times the leverage, the result is very different.","zh":"使用两倍杠杆时，结果就完全不同了。","cues":[],"notes":[],"words":10,"estimatedSeconds":5},{"id":"sec-6-s8","en":"You invest your 100 yuan plus 100 yuan borrowed. The stock falls by 50 percent.","zh":"你把自己的 100 元和借来的 100 元一起投进去。","cues":["指右图"],"notes":[],"words":15,"estimatedSeconds":8},{"id":"sec-6-s9","en":"Your 200 yuan becomes 100 yuan.","zh":"你的 200 元变成 100 元。","cues":[],"notes":[],"words":6,"estimatedSeconds":3},{"id":"sec-6-s10","en":"Repay the loan, and you have zero.","zh":"还清借款后，你就归零了。","cues":[],"notes":["可砍"],"words":7,"estimatedSeconds":4},{"id":"sec-6-s11","en":"It gets scarier with three-times leverage.","zh":"三倍杠杆更加可怕。","cues":[],"notes":[],"words":6,"estimatedSeconds":3},{"id":"sec-6-s12","en":"You invest 300 yuan, but only 100 yuan is yours.","zh":"你一共投资 300 元，但其中只有 100 元是你自己的。","cues":[],"notes":[],"words":10,"estimatedSeconds":5},{"id":"sec-6-s13","en":"A fall of one third wipes out your own money.","zh":"股票下跌三分之一，你的本金就会全部亏光。","cues":[],"notes":[],"words":10,"estimatedSeconds":5},{"id":"sec-6-s14","en":"That is 33 and a third percent.","zh":"股票下跌三分之一，你的本金就会全部亏光。","cues":[],"notes":[],"words":7,"estimatedSeconds":4,"zhShared":true},{"id":"sec-6-s15","en":"Higher leverage means a smaller fall can destroy everything.","zh":"杠杆越高，一次足以让你归零的下跌就越小。","cues":[],"notes":["可砍"],"words":9,"estimatedSeconds":5},{"id":"sec-6-s16","en":"In real life, margin interest and margin calls make it worse.","zh":"现实生活中，融资利息和追加保证金会让情况更糟。","cues":[],"notes":[],"words":11,"estimatedSeconds":6},{"id":"sec-6-s17","en":"The market is not automatically a casino.","zh":"市场本身并不自动等于赌场，但杠杆可以让它变得像赌场。","cues":[],"notes":[],"words":7,"estimatedSeconds":4},{"id":"sec-6-s18","en":"But leverage can make it feel like one.","zh":"市场本身并不自动等于赌场，但杠杆可以让它变得像赌场。","cues":[],"notes":[],"words":8,"estimatedSeconds":4,"zhShared":true}]},{"id":"sec-7","title":"Slide 7｜证据四：A 杀","time":"5:05–5:55","sentences":[{"id":"sec-7-s1","en":"In our country, people use a slang term for a fast rise and crash: \"A-kill.\"","zh":"在我们国家，人们用“Ａ杀”来形容快速上涨后又迅速崩盘的情况。","cues":[],"notes":[],"words":15,"estimatedSeconds":8},{"id":"sec-7-s2","en":"Look at this chart of the Shanghai Composite. It covers 2014 to 2016.","zh":"看这张上证综指走势图，它涵盖了 2014 到 2016 年。","cues":["指图"],"notes":[],"words":13,"estimatedSeconds":7},{"id":"sec-7-s3","en":"The index more than doubled in about one year.","zh":"指数在一年左右的时间里上涨了一倍多。","cues":[],"notes":[],"words":9,"estimatedSeconds":5},{"id":"sec-7-s4","en":"It passed 5,000 points in June 2015.","zh":"2015 年 6 月，它突破了 5000 点，随后开始崩盘。","cues":[],"notes":[],"words":7,"estimatedSeconds":4},{"id":"sec-7-s5","en":"Then it crashed.","zh":"短短七个半月，指数就跌去了将近一半。","cues":[],"notes":[],"words":3,"estimatedSeconds":2},{"id":"sec-7-s6","en":"In about seven and a half months, it lost almost half of its value.","zh":"短短七个半月，指数就跌去了将近一半。","cues":[],"notes":[],"words":14,"estimatedSeconds":8,"zhShared":true},{"id":"sec-7-s7","en":"The line looks like the letter A.","zh":"这条曲线看起来像字母 A。","cues":[],"notes":[],"words":7,"estimatedSeconds":4},{"id":"sec-7-s8","en":"Many people bought near the top.","zh":"许多人在接近顶部时买入，随后遭受严重损失。","cues":[],"notes":[],"words":6,"estimatedSeconds":3},{"id":"sec-7-s9","en":"They suffered heavy losses.","zh":"许多人在接近顶部时买入，随后遭受严重损失。","cues":[],"notes":[],"words":4,"estimatedSeconds":2,"zhShared":true},{"id":"sec-7-s10","en":"Some also used leverage.","zh":"有些人还使用了杠杆，损失因此更加惨重。","cues":[],"notes":[],"words":4,"estimatedSeconds":2},{"id":"sec-7-s11","en":"Their losses became even worse.","zh":"有些人还使用了杠杆，损失因此更加惨重。","cues":[],"notes":[],"words":5,"estimatedSeconds":3,"zhShared":true},{"id":"sec-7-s12","en":"That is why this period feels like a casino story to many investors.","zh":"这就是为什么在许多投资者眼中，这段经历就像一个赌场故事。","cues":[],"notes":[],"words":13,"estimatedSeconds":7}]},{"id":"sec-8","title":"Slide 8｜转折：巴菲特","time":"5:55–6:15","sentences":[{"id":"sec-8-s1","en":"But wait.","zh":"但是，等一下。","cues":[],"notes":[],"words":2,"estimatedSeconds":1},{"id":"sec-8-s2","en":"If the stock market is like a casino, how has Warren Buffett earned about 20 percent a year for about 60 years?","zh":"如果股票市场像赌场，为什么沃伦·巴菲特能在约 60 年里保持约 20% 的年化收益？","cues":[],"notes":[],"words":22,"estimatedSeconds":12},{"id":"sec-8-s3","en":"He cannot be lucky all the time.","zh":"背后一定还有其他原因。","cues":[],"notes":[],"words":7,"estimatedSeconds":4},{"id":"sec-8-s4","en":"Something else must be happening. So let us look at the other side.","zh":"所以，我们来看看另一面。","cues":["停两秒"],"notes":[],"words":13,"estimatedSeconds":7}]},{"id":"sec-9","title":"Slide 9｜三大区别","time":"6:15–7:10","sentences":[{"id":"sec-9-s1","en":"There are three important differences.","zh":"赌场和股票市场有三个重要区别。","cues":[],"notes":[],"words":5,"estimatedSeconds":3},{"id":"sec-9-s2","en":"First, the game is different.","zh":"第一，游戏不同。","cues":[],"notes":[],"words":5,"estimatedSeconds":3},{"id":"sec-9-s3","en":"A casino is designed to make money for the house.","zh":"赌场的设计目的之一是为庄家赚钱。","cues":[],"notes":[],"words":10,"estimatedSeconds":5},{"id":"sec-9-s4","en":"In the stock market, companies can create real value.","zh":"在股票市场中，企业可以创造真实的价值，投资者可以分享这些价值。","cues":[],"notes":[],"words":9,"estimatedSeconds":5},{"id":"sec-9-s5","en":"Investors can share in that value.","zh":"在股票市场中，企业可以创造真实的价值，投资者可以分享这些价值。","cues":[],"notes":["可砍"],"words":6,"estimatedSeconds":3,"zhShared":true},{"id":"sec-9-s6","en":"Second, the odds are different.","zh":"第二，概率不同。","cues":[],"notes":[],"words":5,"estimatedSeconds":3},{"id":"sec-9-s7","en":"In roulette, the house edge never changes.","zh":"轮盘赌的庄家优势始终不变。","cues":[],"notes":[],"words":7,"estimatedSeconds":4},{"id":"sec-9-s8","en":"In investing, your choices matter.","zh":"在投资中，你的选择很重要。","cues":[],"notes":[],"words":5,"estimatedSeconds":3},{"id":"sec-9-s9","en":"Research, diversification, and patience can improve your chances.","zh":"研究、分散投资和耐心可以提高你的胜率。","cues":[],"notes":["可砍"],"words":8,"estimatedSeconds":4},{"id":"sec-9-s10","en":"Third, time works differently.","zh":"第三，时间的作用不同。","cues":[],"notes":[],"words":4,"estimatedSeconds":2},{"id":"sec-9-s11","en":"In a casino, more time usually means more losses.","zh":"在赌场里，玩得越久，通常亏得越多。","cues":[],"notes":[],"words":9,"estimatedSeconds":5},{"id":"sec-9-s12","en":"For a diversified long-term investor, time can help.","zh":"对于进行分散配置的长期投资者来说，时间可能带来帮助，但收益从来没有保证。","cues":[],"notes":[],"words":8,"estimatedSeconds":4},{"id":"sec-9-s13","en":"But returns are never guaranteed.","zh":"对于进行分散配置的长期投资者来说，时间可能带来帮助，但收益从来没有保证。","cues":[],"notes":["可砍"],"words":5,"estimatedSeconds":3,"zhShared":true},{"id":"sec-9-s14","en":"Remember this: In a casino, time is your enemy.","zh":"记住这句话：在赌场里，时间是你的敌人；在长期投资的语境中，时间可能成为你的朋友。","cues":[],"notes":[],"words":9,"estimatedSeconds":5},{"id":"sec-9-s15","en":"In long-term investing, time can be your friend.","zh":"记住这句话：在赌场里，时间是你的敌人；在长期投资的语境中，时间可能成为你的朋友。","cues":[],"notes":[],"words":8,"estimatedSeconds":4,"zhShared":true}]},{"id":"sec-10","title":"Slide 10｜标普 500 百年图","time":"7:10–7:45","sentences":[{"id":"sec-10-s1","en":"Here is the S&P 500 over about one century.","zh":"这是标普 500 约一百年的走势。","cues":[],"notes":[],"words":9,"estimatedSeconds":5},{"id":"sec-10-s2","en":"It shows the overall performance of America's stock market. Crashes, wars, bubbles — and still the long-term line goes up.","zh":"崩盘、战争、泡沫——可长期曲线仍然向上。","cues":["指图"],"notes":[],"words":20,"estimatedSeconds":11},{"id":"sec-10-s3","en":"It compounded at about 10 percent a year.","zh":"它的年化回报大约为 10%。","cues":[],"notes":[],"words":8,"estimatedSeconds":4},{"id":"sec-10-s4","en":"The price index alone grew about 6.4 percent.","zh":"如果只算价格指数，只有约 6.4%。","cues":[],"notes":[],"words":8,"estimatedSeconds":4},{"id":"sec-10-s5","en":"Past returns do not guarantee future returns.","zh":"过去的回报并不能保证未来的回报。","cues":[],"notes":[],"words":7,"estimatedSeconds":4},{"id":"sec-10-s6","en":"But no casino has a long-term record like this.","zh":"但没有哪家赌场有这样的长期记录。","cues":[],"notes":[],"words":9,"estimatedSeconds":5}]},{"id":"sec-11","title":"Slide 11｜提高胜率的方法","time":"7:45–8:20","sentences":[{"id":"sec-11-s1","en":"If you plan to invest in stocks, what can you do?","zh":"如果你打算炒股，你可以怎么做？","cues":[],"notes":[],"words":11,"estimatedSeconds":6},{"id":"sec-11-s2","en":"Three simple habits can help.","zh":"三个简单的习惯会有帮助。","cues":[],"notes":[],"words":5,"estimatedSeconds":3},{"id":"sec-11-s3","en":"First, do your research.","zh":"第一，做好研究。","cues":[],"notes":[],"words":4,"estimatedSeconds":2},{"id":"sec-11-s4","en":"Know what you own.","zh":"知道你买的是什么，也知道它为什么可能赚钱。","cues":[],"notes":[],"words":4,"estimatedSeconds":2},{"id":"sec-11-s5","en":"Know why it may make money.","zh":"知道你买的是什么，也知道它为什么可能赚钱。","cues":[],"notes":["可砍"],"words":6,"estimatedSeconds":3,"zhShared":true},{"id":"sec-11-s6","en":"Second, diversify.","zh":"第二，分散投资。","cues":[],"notes":[],"words":2,"estimatedSeconds":1},{"id":"sec-11-s7","en":"Do not put all your money into one stock.","zh":"不要把所有的钱都放进一只股票。","cues":[],"notes":["可砍"],"words":9,"estimatedSeconds":5},{"id":"sec-11-s8","en":"Third, be patient.","zh":"第三，保持耐心。","cues":[],"notes":[],"words":3,"estimatedSeconds":2},{"id":"sec-11-s9","en":"Give your investments time to grow.","zh":"给你的投资一些成长的时间。","cues":[],"notes":["可砍"],"words":6,"estimatedSeconds":3},{"id":"sec-11-s10","en":"These habits cannot remove all risk.","zh":"这些习惯无法消除所有风险，但可以避免你进行盲目的下注。","cues":[],"notes":[],"words":6,"estimatedSeconds":3},{"id":"sec-11-s11","en":"But they can stop you from making a blind bet.","zh":"这些习惯无法消除所有风险，但可以避免你进行盲目的下注。","cues":[],"notes":[],"words":10,"estimatedSeconds":5,"zhShared":true}]},{"id":"sec-12","title":"Slide 12｜我的答案","time":"8:20–9:10","sentences":[{"id":"sec-12-s1","en":"So, is the stock market a casino?","zh":"那么，股票市场是赌场吗？","cues":[],"notes":[],"words":7,"estimatedSeconds":4},{"id":"sec-12-s2","en":"My answer is no.","zh":"我的答案是否定的。","cues":[],"notes":[],"words":4,"estimatedSeconds":2},{"id":"sec-12-s3","en":"The market itself is not a casino. But you can use it like one.","zh":"市场本身不是赌场。","cues":[],"notes":["必留"],"words":14,"estimatedSeconds":8},{"id":"sec-12-s4","en":"Benjamin Graham, Buffett's teacher, drew a clear line.","zh":"本杰明·格雷厄姆——巴菲特的老师——划了一条清楚的界线：投资意味着充分分析、本金安全和适当回报，缺一不可，缺了就是投机。","cues":[],"notes":[],"words":8,"estimatedSeconds":4},{"id":"sec-12-s5","en":"Investment means thorough analysis, safety of principal, and an adequate return.","zh":"本杰明·格雷厄姆——巴菲特的老师——划了一条清楚的界线：投资意味着充分分析、本金安全和适当回报，缺一不可，缺了就是投机。","cues":[],"notes":[],"words":11,"estimatedSeconds":6,"zhShared":true},{"id":"sec-12-s6","en":"Without them, he called it speculation.","zh":"本杰明·格雷厄姆——巴菲特的老师——划了一条清楚的界线：投资意味着充分分析、本金安全和适当回报，缺一不可，缺了就是投机。","cues":[],"notes":[],"words":6,"estimatedSeconds":3,"zhShared":true},{"id":"sec-12-s7","en":"The same stock can be used in different ways.","zh":"同一只股票可以有不同的用法。","cues":[],"notes":[],"words":9,"estimatedSeconds":5},{"id":"sec-12-s8","en":"Did you study the business, or follow the crowd?","zh":"你是研究过这家公司，还是只是跟风？","cues":[],"notes":[],"words":9,"estimatedSeconds":5},{"id":"sec-12-s9","en":"Will you hold it for years, or five minutes?","zh":"你打算持有多年，还是只持有五分钟？","cues":[],"notes":[],"words":9,"estimatedSeconds":5},{"id":"sec-12-s10","en":"Good investing is often boring.","zh":"好的投资往往很枯燥。","cues":[],"notes":[],"words":5,"estimatedSeconds":3},{"id":"sec-12-s11","en":"Excitement is the casino's product.","zh":"刺激正是赌场出售的产品。","cues":[],"notes":["必留"],"words":5,"estimatedSeconds":3},{"id":"sec-12-s12","en":"So maybe the casino is not in the market.","zh":"所以，也许赌场不在市场里，而在我们的心里。","cues":[],"notes":[],"words":9,"estimatedSeconds":5},{"id":"sec-12-s13","en":"It is in our minds.","zh":"所以，也许赌场不在市场里，而在我们的心里。","cues":[],"notes":[],"words":5,"estimatedSeconds":3,"zhShared":true}]},{"id":"sec-13","title":"Slide 13｜首尾呼应 + 祝福收尾","time":"9:10–10:00","sentences":[{"id":"sec-13-s1","en":"At the beginning, I asked you to raise your hands. Now let me ask again: Is investing in stocks gambling?","zh":"现在让我再问一次：投资股票是赌博吗？","cues":["再次举手，停顿数秒，扫视全场，然后放下手"],"notes":[],"words":20,"estimatedSeconds":11},{"id":"sec-13-s2","en":"Maybe your answer is now, \"It depends on who is playing.\"","zh":"也许你们现在的答案是：“这取决于谁在玩。","cues":[],"notes":[],"words":11,"estimatedSeconds":6},{"id":"sec-13-s3","en":"Some of you may already invest.","zh":"你们当中有些人可能已经在投资，有些人可能十年后才开始。","cues":[],"notes":[],"words":6,"estimatedSeconds":3},{"id":"sec-13-s4","en":"Some may start ten years from now.","zh":"你们当中有些人可能已经在投资，有些人可能十年后才开始。","cues":[],"notes":[],"words":7,"estimatedSeconds":4,"zhShared":true},{"id":"sec-13-s5","en":"Either way, good luck to all of you.","zh":"无论如何，祝大家好运。","cues":[],"notes":[],"words":8,"estimatedSeconds":4},{"id":"sec-13-s6","en":"Thank you!","zh":"谢谢大家！","cues":[],"notes":["必留"],"words":2,"estimatedSeconds":1}]}]};
-
-    // ===== parts/18-shadowing-audio.js =======================================
-// generated by scripts/build-shadowing-audio.mjs — do not edit by hand
-const SHADOWING_AUDIO = {"version":2,"source":"google-translate-tts","generatedAt":"2026-11-24T13:49:58.627Z","count":124,"units":{"sec-1-s1":{"parts":["sh-sec-1-s1-p1.mp3"],"charsTotal":23,"textHash":"e14afffae8a0a88f","generatedAt":"2026-11-24T13:48:49.925Z"},"sec-1-s2":{"parts":["sh-sec-1-s2-p1.mp3"],"charsTotal":64,"textHash":"f23735634f906c9d","generatedAt":"2026-11-24T13:48:50.342Z"},"sec-1-s3":{"parts":["sh-sec-1-s3-p1.mp3"],"charsTotal":54,"textHash":"75988972671d3ad4","generatedAt":"2026-11-24T13:48:50.769Z"},"sec-2-s1":{"parts":["sh-sec-2-s1-p1.mp3"],"charsTotal":127,"textHash":"7a0b2e6b79b430c2","generatedAt":"2026-11-24T13:48:51.318Z"},"sec-2-s2":{"parts":["sh-sec-2-s2-p1.mp3"],"charsTotal":10,"textHash":"174534c6b3882921","generatedAt":"2026-11-24T13:48:51.693Z"},"sec-2-s3":{"parts":["sh-sec-2-s3-p1.mp3"],"charsTotal":67,"textHash":"59a51fe4104576e6","generatedAt":"2026-11-24T13:48:52.185Z"},"sec-2-s4":{"parts":["sh-sec-2-s4-p1.mp3"],"charsTotal":12,"textHash":"7c5f3c731eb864fb","generatedAt":"2026-11-24T13:48:52.517Z"},"sec-2-s5":{"parts":["sh-sec-2-s5-p1.mp3"],"charsTotal":34,"textHash":"c4485ec7308e7578","generatedAt":"2026-11-24T13:48:52.945Z"},"sec-2-s6":{"parts":["sh-sec-2-s6-p1.mp3"],"charsTotal":45,"textHash":"6804d4d9fb4a2150","generatedAt":"2026-11-24T13:48:53.383Z"},"sec-3-s1":{"parts":["sh-sec-3-s1-p1.mp3"],"charsTotal":24,"textHash":"b85dc63622fafa2c","generatedAt":"2026-11-24T13:48:53.786Z"},"sec-3-s2":{"parts":["sh-sec-3-s2-p1.mp3"],"charsTotal":23,"textHash":"96eebacc4f887470","generatedAt":"2026-11-24T13:48:54.171Z"},"sec-3-s3":{"parts":["sh-sec-3-s3-p1.mp3"],"charsTotal":39,"textHash":"d9df99caca83aa64","generatedAt":"2026-11-24T13:48:54.539Z"},"sec-3-s4":{"parts":["sh-sec-3-s4-p1.mp3"],"charsTotal":64,"textHash":"0b3757ddc17ae58d","generatedAt":"2026-11-24T13:48:54.901Z"},"sec-3-s5":{"parts":["sh-sec-3-s5-p1.mp3"],"charsTotal":42,"textHash":"b43aa819bf893b4c","generatedAt":"2026-11-24T13:48:55.259Z"},"sec-3-s6":{"parts":["sh-sec-3-s6-p1.mp3"],"charsTotal":36,"textHash":"09e53fa2ee52864c","generatedAt":"2026-11-24T13:48:55.603Z"},"sec-3-s7":{"parts":["sh-sec-3-s7-p1.mp3"],"charsTotal":40,"textHash":"33b37667fab8f2fb","generatedAt":"2026-11-24T13:48:55.935Z"},"sec-3-s8":{"parts":["sh-sec-3-s8-p1.mp3"],"charsTotal":66,"textHash":"737f3df9533638f4","generatedAt":"2026-11-24T13:48:56.333Z"},"sec-3-s9":{"parts":["sh-sec-3-s9-p1.mp3"],"charsTotal":43,"textHash":"0acc6ebfda075cc1","generatedAt":"2026-11-24T13:48:56.786Z"},"sec-3-s10":{"parts":["sh-sec-3-s10-p1.mp3"],"charsTotal":34,"textHash":"207c2a23085ee534","generatedAt":"2026-11-24T13:48:57.128Z"},"sec-4-s1":{"parts":["sh-sec-4-s1-p1.mp3"],"charsTotal":35,"textHash":"2ccfbd5b5b409ca0","generatedAt":"2026-11-24T13:48:57.477Z"},"sec-4-s2":{"parts":["sh-sec-4-s2-p1.mp3"],"charsTotal":63,"textHash":"2536fb772d98ee7f","generatedAt":"2026-11-24T13:48:57.860Z"},"sec-4-s3":{"parts":["sh-sec-4-s3-p1.mp3"],"charsTotal":33,"textHash":"0f2af4cd64a384da","generatedAt":"2026-11-24T13:48:58.320Z"},"sec-4-s4":{"parts":["sh-sec-4-s4-p1.mp3"],"charsTotal":17,"textHash":"27206968cfaa1c96","generatedAt":"2026-11-24T13:48:58.670Z"},"sec-4-s5":{"parts":["sh-sec-4-s5-p1.mp3"],"charsTotal":15,"textHash":"9b5ea36befd3781f","generatedAt":"2026-11-24T13:48:58.997Z"},"sec-4-s6":{"parts":["sh-sec-4-s6-p1.mp3"],"charsTotal":21,"textHash":"18a3f7890f545783","generatedAt":"2026-11-24T13:48:59.333Z"},"sec-4-s7":{"parts":["sh-sec-4-s7-p1.mp3"],"charsTotal":35,"textHash":"133ac287f44e52a9","generatedAt":"2026-11-24T13:48:59.703Z"},"sec-4-s8":{"parts":["sh-sec-4-s8-p1.mp3"],"charsTotal":41,"textHash":"9c247657d56c290f","generatedAt":"2026-11-24T13:49:00.078Z"},"sec-4-s9":{"parts":["sh-sec-4-s9-p1.mp3"],"charsTotal":88,"textHash":"a28b5dec780680e1","generatedAt":"2026-11-24T13:49:00.747Z"},"sec-4-s10":{"parts":["sh-sec-4-s10-p1.mp3"],"charsTotal":23,"textHash":"3e030e3aa7ae4f49","generatedAt":"2026-11-24T13:49:01.083Z"},"sec-4-s11":{"parts":["sh-sec-4-s11-p1.mp3"],"charsTotal":52,"textHash":"0afc879981f4a4bd","generatedAt":"2026-11-24T13:49:01.493Z"},"sec-5-s1":{"parts":["sh-sec-5-s1-p1.mp3"],"charsTotal":89,"textHash":"9da16d2c16dfec31","generatedAt":"2026-11-24T13:49:01.893Z"},"sec-5-s2":{"parts":["sh-sec-5-s2-p1.mp3"],"charsTotal":45,"textHash":"6a0eeed1d2e84142","generatedAt":"2026-11-24T13:49:02.258Z"},"sec-5-s3":{"parts":["sh-sec-5-s3-p1.mp3"],"charsTotal":38,"textHash":"5478261d030a5f7a","generatedAt":"2026-11-24T13:49:02.622Z"},"sec-5-s4":{"parts":["sh-sec-5-s4-p1.mp3"],"charsTotal":40,"textHash":"660030dc224abe2d","generatedAt":"2026-11-24T13:49:03.390Z"},"sec-5-s5":{"parts":["sh-sec-5-s5-p1.mp3"],"charsTotal":24,"textHash":"54f40b19fbf98d78","generatedAt":"2026-11-24T13:49:03.706Z"},"sec-5-s6":{"parts":["sh-sec-5-s6-p1.mp3"],"charsTotal":17,"textHash":"7cd0bfd48f05c654","generatedAt":"2026-11-24T13:49:04.048Z"},"sec-5-s7":{"parts":["sh-sec-5-s7-p1.mp3"],"charsTotal":9,"textHash":"b18ba26703747559","generatedAt":"2026-11-24T13:49:04.357Z"},"sec-5-s8":{"parts":["sh-sec-5-s8-p1.mp3"],"charsTotal":24,"textHash":"e00648fc5801cb01","generatedAt":"2026-11-24T13:49:04.718Z"},"sec-5-s9":{"parts":["sh-sec-5-s9-p1.mp3"],"charsTotal":31,"textHash":"5c5b114293b91c61","generatedAt":"2026-11-24T13:49:05.053Z"},"sec-6-s1":{"parts":["sh-sec-6-s1-p1.mp3"],"charsTotal":109,"textHash":"4e1fde4840a625df","generatedAt":"2026-11-24T13:49:05.507Z"},"sec-6-s2":{"parts":["sh-sec-6-s2-p1.mp3"],"charsTotal":37,"textHash":"f83799d8f95a48f4","generatedAt":"2026-11-24T13:49:05.851Z"},"sec-6-s3":{"parts":["sh-sec-6-s3-p1.mp3"],"charsTotal":20,"textHash":"938f302da77c4f0e","generatedAt":"2026-11-24T13:49:06.208Z"},"sec-6-s4":{"parts":["sh-sec-6-s4-p1.mp3"],"charsTotal":24,"textHash":"b80ad8de0129742d","generatedAt":"2026-11-24T13:49:06.584Z"},"sec-6-s5":{"parts":["sh-sec-6-s5-p1.mp3"],"charsTotal":23,"textHash":"5f464ddb65314a4e","generatedAt":"2026-11-24T13:49:06.944Z"},"sec-6-s6":{"parts":["sh-sec-6-s6-p1.mp3"],"charsTotal":34,"textHash":"825054b41c99f3c2","generatedAt":"2026-11-24T13:49:07.301Z"},"sec-6-s7":{"parts":["sh-sec-6-s7-p1.mp3"],"charsTotal":58,"textHash":"c1e26345f1589101","generatedAt":"2026-11-24T13:49:07.684Z"},"sec-6-s8":{"parts":["sh-sec-6-s8-p1.mp3"],"charsTotal":79,"textHash":"860c8460441ad93c","generatedAt":"2026-11-24T13:49:08.100Z"},"sec-6-s9":{"parts":["sh-sec-6-s9-p1.mp3"],"charsTotal":31,"textHash":"9a2ceff1d640e675","generatedAt":"2026-11-24T13:49:08.449Z"},"sec-6-s10":{"parts":["sh-sec-6-s10-p1.mp3"],"charsTotal":34,"textHash":"486de62b287f2e52","generatedAt":"2026-11-24T13:49:08.788Z"},"sec-6-s11":{"parts":["sh-sec-6-s11-p1.mp3"],"charsTotal":42,"textHash":"1c700005ed915330","generatedAt":"2026-11-24T13:49:09.131Z"},"sec-6-s12":{"parts":["sh-sec-6-s12-p1.mp3"],"charsTotal":48,"textHash":"fc6d4486df2305eb","generatedAt":"2026-11-24T13:49:09.606Z"},"sec-6-s13":{"parts":["sh-sec-6-s13-p1.mp3"],"charsTotal":45,"textHash":"6195eed0712b0e18","generatedAt":"2026-11-24T13:49:09.993Z"},"sec-6-s14":{"parts":["sh-sec-6-s14-p1.mp3"],"charsTotal":31,"textHash":"f69d56220b9cd94b","generatedAt":"2026-11-24T13:49:10.349Z"},"sec-6-s15":{"parts":["sh-sec-6-s15-p1.mp3"],"charsTotal":60,"textHash":"638a5ba2558275b4","generatedAt":"2026-11-24T13:49:10.751Z"},"sec-6-s16":{"parts":["sh-sec-6-s16-p1.mp3"],"charsTotal":61,"textHash":"0fc68af0092b0b2a","generatedAt":"2026-11-24T13:49:11.194Z"},"sec-6-s17":{"parts":["sh-sec-6-s17-p1.mp3"],"charsTotal":41,"textHash":"e09fac757818f1dd","generatedAt":"2026-11-24T13:49:11.837Z"},"sec-6-s18":{"parts":["sh-sec-6-s18-p1.mp3"],"charsTotal":39,"textHash":"ecb3a942e8512147","generatedAt":"2026-11-24T13:49:12.196Z"},"sec-7-s1":{"parts":["sh-sec-7-s1-p1.mp3"],"charsTotal":76,"textHash":"99276d34ce645604","generatedAt":"2026-11-24T13:49:12.643Z"},"sec-7-s2":{"parts":["sh-sec-7-s2-p1.mp3"],"charsTotal":69,"textHash":"17d9058b8018c249","generatedAt":"2026-11-24T13:49:13.068Z"},"sec-7-s3":{"parts":["sh-sec-7-s3-p1.mp3"],"charsTotal":46,"textHash":"7614c9a2c420d577","generatedAt":"2026-11-24T13:49:13.598Z"},"sec-7-s4":{"parts":["sh-sec-7-s4-p1.mp3"],"charsTotal":36,"textHash":"1b41a094168d97c8","generatedAt":"2026-11-24T13:49:13.964Z"},"sec-7-s5":{"parts":["sh-sec-7-s5-p1.mp3"],"charsTotal":16,"textHash":"0f04e19956aa780b","generatedAt":"2026-11-24T13:49:14.310Z"},"sec-7-s6":{"parts":["sh-sec-7-s6-p1.mp3"],"charsTotal":67,"textHash":"5a5dd7904c69e71c","generatedAt":"2026-11-24T13:49:14.699Z"},"sec-7-s7":{"parts":["sh-sec-7-s7-p1.mp3"],"charsTotal":33,"textHash":"6a036861961399ef","generatedAt":"2026-11-24T13:49:15.088Z"},"sec-7-s8":{"parts":["sh-sec-7-s8-p1.mp3"],"charsTotal":32,"textHash":"d33fa2e67b563c2e","generatedAt":"2026-11-24T13:49:15.531Z"},"sec-7-s9":{"parts":["sh-sec-7-s9-p1.mp3"],"charsTotal":27,"textHash":"fcc93f2b4289e79f","generatedAt":"2026-11-24T13:49:16.008Z"},"sec-7-s10":{"parts":["sh-sec-7-s10-p1.mp3"],"charsTotal":24,"textHash":"49d6010c5d01702d","generatedAt":"2026-11-24T13:49:16.344Z"},"sec-7-s11":{"parts":["sh-sec-7-s11-p1.mp3"],"charsTotal":31,"textHash":"3f10d1a5dee07d50","generatedAt":"2026-11-24T13:49:16.683Z"},"sec-7-s12":{"parts":["sh-sec-7-s12-p1.mp3"],"charsTotal":68,"textHash":"2f7bbd01fbb7e889","generatedAt":"2026-11-24T13:49:17.164Z"},"sec-8-s1":{"parts":["sh-sec-8-s1-p1.mp3"],"charsTotal":9,"textHash":"a831aee62a769379","generatedAt":"2026-11-24T13:49:17.514Z"},"sec-8-s2":{"parts":["sh-sec-8-s2-p1.mp3"],"charsTotal":111,"textHash":"4a4a1eb4ca7af9c3","generatedAt":"2026-11-24T13:49:18.054Z"},"sec-8-s3":{"parts":["sh-sec-8-s3-p1.mp3"],"charsTotal":32,"textHash":"3ddf5a76a5a03660","generatedAt":"2026-11-24T13:49:18.412Z"},"sec-8-s4":{"parts":["sh-sec-8-s4-p1.mp3"],"charsTotal":67,"textHash":"8fdf5e5233375d6d","generatedAt":"2026-11-24T13:49:18.825Z"},"sec-9-s1":{"parts":["sh-sec-9-s1-p1.mp3"],"charsTotal":38,"textHash":"a2ceee0a35445ee5","generatedAt":"2026-11-24T13:49:19.209Z"},"sec-9-s2":{"parts":["sh-sec-9-s2-p1.mp3"],"charsTotal":29,"textHash":"ed4ddcc6864eca23","generatedAt":"2026-11-24T13:49:19.583Z"},"sec-9-s3":{"parts":["sh-sec-9-s3-p1.mp3"],"charsTotal":49,"textHash":"08f0201e52052e62","generatedAt":"2026-11-24T13:49:19.989Z"},"sec-9-s4":{"parts":["sh-sec-9-s4-p1.mp3"],"charsTotal":53,"textHash":"d831b83542adee9a","generatedAt":"2026-11-24T13:49:20.361Z"},"sec-9-s5":{"parts":["sh-sec-9-s5-p1.mp3"],"charsTotal":34,"textHash":"5fc0ae90c00eb1cb","generatedAt":"2026-11-24T13:49:20.772Z"},"sec-9-s6":{"parts":["sh-sec-9-s6-p1.mp3"],"charsTotal":31,"textHash":"e56fc0a18c609193","generatedAt":"2026-11-24T13:49:21.122Z"},"sec-9-s7":{"parts":["sh-sec-9-s7-p1.mp3"],"charsTotal":42,"textHash":"b5c4d67ebfc4cbc6","generatedAt":"2026-11-24T13:49:21.492Z"},"sec-9-s8":{"parts":["sh-sec-9-s8-p1.mp3"],"charsTotal":34,"textHash":"e07a54da3b35f4c4","generatedAt":"2026-11-24T13:49:21.827Z"},"sec-9-s9":{"parts":["sh-sec-9-s9-p1.mp3"],"charsTotal":65,"textHash":"088f5d8f3361053b","generatedAt":"2026-11-24T13:49:22.199Z"},"sec-9-s10":{"parts":["sh-sec-9-s10-p1.mp3"],"charsTotal":30,"textHash":"9f0adc020a860dc2","generatedAt":"2026-11-24T13:49:22.572Z"},"sec-9-s11":{"parts":["sh-sec-9-s11-p1.mp3"],"charsTotal":49,"textHash":"41738a4ad5e36b0e","generatedAt":"2026-11-24T13:49:22.924Z"},"sec-9-s12":{"parts":["sh-sec-9-s12-p1.mp3"],"charsTotal":52,"textHash":"a91121b7598580b5","generatedAt":"2026-11-24T13:49:23.290Z"},"sec-9-s13":{"parts":["sh-sec-9-s13-p1.mp3"],"charsTotal":33,"textHash":"df17a0f129c98827","generatedAt":"2026-11-24T13:49:24.550Z"},"sec-9-s14":{"parts":["sh-sec-9-s14-p1.mp3"],"charsTotal":47,"textHash":"f36eef93b45084d7","generatedAt":"2026-11-24T13:49:24.917Z"},"sec-9-s15":{"parts":["sh-sec-9-s15-p1.mp3"],"charsTotal":48,"textHash":"cd239766e0f00401","generatedAt":"2026-11-24T13:49:25.298Z"},"sec-10-s1":{"parts":["sh-sec-10-s1-p1.mp3"],"charsTotal":43,"textHash":"bd345989441cb5d8","generatedAt":"2026-11-24T13:49:25.651Z"},"sec-10-s2":{"parts":["sh-sec-10-s2-p1.mp3"],"charsTotal":122,"textHash":"f6836a17e71b28a4","generatedAt":"2026-11-24T13:49:26.166Z"},"sec-10-s3":{"parts":["sh-sec-10-s3-p1.mp3"],"charsTotal":41,"textHash":"039f20ac5b6db594","generatedAt":"2026-11-24T13:49:26.534Z"},"sec-10-s4":{"parts":["sh-sec-10-s4-p1.mp3"],"charsTotal":45,"textHash":"828cbb458bdff32a","generatedAt":"2026-11-24T13:49:26.959Z"},"sec-10-s5":{"parts":["sh-sec-10-s5-p1.mp3"],"charsTotal":45,"textHash":"ae2d425584af822e","generatedAt":"2026-11-24T13:49:27.323Z"},"sec-10-s6":{"parts":["sh-sec-10-s6-p1.mp3"],"charsTotal":47,"textHash":"410fc82b34ba0e73","generatedAt":"2026-11-24T13:49:27.681Z"},"sec-11-s1":{"parts":["sh-sec-11-s1-p1.mp3"],"charsTotal":49,"textHash":"e7152a4f055ab0c9","generatedAt":"2026-11-24T13:49:28.067Z"},"sec-11-s2":{"parts":["sh-sec-11-s2-p1.mp3"],"charsTotal":29,"textHash":"313043873067010e","generatedAt":"2026-11-24T13:49:28.467Z"},"sec-11-s3":{"parts":["sh-sec-11-s3-p1.mp3"],"charsTotal":24,"textHash":"890742de9374810e","generatedAt":"2026-11-24T13:49:28.792Z"},"sec-11-s4":{"parts":["sh-sec-11-s4-p1.mp3"],"charsTotal":18,"textHash":"edfd63834320c36a","generatedAt":"2026-11-24T13:49:29.127Z"},"sec-11-s5":{"parts":["sh-sec-11-s5-p1.mp3"],"charsTotal":27,"textHash":"93bff7061dfed908","generatedAt":"2026-11-24T13:49:29.462Z"},"sec-11-s6":{"parts":["sh-sec-11-s6-p1.mp3"],"charsTotal":18,"textHash":"c221324dd12a5a70","generatedAt":"2026-11-24T13:49:29.782Z"},"sec-11-s7":{"parts":["sh-sec-11-s7-p1.mp3"],"charsTotal":41,"textHash":"daef6eec5463e08f","generatedAt":"2026-11-24T13:49:30.129Z"},"sec-11-s8":{"parts":["sh-sec-11-s8-p1.mp3"],"charsTotal":18,"textHash":"6d5b95e73579882e","generatedAt":"2026-11-24T13:49:30.482Z"},"sec-11-s9":{"parts":["sh-sec-11-s9-p1.mp3"],"charsTotal":35,"textHash":"bed698d90f39bd33","generatedAt":"2026-11-24T13:49:30.808Z"},"sec-11-s10":{"parts":["sh-sec-11-s10-p1.mp3"],"charsTotal":36,"textHash":"bc0930e2335f3f8b","generatedAt":"2026-11-24T13:49:31.184Z"},"sec-11-s11":{"parts":["sh-sec-11-s11-p1.mp3"],"charsTotal":46,"textHash":"141d71b45f66fd4f","generatedAt":"2026-11-24T13:49:31.540Z"},"sec-12-s1":{"parts":["sh-sec-12-s1-p1.mp3"],"charsTotal":33,"textHash":"5a6711ddfe317f2f","generatedAt":"2026-11-24T13:49:31.890Z"},"sec-12-s2":{"parts":["sh-sec-12-s2-p1.mp3"],"charsTotal":16,"textHash":"cf1c6443b16e5c64","generatedAt":"2026-11-24T13:49:32.261Z"},"sec-12-s3":{"parts":["sh-sec-12-s3-p1.mp3"],"charsTotal":63,"textHash":"e5a2fbb1b1e94add","generatedAt":"2026-11-24T13:49:32.686Z"},"sec-12-s4":{"parts":["sh-sec-12-s4-p1.mp3"],"charsTotal":54,"textHash":"3e4009fd742c3f3f","generatedAt":"2026-11-24T13:49:33.088Z"},"sec-12-s5":{"parts":["sh-sec-12-s5-p1.mp3"],"charsTotal":80,"textHash":"fa3e1868d55c17ab","generatedAt":"2026-11-24T13:49:33.582Z"},"sec-12-s6":{"parts":["sh-sec-12-s6-p1.mp3"],"charsTotal":39,"textHash":"8384819b184b15a2","generatedAt":"2026-11-24T13:49:33.987Z"},"sec-12-s7":{"parts":["sh-sec-12-s7-p1.mp3"],"charsTotal":45,"textHash":"a4b670685f0b7163","generatedAt":"2026-11-24T13:49:34.379Z"},"sec-12-s8":{"parts":["sh-sec-12-s8-p1.mp3"],"charsTotal":48,"textHash":"1bba88b0d5197541","generatedAt":"2026-11-24T13:49:34.738Z"},"sec-12-s9":{"parts":["sh-sec-12-s9-p1.mp3"],"charsTotal":44,"textHash":"fa62d17304cccdf7","generatedAt":"2026-11-24T13:49:35.083Z"},"sec-12-s10":{"parts":["sh-sec-12-s10-p1.mp3"],"charsTotal":31,"textHash":"6b94c0493655f2b3","generatedAt":"2026-11-24T13:49:35.422Z"},"sec-12-s11":{"parts":["sh-sec-12-s11-p1.mp3"],"charsTotal":35,"textHash":"600997bbe65dc963","generatedAt":"2026-11-24T13:49:36.275Z"},"sec-12-s12":{"parts":["sh-sec-12-s12-p1.mp3"],"charsTotal":41,"textHash":"1079199ff79f8f03","generatedAt":"2026-11-24T13:49:36.643Z"},"sec-12-s13":{"parts":["sh-sec-12-s13-p1.mp3"],"charsTotal":19,"textHash":"37a076c666454544","generatedAt":"2026-11-24T13:49:36.995Z"},"sec-13-s1":{"parts":["sh-sec-13-s1-p1.mp3"],"charsTotal":105,"textHash":"2a3db4ce0fff070b","generatedAt":"2026-11-24T13:49:37.406Z"},"sec-13-s2":{"parts":["sh-sec-13-s2-p1.mp3"],"charsTotal":57,"textHash":"318272d04b18deb6","generatedAt":"2026-11-24T13:49:37.786Z"},"sec-13-s3":{"parts":["sh-sec-13-s3-p1.mp3"],"charsTotal":31,"textHash":"d375f687741410dc","generatedAt":"2026-11-24T13:49:38.130Z"},"sec-13-s4":{"parts":["sh-sec-13-s4-p1.mp3"],"charsTotal":34,"textHash":"1acd037fdcf67be8","generatedAt":"2026-11-24T13:49:38.728Z"},"sec-13-s5":{"parts":["sh-sec-13-s5-p1.mp3"],"charsTotal":36,"textHash":"4138399144c085ac","generatedAt":"2026-11-24T13:49:39.107Z"},"sec-13-s6":{"parts":["sh-sec-13-s6-p1.mp3"],"charsTotal":10,"textHash":"184eb63a906e3136","generatedAt":"2026-11-24T13:49:39.421Z"}}};
-
-    // ===== parts/19-listening-answers.js =====================================
-// Generated by scripts/build-listening-answers.mjs — do not edit by hand.
-// Merged listening answer manifest: per paper answer key + provenance/confidence.
-const REAL_LISTENING_ANSWER_MANIFEST = {"version":1,"generatedAt":"2026-11-24T13:54:43.849Z","sources":{"bank":{"name":"202704948-design/astrbot_plugin_cet6 (listening_questions_v3.json)","url":"https://github.com/202704948-design/astrbot_plugin_cet6","license":"AGPL-3.0"},"override":{"name":"Drhm1224/cet6-all-in-one (via alei37/dsh-cet6-tutor LISTENING_ANSWER_OVERRIDES)","url":"https://github.com/Drhm1224/cet6-all-in-one","license":"AGPL-3.0"}},"policy":"优先使用与选项同源的题库答案；题库答案结构损坏时回退外部答案库；两个来源不一致的套次标记 conflicting，由界面提示。","counts":{"papers":27,"fromBank":27,"fromOverride":0,"unavailable":0,"conflicting":7,"incomplete":0,"conflictQuestions":101},"papers":{"2024_12_2":{"answers":{"1":"A","2":"C","3":"A","4":"B","5":"D","6":"C","7":"D","8":"B","9":"A","10":"B","11":"B","12":"D","13":"C","14":"C","15":"A","16":"D","17":"B","18":"B","19":"A","20":"C","21":"B","22":"A","23":"D","24":"D","25":"A"},"source":"bank","confidence":"conflicting","conflictCount":14,"questionCount":25,"missingQuestions":[],"notes":["两个来源有 14 题不一致，判分可能与官方答案不同"]},"2025_06_1":{"answers":{"1":"C","2":"B","3":"D","4":"A","5":"A","6":"D","7":"C","8":"D","9":"C","10":"B","11":"A","12":"C","13":"B","14":"B","15":"B","16":"D","17":"A","18":"B","19":"A","20":"D","21":"C","22":"D","23":"A","24":"D","25":"B"},"source":"bank","confidence":"conflicting","conflictCount":5,"questionCount":25,"missingQuestions":[],"notes":["两个来源有 5 题不一致，判分可能与官方答案不同"]},"2025_06_2":{"answers":{"1":"B","2":"A","3":"C","4":"D","5":"A","6":"B","7":"D","8":"C","9":"B","10":"C","11":"A","12":"C","13":"A","14":"B","15":"D","16":"C","17":"B","18":"D","19":"C","20":"D","21":"C","22":"C","23":"D","24":"B","25":"C"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2022_09_1":{"answers":{"1":"C","2":"D","3":"A","4":"B","5":"C","6":"B","7":"B","8":"D","9":"D","10":"C","11":"A","12":"D","13":"C","14":"B","15":"A","16":"D","17":"A","18":"A","19":"B","20":"C","21":"D","22":"B","23":"C","24":"A","25":"B"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2022_12_1":{"answers":{"1":"A","2":"B","3":"A","4":"D","5":"C","6":"C","7":"D","8":"B","9":"B","10":"A","11":"C","12":"D","13":"C","14":"B","15":"A","16":"D","17":"A","18":"B","19":"C","20":"A","21":"B","22":"B","23":"C","24":"C","25":"D"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2022_12_2":{"answers":{"1":"A","2":"A","3":"D","4":"C","5":"C","6":"D","7":"B","8":"B","9":"A","10":"B","11":"C","12":"A","13":"C","14":"D","15":"B","16":"C","17":"A","18":"B","19":"B","20":"D","21":"A","22":"D","23":"D","24":"A","25":"C"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2023_03_1":{"answers":{"1":"B","2":"C","3":"A","4":"B","5":"A","6":"D","7":"D","8":"C","9":"C","10":"A","11":"D","12":"D","13":"A","14":"C","15":"B","16":"C","17":"B","18":"D","19":"C","20":"A","21":"B","22":"A","23":"D","24":"A","25":"B"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2023_06_1":{"answers":{"1":"A","2":"D","3":"C","4":"A","5":"B","6":"D","7":"D","8":"C","9":"A","10":"B","11":"C","12":"B","13":"C","14":"D","15":"A","16":"B","17":"C","18":"A","19":"D","20":"B","21":"C","22":"B","23":"D","24":"A","25":"D"},"source":"bank","confidence":"conflicting","conflictCount":19,"questionCount":25,"missingQuestions":[],"notes":["两个来源有 19 题不一致，判分可能与官方答案不同"]},"2023_06_2":{"answers":{"1":"A","2":"D","3":"C","4":"A","5":"B","6":"D","7":"D","8":"C","9":"A","10":"D","11":"C","12":"B","13":"C","14":"D","15":"A","16":"B","17":"C","18":"A","19":"D","20":"B","21":"B","22":"B","23":"D","24":"A","25":"D"},"source":"bank","confidence":"conflicting","conflictCount":16,"questionCount":25,"missingQuestions":[],"notes":["两个来源有 16 题不一致，判分可能与官方答案不同"]},"2023_12_1":{"answers":{"1":"B","2":"C","3":"A","4":"D","5":"D","6":"C","7":"D","8":"B","9":"D","10":"A","11":"C","12":"B","13":"A","14":"D","15":"C","16":"A","17":"B","18":"B","19":"C","20":"B","21":"D","22":"A","23":"D","24":"C","25":"C"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2023_12_2":{"answers":{"1":"A","2":"D","3":"C","4":"C","5":"C","6":"B","7":"B","8":"C","9":"D","10":"B","11":"A","12":"C","13":"D","14":"A","15":"B","16":"B","17":"D","18":"A","19":"C","20":"D","21":"A","22":"D","23":"C","24":"B","25":"A"},"source":"bank","confidence":"conflicting","conflictCount":20,"questionCount":25,"missingQuestions":[],"notes":["两个来源有 20 题不一致，判分可能与官方答案不同"]},"2024_06_1":{"answers":{"1":"C","2":"B","3":"D","4":"C","5":"C","6":"B","7":"B","8":"D","9":"A","10":"B","11":"B","12":"D","13":"C","14":"C","15":"D","16":"A","17":"C","18":"B","19":"A","20":"B","21":"D","22":"C","23":"A","24":"D","25":"C"},"source":"bank","confidence":"conflicting","conflictCount":7,"questionCount":25,"missingQuestions":[],"notes":["两个来源有 7 题不一致，判分可能与官方答案不同"]},"2024_06_2":{"answers":{"1":"D","2":"C","3":"A","4":"B","5":"D","6":"C","7":"D","8":"A","9":"A","10":"D","11":"B","12":"B","13":"C","14":"D","15":"C","16":"D","17":"A","18":"C","19":"C","20":"B","21":"C","22":"B","23":"B","24":"A","25":"D"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2024_12_1":{"answers":{"1":"D","2":"D","3":"B","4":"C","5":"A","6":"A","7":"B","8":"C","9":"D","10":"B","11":"D","12":"C","13":"B","14":"A","15":"A","16":"C","17":"B","18":"D","19":"A","20":"D","21":"B","22":"B","23":"C","24":"D","25":"A"},"source":"bank","confidence":"conflicting","conflictCount":20,"questionCount":25,"missingQuestions":[],"notes":["两个来源有 20 题不一致，判分可能与官方答案不同"]},"2019_06_1":{"answers":{"1":"C","2":"A","3":"B","4":"A","5":"C","6":"D","7":"B","8":"D","9":"A","10":"B","11":"C","12":"D","13":"A","14":"D","15":"A","16":"B","17":"D","18":"C","19":"D","20":"B","21":"A","22":"A","23":"B","24":"C","25":"A"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2019_06_2":{"answers":{"1":"D","2":"B","3":"A","4":"D","5":"A","6":"C","7":"B","8":"D","9":"C","10":"B","11":"A","12":"C","13":"A","14":"D","15":"B","16":"A","17":"D","18":"C","19":"B","20":"A","21":"B","22":"C","23":"D","24":"C","25":"B"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2019_12_1":{"answers":{"1":"D","2":"B","3":"A","4":"D","5":"A","6":"C","7":"B","8":"D","9":"C","10":"B","11":"A","12":"C","13":"A","14":"D","15":"B","16":"A","17":"D","18":"C","19":"B","20":"A","21":"B","22":"C","23":"D","24":"C","25":"B"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2019_12_2":{"answers":{"1":"A","2":"B","3":"A","4":"C","5":"D","6":"B","7":"C","8":"B","9":"C","10":"D","11":"D","12":"A","13":"B","14":"C","15":"A","16":"D","17":"A","18":"B","19":"D","20":"A","21":"C","22":"C","23":"B","24":"D","25":"C"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2020_07_1":{"answers":{"1":"A","2":"D","3":"B","4":"C","5":"B","6":"D","7":"A","8":"C","9":"A","10":"D","11":"B","12":"A","13":"D","14":"C","15":"C","16":"C","17":"D","18":"A","19":"D","20":"B","21":"C","22":"A","23":"D","24":"B","25":"C"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2020_09_1":{"answers":{"1":"A","2":"D","3":"A","4":"B","5":"B","6":"C","7":"D","8":"C","9":"A","10":"B","11":"D","12":"A","13":"D","14":"C","15":"B","16":"A","17":"D","18":"C","19":"B","20":"D","21":"A","22":"B","23":"C","24":"A","25":"A"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2020_12_1":{"answers":{"1":"C","2":"A","3":"D","4":"A","5":"B","6":"C","7":"B","8":"D","9":"B","10":"A","11":"B","12":"B","13":"A","14":"C","15":"D","16":"A","17":"D","18":"A","19":"C","20":"C","21":"B","22":"D","23":"A","24":"D","25":"B"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2020_12_2":{"answers":{"1":"B","2":"A","3":"C","4":"B","5":"D","6":"D","7":"C","8":"A","9":"C","10":"D","11":"B","12":"B","13":"D","14":"A","15":"A","16":"C","17":"D","18":"C","19":"D","20":"D","21":"A","22":"C","23":"D","24":"B","25":"B"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2021_06_1":{"answers":{"1":"A","2":"B","3":"C","4":"A","5":"B","6":"D","7":"D","8":"C","9":"B","10":"C","11":"B","12":"A","13":"D","14":"C","15":"D","16":"D","17":"B","18":"A","19":"D","20":"A","21":"C","22":"B","23":"C","24":"B","25":"A"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2021_06_2":{"answers":{"1":"A","2":"D","3":"C","4":"A","5":"B","6":"C","7":"D","8":"B","9":"D","10":"A","11":"B","12":"D","13":"C","14":"B","15":"C","16":"B","17":"A","18":"C","19":"D","20":"B","21":"C","22":"A","23":"C","24":"D","25":"B"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2021_12_1":{"answers":{"1":"D","2":"A","3":"D","4":"C","5":"B","6":"C","7":"D","8":"A","9":"C","10":"B","11":"D","12":"A","13":"C","14":"B","15":"D","16":"A","17":"B","18":"C","19":"D","20":"B","21":"C","22":"C","23":"A","24":"B","25":"D"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2021_12_2":{"answers":{"1":"A","2":"C","3":"D","4":"B","5":"C","6":"D","7":"A","8":"B","9":"D","10":"A","11":"C","12":"B","13":"D","14":"A","15":"C","16":"B","17":"D","18":"A","19":"B","20":"C","21":"D","22":"A","23":"B","24":"C","25":"D"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]},"2022_06_1":{"answers":{"1":"A","2":"B","3":"C","4":"A","5":"D","6":"D","7":"C","8":"D","9":"A","10":"B","11":"B","12":"C","13":"D","14":"A","15":"B","16":"A","17":"D","18":"C","19":"C","20":"B","21":"D","22":"A","23":"A","24":"D","25":"D"},"source":"bank","confidence":"ok","conflictCount":0,"questionCount":25,"missingQuestions":[],"notes":[]}}};
+    // ===== parts/12-real-data.js =============================================
+const REAL_DATA_PATHS = {
+  reading: '/data/real-reading',
+  listening: '/data/listening-bank',
+  answers: '/data/listening-answers',
+  overrides: '/data/listening-overrides',
+  shadowing: '/data/shadowing',
+  shadowingAudio: '/data/shadowing-audio',
+};
+const REAL_DATA_CACHE = {};
+const REAL_DATA_INFLIGHT = {};
+function RealDataGet(name) {
+  const value = REAL_DATA_CACHE[name];
+  return value === undefined ? null : value;
+}
+function RealDataLoad(name) {
+  if (REAL_DATA_CACHE[name] !== undefined) return Promise.resolve(REAL_DATA_CACHE[name]);
+  if (REAL_DATA_INFLIGHT[name] !== undefined) return REAL_DATA_INFLIGHT[name];
+  const path = REAL_DATA_PATHS[name];
+  if (!path) return Promise.reject(new Error('未知数据源：' + String(name)));
+  const task = api.get(path)
+    .then(function cachePayload(data) {
+      if (!data || typeof data !== 'object') throw new Error('数据为空：' + String(name));
+      REAL_DATA_CACHE[name] = data;
+      return data;
+    })
+    .finally(function clearInflight() {
+      delete REAL_DATA_INFLIGHT[name];
+    });
+  REAL_DATA_INFLIGHT[name] = task;
+  return task;
+}
+/** Small hook: resolves the payload for `name`, rendering a loading state meanwhile. */
+function useRealData(name) {
+  const [state, setState] = React.useState(function initial() {
+    const data = RealDataGet(name);
+    return { data, loading: data === null, error: null };
+  });
+  React.useEffect(function loadWhenNeeded() {
+    if (state.data !== null) return undefined;
+    let alive = true;
+    setState(function markLoading(previous) {
+      return previous.loading ? previous : { data: previous.data, loading: true, error: null };
+    });
+    RealDataLoad(name)
+      .then(function onData(data) { if (alive) setState({ data, loading: false, error: null }); })
+      .catch(function onError(error) { if (alive) setState({ data: null, loading: false, error }); });
+    return function cleanup() { alive = false; };
+  }, [name]);
+  return state;
+}
 
     // ===== parts/20-api.js ===================================================
-// ===== host API client =====
-// All learning data lives in the Host half; the Client never trusts cached
-// copies for mutations and re-fetches /bootstrap after writes.
-
 class ApiError extends Error {
   constructor(code, message, status) {
     super(message || code || 'request failed');
@@ -527,13 +495,10 @@ class ApiError extends Error {
     this.status = Number(status) || 0;
   }
 }
-
 const API_TIMEOUT_MS = 120000;
-
 async function apiRequest(method, path, body, options) {
   const opts = options || {};
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
-  // Let callers (useAsync) cancel the request when a view unmounts.
   if (controller && opts.signal) {
     if (opts.signal.aborted) controller.abort();
     else opts.signal.addEventListener('abort', () => controller.abort(), { once: true });
@@ -583,7 +548,6 @@ async function apiRequest(method, path, body, options) {
     if (timer) window.clearTimeout(timer);
   }
 }
-
 const api = {
   get(path, options) {
     return apiRequest('GET', path, undefined, options);
@@ -592,7 +556,6 @@ const api = {
     return apiRequest('POST', path, body === undefined ? {} : body, options);
   },
 };
-
 /** Show a friendly message for any thrown API/JS error. */
 function describeError(error) {
   if (!error) return L('未知错误', 'Unknown error');
@@ -607,17 +570,10 @@ function describeError(error) {
 }
 
     // ===== parts/25-real-practice.js =========================================
-// ===== real past-paper practice store (Host-backed) =====
-// `state.json.realPractice` is the single source of truth for past-paper
-// reading/listening/shadowing/intensive-read progress. localStorage keeps only
-// UI preferences and unfinished drafts; legacy records are migrated once.
-
 const REAL_PRACTICE_GROUPS = ['reading', 'listening', 'shadowing', 'intensiveRead'];
-
 function RealPracticeEmptyState() {
   return { reading: {}, listening: {}, shadowing: {}, intensiveRead: {}, migratedAt: null };
 }
-
 function RealPracticeNormalize(raw) {
   const out = RealPracticeEmptyState();
   const source = raw && typeof raw === 'object' ? raw : {};
@@ -628,23 +584,18 @@ function RealPracticeNormalize(raw) {
   out.migratedAt = typeof source.migratedAt === 'string' ? source.migratedAt : null;
   return out;
 }
-
 let REAL_PRACTICE = RealPracticeEmptyState();
-
 /** Replace the cache from `/bootstrap.realPractice` (idempotent, called on every load). */
 function RealPracticeHydrate(raw) {
   REAL_PRACTICE = RealPracticeNormalize(raw);
   return REAL_PRACTICE;
 }
-
 function RealPracticeGet() {
   return REAL_PRACTICE;
 }
-
 function RealPracticeReadingHistory() {
   return REAL_PRACTICE.reading;
 }
-
 /** Listening history in the shape the views always used (score = best). */
 function RealPracticeListeningHistory() {
   const out = {};
@@ -657,13 +608,11 @@ function RealPracticeListeningHistory() {
   });
   return out;
 }
-
 function RealPracticeShadowingDone(scriptId) {
   const record = REAL_PRACTICE.shadowing[scriptId];
   const done = record && Array.isArray(record.done) ? record.done : [];
   return new Set(done.filter(function keep(id) { return typeof id === 'string'; }));
 }
-
 function RealPracticeReadMap() {
   const map = {};
   Object.keys(REAL_PRACTICE.intensiveRead).forEach(function mapRead(id) {
@@ -673,7 +622,6 @@ function RealPracticeReadMap() {
   });
   return map;
 }
-
 function RealPracticeStudyWords(sectionId) {
   const record = REAL_PRACTICE.intensiveRead[sectionId];
   const words = record && record.words && typeof record.words === 'object' ? record.words : {};
@@ -685,26 +633,22 @@ function RealPracticeStudyWords(sectionId) {
   });
   return out;
 }
-
 function RealPracticeApplyRecord(group, id, record) {
   if (!id || !record || typeof record !== 'object') return;
   if (!REAL_PRACTICE[group]) REAL_PRACTICE[group] = {};
   REAL_PRACTICE[group][id] = record;
 }
-
 /** Optimistic local merge before the Host confirms (keeps views snappy offline). */
 function RealPracticeMergeListening(id, record) {
   if (!id || !record) return;
   const previous = REAL_PRACTICE.listening[id] || {};
   REAL_PRACTICE.listening[id] = Object.assign({}, previous, record);
 }
-
 function RealPracticeMergeReading(id, record) {
   if (!id || !record) return;
   const previous = REAL_PRACTICE.reading[id] || {};
   REAL_PRACTICE.reading[id] = Object.assign({}, previous, record);
 }
-
 function RealPracticeMergeShadowing(scriptId, added) {
   if (!scriptId) return;
   const previous = REAL_PRACTICE.shadowing[scriptId] || { done: [] };
@@ -716,7 +660,6 @@ function RealPracticeMergeShadowing(scriptId, added) {
     updatedAt: new Date().toISOString(),
   });
 }
-
 function RealPracticeMergeIntensive(sectionId, words) {
   if (!sectionId) return;
   const previous = REAL_PRACTICE.intensiveRead[sectionId] || { words: {} };
@@ -730,7 +673,6 @@ function RealPracticeMergeIntensive(sectionId, words) {
     words: merged,
   });
 }
-
 async function RealPracticeSaveReading(payload) {
   RealPracticeMergeReading(payload && payload.id, {
     best: Number(payload.score) || 0,
@@ -745,7 +687,6 @@ async function RealPracticeSaveReading(payload) {
   if (data && data.record) RealPracticeApplyRecord('reading', payload.id, data.record);
   return data;
 }
-
 async function RealPracticeSaveListening(payload) {
   const score = Number(payload.score) || 0;
   const previous = REAL_PRACTICE.listening[payload.id] || {};
@@ -763,35 +704,25 @@ async function RealPracticeSaveListening(payload) {
   if (data && data.record) RealPracticeApplyRecord('listening', payload.id, data.record);
   return data;
 }
-
 async function RealPracticeSaveShadowing(payload) {
   RealPracticeMergeShadowing(payload.scriptId, payload.add);
   const data = await api.post('/shadowing/progress', payload);
   if (data && data.record) RealPracticeApplyRecord('shadowing', payload.scriptId, data.record);
   return data;
 }
-
 async function RealPracticeSaveIntensive(payload) {
   RealPracticeMergeIntensive(payload.id, payload.words);
   const data = await api.post('/real-reading/intensive', payload);
   if (data && data.record) RealPracticeApplyRecord('intensiveRead', payload.id, data.record);
   return data;
 }
-
-// ---------------------------------------------------------------------------
-// One-time migration from the legacy localStorage records
-// ---------------------------------------------------------------------------
-
 const REAL_PRACTICE_MIGRATED_KEY = 'real-practice-migrated-v1';
-
 function RealPracticeIsMigrated() {
   return readLocal(REAL_PRACTICE_MIGRATED_KEY, false) === true;
 }
-
 function RealPracticeMarkMigrated() {
   writeLocal(REAL_PRACTICE_MIGRATED_KEY, true);
 }
-
 function RealPracticeLocalKeys() {
   const keys = [];
   try {
@@ -804,7 +735,6 @@ function RealPracticeLocalKeys() {
   }
   return keys;
 }
-
 function RealPracticeLegacySnapshot() {
   const listeningRaw = readLocal('real-paper-history', null);
   const readingRaw = readLocal('real-reading-history', null);
@@ -813,7 +743,6 @@ function RealPracticeLegacySnapshot() {
   const reading = {};
   const shadowing = {};
   const intensiveRead = {};
-
   if (listeningRaw && typeof listeningRaw === 'object') {
     Object.keys(listeningRaw).forEach(function mapListening(id) {
       const entry = listeningRaw[id] || {};
@@ -863,7 +792,6 @@ function RealPracticeLegacySnapshot() {
   if (!hasData) return null;
   return { reading, listening, shadowing, intensiveRead };
 }
-
 function RealPracticeClearLegacy() {
   ['real-paper-history', 'real-reading-history', 'real-reading-read'].forEach(function remove(key) {
     try { window.localStorage.removeItem(STORAGE_PREFIX + key); } catch (error) { /* ignore */ }
@@ -874,7 +802,6 @@ function RealPracticeClearLegacy() {
     }
   });
 }
-
 /** Push legacy records to the Host once; resolves to true when data was migrated. */
 async function RealPracticeMigrateLegacy(reload) {
   if (RealPracticeIsMigrated()) return false;
@@ -892,8 +819,6 @@ async function RealPracticeMigrateLegacy(reload) {
 }
 
     // ===== parts/30-hooks.js =================================================
-// ===== hooks: async loading, polling, timers, toasts =====
-
 /**
  * Load data with an async loader. Re-runs when `deps` change; `reload()` bumps
  * an internal nonce. The loader receives an AbortSignal.
@@ -911,10 +836,8 @@ function useAsync(loader, deps, options) {
       mountedRef.current = false;
     };
   }, []);
-
   const loaderRef = React.useRef(loader);
   loaderRef.current = loader;
-
   React.useEffect(() => {
     let cancelled = false;
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -926,8 +849,6 @@ function useAsync(loader, deps, options) {
       })
       .catch((error) => {
         if (cancelled || !mountedRef.current) return;
-        // Only real unmount/abort stays silent; a timeout must surface as an
-        // error state, otherwise first loads would spin forever.
         if (error && error.name === 'AbortError') return;
         setState({ data: null, error, loading: false });
       });
@@ -935,9 +856,7 @@ function useAsync(loader, deps, options) {
       cancelled = true;
       if (controller) controller.abort();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...(deps || []), nonce]);
-
   const reload = React.useCallback(() => setNonce((value) => value + 1), []);
   const setData = React.useCallback((updater) => {
     setState((previous) => ({
@@ -947,7 +866,6 @@ function useAsync(loader, deps, options) {
   }, []);
   return { data: state.data, error: state.error, loading: state.loading, reload, setData };
 }
-
 /** GET an API path with automatic loading/error state. */
 function useApi(path, deps, options) {
   return useAsync((signal) => {
@@ -957,7 +875,6 @@ function useApi(path, deps, options) {
     return api.get(path, requestOptions);
   }, [path, ...(deps || [])], options);
 }
-
 /** A ticking clock (for countdowns) that only runs while `active` is true. */
 function useNow(intervalMs, active) {
   const [now, setNow] = React.useState(() => new Date());
@@ -968,7 +885,6 @@ function useNow(intervalMs, active) {
   }, [intervalMs, active]);
   return now;
 }
-
 /** Seconds elapsed while `active` is true (0 otherwise); for long AI waits. */
 function useElapsed(active) {
   const [seconds, setSeconds] = React.useState(0);
@@ -983,7 +899,6 @@ function useElapsed(active) {
   }, [active]);
   return seconds;
 }
-
 /**
  * Countdown/stopwatch in seconds.
  * start() begins from `initialSeconds`; stop() pauses; reset() restores.
@@ -992,11 +907,9 @@ function useTimer(initialSeconds) {
   const [seconds, setSeconds] = React.useState(Math.max(0, Number(initialSeconds) || 0));
   const [running, setRunning] = React.useState(false);
   const startedRef = React.useRef(false);
-  // 计时以墙钟为准：浏览器在后台标签页会节流 interval，逐秒递减会越走越慢。
   const deadlineRef = React.useRef(0);
   const secondsRef = React.useRef(seconds);
   secondsRef.current = seconds;
-
   React.useEffect(() => {
     if (!running) return undefined;
     const tick = () => {
@@ -1008,7 +921,6 @@ function useTimer(initialSeconds) {
     const timer = window.setInterval(tick, 250);
     return () => window.clearInterval(timer);
   }, [running]);
-
   const start = React.useCallback((fromSeconds) => {
     const base = typeof fromSeconds === 'number' ? Math.max(0, fromSeconds) : secondsRef.current;
     deadlineRef.current = Date.now() + base * 1000;
@@ -1036,25 +948,17 @@ function useTimer(initialSeconds) {
     setSeconds,
   };
 }
-
-// ---------------------------------------------------------------------------
-// Toasts — module-level bus rendered by a single ToastHost
-// ---------------------------------------------------------------------------
-
 const toastBus = { listeners: new Set(), nextId: 1 };
-
 function toast(message, kind) {
   const item = { id: toastBus.nextId++, message: String(message || ''), kind: kind || 'info' };
   for (const listener of Array.from(toastBus.listeners)) {
     try {
       listener(item);
     } catch {
-      // a broken toast listener must not break the action that raised it
     }
   }
   return item.id;
 }
-
 /** Show a success toast for an async action, or describeError on failure. */
 async function runAction(action, successMessage) {
   try {
@@ -1066,7 +970,6 @@ async function runAction(action, successMessage) {
     return null;
   }
 }
-
 function useToasts() {
   const [items, setItems] = React.useState([]);
   React.useEffect(() => {
@@ -1093,18 +996,12 @@ function useToasts() {
   }, []);
   return items;
 }
-
 /** Dismiss one visible toast (click on it, or programmatically). */
 function dismissToast(id) {
   if (toastBus.dismiss) toastBus.dismiss(id);
 }
 
     // ===== parts/40-ui.js ====================================================
-// ===== shared UI primitives & icons =====
-// Views compose these instead of reaching for DOM/iframes. Every style comes
-// from the classes in 10-shared.js / this file; inline style is only for
-// one-off layout tweaks (grid columns, widths, spacing).
-
 CSS_CHUNKS.push(`
 @keyframes ec-spin { to { transform: rotate(360deg); } }
 .ec-spinner {
@@ -1159,11 +1056,6 @@ CSS_CHUNKS.push(`
 .ec-lookup-point { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec); }
 .ec-lookup-grammar { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 `);
-
-// ---------------------------------------------------------------------------
-// Primitives
-// ---------------------------------------------------------------------------
-
 function Card(props) {
   return h('div', {
     className: ['ec-card', props.className || ''].join(' ').trim(),
@@ -1181,7 +1073,6 @@ function Card(props) {
     props.children || null,
   );
 }
-
 function SectionHead(props) {
   return h('div', { className: 'ec-row-between', style: st({ margin: props.first ? '0 0 10px' : '18px 0 10px' }, props.style) },
     h('div', { style: { minWidth: 0 } },
@@ -1191,7 +1082,6 @@ function SectionHead(props) {
     props.right || null,
   );
 }
-
 function Btn(props) {
   const variant = props.variant || 'default';
   const className = [
@@ -1216,12 +1106,10 @@ function Btn(props) {
     props.children || null,
   );
 }
-
 function Pill(props) {
   const tone = props.tone ? `ec-pill-${props.tone}` : '';
   return h('span', { className: ['ec-pill', tone, props.className || ''].filter(Boolean).join(' '), style: props.style, title: props.title }, props.children);
 }
-
 function ProgressBar(props) {
   const percent = percentOf(props.value, props.total === undefined ? 100 : props.total);
   const color = props.tone === 'ok' ? 'var(--ec-ok)'
@@ -1240,7 +1128,6 @@ function ProgressBar(props) {
     h('span', { style: { width: `${percent}%`, background: color } }),
   );
 }
-
 function Ring(props) {
   const size = props.size || 66;
   const stroke = props.stroke || 7;
@@ -1271,7 +1158,6 @@ function Ring(props) {
       : null,
   );
 }
-
 function Stat(props) {
   return h('div', { style: st({ minWidth: 0 }, props.style) },
     h('div', { className: 'ec-stat-value', style: props.tone ? { color: `var(--ec-${props.tone})` } : undefined }, props.value),
@@ -1279,7 +1165,6 @@ function Stat(props) {
     props.hint ? h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 2 } }, props.hint) : null,
   );
 }
-
 function ScoreBar(props) {
   const max = props.max === undefined ? 15 : props.max;
   const percent = clampNumber(percentOf(props.value, max), 0, 100);
@@ -1292,7 +1177,6 @@ function ScoreBar(props) {
     h(ProgressBar, { value: props.value, total: max, tone }),
   );
 }
-
 function Empty(props) {
   return h('div', { className: 'ec-empty', style: props.style },
     props.icon ? h(Icon, { name: props.icon, size: 26, style: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)' } }) : null,
@@ -1301,7 +1185,6 @@ function Empty(props) {
     props.action ? h('div', { style: { marginTop: 10 } }, props.action) : null,
   );
 }
-
 function Loading(props) {
   return h('div', { className: 'ec-empty', style: props.style },
     h('div', { className: 'ec-row', style: { justifyContent: 'center', gap: 10 } },
@@ -1315,7 +1198,6 @@ function Loading(props) {
       : null,
   );
 }
-
 /** Inline "AI is grading… Ns elapsed" strip for long AI requests. */
 function GradingHint(props) {
   const seconds = useElapsed(!!props.active);
@@ -1330,7 +1212,6 @@ function GradingHint(props) {
     h('span', { className: 'ec-tiny ec-muted' }, `${base}… ${tail}`),
   );
 }
-
 function ErrorNotice(props) {
   const message = props.error ? describeError(props.error) : (props.message || L('加载失败', 'Failed to load'));
   return h('div', {
@@ -1347,7 +1228,6 @@ function ErrorNotice(props) {
     ),
   );
 }
-
 function Segmented(props) {
   const options = props.options || [];
   return h('div', { className: 'ec-segmented', style: st({ display: 'flex', alignItems: 'center', flexWrap: 'nowrap', gap: 4, padding: 3, borderRadius: 999, background: 'var(--dsw-alias-bg-layer-2, #f2f4f7)', width: 'fit-content', maxWidth: '100%', overflowX: 'auto' }, props.style) },
@@ -1367,7 +1247,6 @@ function Segmented(props) {
     }),
   );
 }
-
 function Field(props) {
   return h('label', { style: st({ display: 'block', marginBottom: props.inline ? 0 : 12 }, props.style) },
     props.label ? h('div', { className: 'ec-small', style: { fontWeight: 560, marginBottom: 4 } }, props.label) : null,
@@ -1375,7 +1254,6 @@ function Field(props) {
     props.hint ? h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 4 } }, props.hint) : null,
   );
 }
-
 function Input(props) {
   return h('input', {
     className: 'ec-input',
@@ -1391,7 +1269,6 @@ function Input(props) {
     disabled: props.disabled,
   });
 }
-
 function Textarea(props) {
   return h('textarea', {
     className: 'ec-textarea',
@@ -1404,7 +1281,6 @@ function Textarea(props) {
     disabled: props.disabled,
   });
 }
-
 function Toggle(props) {
   const on = Boolean(props.checked);
   return h('button', {
@@ -1422,11 +1298,6 @@ function Toggle(props) {
     },
   }, h('span', { style: { width: 18, height: 18, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,.25)' } }));
 }
-
-// ---------------------------------------------------------------------------
-// Question options
-// ---------------------------------------------------------------------------
-
 /**
  * Render a radio list for a multiple-choice question.
  * props: { options:[{key,text}], value, onChange, revealed, answer, disabled }
@@ -1456,11 +1327,6 @@ function QuestionOptions(props) {
     }),
   );
 }
-
-// ---------------------------------------------------------------------------
-// Text rendering
-// ---------------------------------------------------------------------------
-
 /**
  * Select or double-click an English word inside any article text to look it up.
  * Uses the same /words/search dictionary as the vocabulary tab; the card is
@@ -1495,23 +1361,19 @@ function richTextSentenceAt(selection) {
     return '';
   }
 }
-
 function RichText(props) {
   const text = String(props.text || '');
   const paragraphs = text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
   const className = props.className || 'ec-article';
-
   const [lookup, setLookup] = React.useState(null);
   const lookupRef = React.useRef(null);
   lookupRef.current = lookup;
   const [lookupPos, setLookupPos] = React.useState(null);
   const lookupDragRef = React.useRef(null);
-
   const closeLookup = React.useCallback(() => {
     setLookup(null);
     setLookupPos(null);
   }, []);
-
   const onLookupDragStart = React.useCallback((event) => {
     if (event.button !== undefined && event.button !== 0) return;
     if (event.target && event.target.closest && event.target.closest('button')) return;
@@ -1546,7 +1408,6 @@ function RichText(props) {
     window.addEventListener('pointerup', stop);
     window.addEventListener('pointercancel', stop);
   }, []);
-
   const lookupPosStyle = lookupPos
     ? { left: lookupPos.left, top: lookupPos.top, right: 'auto', bottom: 'auto' }
     : undefined;
@@ -1555,7 +1416,6 @@ function RichText(props) {
     title: L('拖动标题可移动查词窗口', 'Drag the title to move this lookup window'),
     style: { cursor: 'move', userSelect: 'none', touchAction: 'none' },
   };
-
   React.useEffect(() => {
     if (!lookup) return undefined;
     const onKey = (event) => {
@@ -1567,7 +1427,6 @@ function RichText(props) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [lookup]);
-
   const chooseWord = React.useCallback((raw, context) => {
     const match = /^[A-Za-z][A-Za-z'-]{1,32}$/.exec(String(raw || '').trim());
     if (!match) return;
@@ -1596,7 +1455,6 @@ function RichText(props) {
           : previous));
       });
   }, []);
-
   const chooseSentence = React.useCallback((raw) => {
     const sentence = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 500);
     if (sentence.length < 12) return;
@@ -1613,43 +1471,35 @@ function RichText(props) {
           : previous));
       });
   }, [props.lookupContext]);
-
   const lastPickRef = React.useRef({ text: '', at: 0 });
   const pickSelection = React.useCallback((raw, context) => {
     const text = String(raw || '').replace(/\s+/g, ' ').trim();
     if (!text) return;
     const now = Date.now();
-    // A double-click fires both mouseup and dblclick; de-dupe the same pick.
     if (lastPickRef.current.text === text && now - lastPickRef.current.at < 700) return;
     lastPickRef.current = { text, at: now };
     if (/^[A-Za-z][A-Za-z'-]{1,32}$/.test(text)) chooseWord(text, context);
     else if (text.length >= 12) chooseSentence(text);
   }, [chooseWord, chooseSentence]);
-
   const onPickWord = React.useCallback(() => {
     if (props.lookup === false) return;
     try {
       const selection = window.getSelection ? window.getSelection() : null;
       if (selection && selection.isCollapsed === false) pickSelection(selection.toString(), richTextSentenceAt(selection));
     } catch {
-      // selection APIs are best-effort; never break article rendering
     }
   }, [pickSelection, props.lookup]);
-
   const onDoubleClickWord = React.useCallback((event) => {
     if (props.lookup === false) return;
     try {
       const selection = window.getSelection ? window.getSelection() : null;
       if (selection && selection.isCollapsed === false) pickSelection(selection.toString(), richTextSentenceAt(selection));
       else if (event && event.target && typeof event.target.textContent === 'string') {
-        // 双击但浏览器未选中时，退回按所在段落取句（避免把 Selection 对象转成字符串）。
         pickSelection(event.target.textContent);
       }
     } catch {
-      // ignore
     }
   }, [pickSelection, props.lookup]);
-
   const addLookupWord = React.useCallback(() => {
     const current = lookupRef.current;
     if (!current || current.adding) return;
@@ -1668,7 +1518,6 @@ function RichText(props) {
         setLookup((previous) => (previous ? { ...previous, adding: false } : previous));
       });
   }, [props.lookupContext, props.onWordAdded]);
-
   const explainLookupWord = React.useCallback(() => {
     const current = lookupRef.current;
     if (!current || current.aiStatus === 'loading') return;
@@ -1685,13 +1534,11 @@ function RichText(props) {
           : previous));
       });
   }, []);
-
   const handlers = {
     onMouseUp: onPickWord,
     onDoubleClick: onDoubleClickWord,
     onTouchEnd: onPickWord,
   };
-
   const closeLookupButton = h(Btn, { variant: 'ghost', size: 'sm', icon: 'x', title: L('关闭', 'Close'), onClick: closeLookup });
   let card = null;
   if (lookup && lookup.kind === 'sentence') {
@@ -1783,7 +1630,6 @@ function RichText(props) {
         : null,
     );
   }
-
   if (paragraphs.length <= 1) {
     return h('div', { className, style: props.style, ...handlers }, text.replace(/\n/g, ' '), card);
   }
@@ -1792,7 +1638,6 @@ function RichText(props) {
     card,
   );
 }
-
 function Bullets(props) {
   return h('ul', { style: st({ margin: 0, paddingLeft: 18 }, props.style) },
     (props.items || []).map((item, index) => h('li', { key: index, style: { marginBottom: 4 } },
@@ -1800,19 +1645,12 @@ function Bullets(props) {
     )),
   );
 }
-
 function DividerLabel(props) {
   return h('div', { className: 'ec-divider-label', style: props.style }, props.children || props.label || '');
 }
-
-// ---------------------------------------------------------------------------
-// Overlays
-// ---------------------------------------------------------------------------
-
 const ecModalStack = [];
 let ecModalSeq = 0;
 let ecModalBodyOverflow = null;
-
 function Modal(props) {
   const modalRef = React.useRef(null);
   const onCloseRef = React.useRef(props.onClose);
@@ -1862,7 +1700,6 @@ function Modal(props) {
         ecModalBodyOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
       } catch {
-        // ignore
       }
     }
     const node = modalRef.current;
@@ -1870,7 +1707,6 @@ function Modal(props) {
       try {
         node.focus();
       } catch {
-        // ignore
       }
     }
     const onKey = (event) => {
@@ -1907,7 +1743,6 @@ function Modal(props) {
         try {
           document.body.style.overflow = ecModalBodyOverflow || '';
         } catch {
-          // ignore
         }
         ecModalBodyOverflow = null;
       }
@@ -1915,7 +1750,6 @@ function Modal(props) {
         try {
           previous.focus();
         } catch {
-          // ignore
         }
       }
     };
@@ -1961,7 +1795,6 @@ function Modal(props) {
     ),
   );
 }
-
 function ToastHost(props) {
   const items = props.items || [];
   if (items.length === 0) return null;
@@ -1984,11 +1817,6 @@ function ToastHost(props) {
     }, item.message)),
   );
 }
-
-// ---------------------------------------------------------------------------
-// Badges
-// ---------------------------------------------------------------------------
-
 function AIBadge(props) {
   const ai = props.ai || {};
   if (ai.available) {
@@ -2003,18 +1831,12 @@ function AIBadge(props) {
     L('AI 未配置', 'AI off'),
   );
 }
-
 function StreakPill(props) {
   return h(Pill, { tone: 'warn' },
     h(Icon, { name: 'flame', size: 12 }),
     `${L('连续', 'Streak')} ${props.current || 0} ${L('天', 'd')}`,
   );
 }
-
-// ---------------------------------------------------------------------------
-// Icons (24x24 stroke glyphs; PanelGlyph is 16x16 like the host sidebar icons)
-// ---------------------------------------------------------------------------
-
 const ICON_SHAPES = {
   grid: [['rect', { x: 3.5, y: 3.5, width: 7, height: 7, rx: 1.5 }], ['rect', { x: 13.5, y: 3.5, width: 7, height: 4.5, rx: 1.5 }], ['rect', { x: 13.5, y: 10.5, width: 7, height: 10, rx: 1.5 }], ['rect', { x: 3.5, y: 13.5, width: 7, height: 7, rx: 1.5 }]],
   book: [['path', { d: 'M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z' }], ['path', { d: 'M19 15H6a2 2 0 0 0-2 2' }]],
@@ -2066,7 +1888,6 @@ const ICON_SHAPES = {
   moon: [['path', { d: 'M20.2 14.3A8.6 8.6 0 1 1 9.7 3.8a6.9 6.9 0 0 0 10.5 10.5z' }]],
   auto: [['rect', { x: 3, y: 4.5, width: 18, height: 12, rx: 2 }], ['path', { d: 'M8.5 20h7' }], ['path', { d: 'M12 16.5V20' }]],
 };
-
 function Icon(props) {
   const size = props.size || 16;
   const shapes = ICON_SHAPES[props.name] || ICON_SHAPES.info;
@@ -2085,7 +1906,6 @@ function Icon(props) {
     className: props.className,
   }, shapes.map((shape, index) => h(shape[0], { key: index, ...shape[1] })));
 }
-
 function PanelGlyph(props) {
   const size = Number.isFinite(Number(props.size)) ? Number(props.size) : 18;
   return h('svg', {
@@ -2105,13 +1925,6 @@ function PanelGlyph(props) {
     h('path', { d: 'M11.4 11.7c1 .4 1.7 1 2.1 1.8' }),
   );
 }
-
-// ---------------------------------------------------------------------------
-// Visual refresh (light-first). Loaded after the base sheet so these rules win
-// on equal specificity; every colour still routes through theme tokens, so the
-// dark theme keeps working through the token fallbacks.
-// ---------------------------------------------------------------------------
-
 CSS_CHUNKS.push(`
 .ec-root {
   --ec-radius: 16px;
@@ -2150,7 +1963,6 @@ CSS_CHUNKS.push(`
   border-radius: 999px; border: 2px solid transparent; background-clip: padding-box;
 }
 .ec-root ::-webkit-scrollbar-track { background: transparent; }
-
 /* ---------- header ---------- */
 .ec-root {
   --ec-header-h: 78px;
@@ -2192,7 +2004,6 @@ CSS_CHUNKS.push(`
   .ec-countdown-num { color: transparent; }
 }
 .ec-countdown-unit { font-size: 11px; font-weight: 560; color: var(--ec-text-2); }
-
 /* ---------- tabs ---------- */
 .ec-tabbar {
   position: relative; flex: 0 0 auto; z-index: 6;
@@ -2236,7 +2047,6 @@ CSS_CHUNKS.push(`
 .ec-tab svg { opacity: .82; }
 .ec-tab[data-active="true"] svg { opacity: 1; }
 .ec-tab:focus-visible { outline: none; box-shadow: var(--ec-ring); }
-
 /* ---------- body & cards ---------- */
 .ec-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 18px 22px 32px; }
 .ec-card {
@@ -2258,7 +2068,6 @@ CSS_CHUNKS.push(`
 .ec-tiny { font-size: 11.5px; }
 .ec-muted { color: var(--ec-text-2); }
 .ec-faint { color: var(--ec-text-3); }
-
 /* ---------- buttons ---------- */
 .ec-btn {
   border-radius: var(--ec-radius-sm); font-weight: 590; padding: 7px 14px;
@@ -2286,7 +2095,6 @@ CSS_CHUNKS.push(`
 .ec-btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 9px; gap: 5px; }
 .ec-btn:focus-visible { outline: none; box-shadow: var(--ec-ring); }
 .ec-btn[disabled] { opacity: .45; box-shadow: none; transform: none; }
-
 /* ---------- inputs ---------- */
 .ec-input, .ec-textarea, .ec-select {
   color: var(--ec-text);
@@ -2300,7 +2108,6 @@ CSS_CHUNKS.push(`
 .ec-input:focus, .ec-textarea:focus, .ec-select:focus { border-color: var(--ec-brand); box-shadow: var(--ec-ring); }
 .ec-input::placeholder, .ec-textarea::placeholder { color: var(--ec-text-3); }
 .ec-textarea { min-height: 140px; }
-
 /* ---------- pills / progress / stats ---------- */
 .ec-pill { padding: 2px 9px; border: 1px solid transparent; background: var(--ec-surface-2); color: var(--ec-text-2); font-weight: 580; }
 .ec-pill-brand { background: var(--ec-brand-soft); color: var(--ec-brand); border-color: color-mix(in srgb, var(--ec-brand) 16%, transparent); }
@@ -2311,7 +2118,6 @@ CSS_CHUNKS.push(`
 .ec-progress > span { background: linear-gradient(90deg, color-mix(in srgb, var(--ec-brand) 58%, #fff), var(--ec-brand)); }
 .ec-stat-value { font-size: 24px; font-weight: 780; letter-spacing: -.5px; }
 .ec-stat-label { font-size: 11.5px; font-weight: 540; color: var(--ec-text-2); }
-
 /* ---------- option rows & lists ---------- */
 .ec-option {
   border-radius: 12px; padding: 10px 13px;
@@ -2323,7 +2129,6 @@ CSS_CHUNKS.push(`
 .ec-list-item { border-radius: 12px; padding: 10px 13px; background: var(--ec-surface); border-color: var(--ec-border); transition: border-color .14s ease, box-shadow .14s ease, transform .14s ease; }
 .ec-list-item:hover { border-color: color-mix(in srgb, var(--ec-brand) 40%, var(--ec-border)); box-shadow: var(--ec-shadow-xs); transform: translateY(-1px); }
 .ec-list-item[data-active="true"] { border-color: color-mix(in srgb, var(--ec-brand) 50%, var(--ec-border)); background: color-mix(in srgb, var(--ec-brand) 5%, var(--ec-surface)); }
-
 /* ---------- empty / loading ---------- */
 .ec-empty {
   padding: 34px 18px; border-radius: var(--ec-radius);
@@ -2333,7 +2138,6 @@ CSS_CHUNKS.push(`
 .ec-empty svg { padding: 11px; box-sizing: content-box; border-radius: 50%; background: var(--ec-surface); box-shadow: var(--ec-shadow-xs); }
 .ec-empty-title { font-size: 14.5px; font-weight: 660; color: var(--ec-text); }
 .ec-spinner { width: 20px; height: 20px; border-width: 2.5px; }
-
 /* ---------- overlays ---------- */
 .ec-overlay { background: color-mix(in srgb, #0b1020 44%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: ec-fade-in .16s ease-out; }
 .ec-modal {
@@ -2365,7 +2169,6 @@ CSS_CHUNKS.push(`
   box-shadow: var(--ec-shadow-lg);
 }
 .ec-lookup-word { font-size: 17px; font-weight: 720; color: var(--ec-text); letter-spacing: -.2px; }
-
 /* ---------- article / script / misc ---------- */
 .ec-article { font-size: 15px; line-height: 1.9; }
 .ec-article p { margin: 0 0 .85em; }
@@ -2386,7 +2189,6 @@ CSS_CHUNKS.push(`
 .ec-ring-sub { font-size: 9.5px; font-weight: 560; }
 .ec-divider-label { font-weight: 540; }
 .ec-hr { margin: 14px 0; }
-
 /* ---------- dashboard hero ---------- */
 .ec-hero {
   position: relative; overflow: hidden;
@@ -2454,8 +2256,6 @@ CSS_CHUNKS.push(`
 @keyframes ec-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ec-pop-in { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
 `);
-
-// Visual refresh follow-ups (grids, centred content column, type scale).
 CSS_CHUNKS.push(`
 .ec-body > div { width: 100%; max-width: 1200px; margin-left: auto; margin-right: auto; }
 .ec-grid > .ec-card + .ec-card { margin-top: 0; }
@@ -2468,8 +2268,6 @@ CSS_CHUNKS.push(`
   .ec-hero-stat { min-width: 88px; padding: 8px 11px; }
 }
 `);
-
-// Component polish: KPI card icons, tags, segmented/option fine-tuning.
 CSS_CHUNKS.push(`
 .ec-grid .ec-card > .ec-row-between:first-child > svg:last-child {
   padding: 7px; box-sizing: content-box; border-radius: 10px;
@@ -2487,7 +2285,6 @@ CSS_CHUNKS.push(`
 .ec-option[data-state="correct"] { border-color: var(--ec-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-ok) 12%, transparent); }
 .ec-option[data-state="wrong"] { border-color: var(--ec-bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-bad) 10%, transparent); }
 `);
-
 CSS_CHUNKS.push(`
 /* ---------- panel-local appearance (independent of the shell theme) ---------- */
 .ec-root[data-appearance="light"] {
@@ -2532,20 +2329,12 @@ CSS_CHUNKS.push(`
 `);
 
     // ===== parts/45-speech.js ================================================
-// ===== speech helpers (Web Speech API, all optional / feature-detected) =====
-// The panel must stay usable when the browser has no speech synthesis or the
-// user denies microphone access, so every entry point here is failure-safe and
-// never throws synchronously.
-
 const Speech = (function createSpeechHelpers() {
   let voicesCache = null;
   let currentUtterance = null;
   let sequenceToken = 0;
-  // The 60ms deferred start (Chromium cancel+speak workaround) is cancellable:
-  // stopSpeaking() clears it and start() refuses to fire a stale utterance.
   let pendingStartTimer = null;
   let activeStartTimer = null;
-
   function synth() {
     try {
       return typeof window !== 'undefined' && window.speechSynthesis ? window.speechSynthesis : null;
@@ -2553,11 +2342,9 @@ const Speech = (function createSpeechHelpers() {
       return null;
     }
   }
-
   function supported() {
     return Boolean(synth());
   }
-
   function allVoices() {
     const engine = synth();
     if (!engine) return [];
@@ -2568,13 +2355,10 @@ const Speech = (function createSpeechHelpers() {
       return [];
     }
   }
-
-  // Voice lists arrive asynchronously in Chromium; refresh the cache once.
   let voicePickCache = null;
   if (supported()) {
     try {
       const engine = synth();
-      // Trigger the async voice download as early as possible.
       try { engine.getVoices(); } catch { /* non-fatal */ }
       if (typeof engine.addEventListener === 'function') {
         engine.addEventListener('voiceschanged', () => {
@@ -2589,23 +2373,18 @@ const Speech = (function createSpeechHelpers() {
         } catch { /* non-fatal */ }
       }, 800);
     } catch {
-      // non-fatal
     }
   }
-
   /** Pre-load the voice list so the first utterance does not wait for it. */
   function warmUp() {
     try {
       if (synth()) allVoices();
     } catch {
-      // non-fatal
     }
   }
-
   function englishVoices() {
     return allVoices().filter((voice) => /^en[-_]/i.test(String(voice.lang || '')));
   }
-
   function pickVoice(preferredName) {
     const key = String(preferredName || '');
     if (voicePickCache && voicePickCache.key === key) return voicePickCache.voice;
@@ -2618,23 +2397,17 @@ const Speech = (function createSpeechHelpers() {
         return named;
       }
     }
-    // Prefer voices bundled with the OS/browser: network "natural" voices can
-    // add seconds of latency before the first syllable.
     const local = candidates.filter((voice) => voice.localService !== false);
     const pool = local.length > 0 ? local : candidates;
     const preferred = pool.find((voice) => /en[-_]US/i.test(voice.lang)) || pool[0];
     voicePickCache = { key, voice: preferred };
     return preferred;
   }
-
   function pickAlternateVoice(mainVoice) {
     const candidates = englishVoices().filter((voice) => !mainVoice || voice.name !== mainVoice.name);
     return candidates[0] || mainVoice || null;
   }
-
   function stopSpeaking() {
-    // Cancel any deferred start AND any in-flight utterance. The token check
-    // in speak() prevents a stale 60ms timer from speaking after stop.
     sequenceToken += 1;
     if (pendingStartTimer !== null) {
       try { window.clearTimeout(pendingStartTimer); } catch { /* non-fatal */ }
@@ -2645,12 +2418,10 @@ const Speech = (function createSpeechHelpers() {
       try {
         engine.cancel();
       } catch {
-        // non-fatal
       }
     }
     currentUtterance = null;
   }
-
   /**
    * Speak one chunk of text. Resolves when playback ends (or immediately when
    * speech synthesis is unavailable). Never rejects.
@@ -2663,10 +2434,7 @@ const Speech = (function createSpeechHelpers() {
     const engine = synth();
     if (!engine) return Promise.resolve({ ok: false, reason: 'unsupported' });
     warmUp();
-    // A standalone speak() supersedes any previous speech; sequence items keep
-    // the shared token so stopSpeaking()/cancel() can end the whole chain.
     const myToken = settings._sequence ? sequenceToken : ++sequenceToken;
-
     return new Promise((resolve) => {
       let done = false;
       let watchdogTimer = null;
@@ -2691,7 +2459,6 @@ const Speech = (function createSpeechHelpers() {
           try {
             settings.onEnd(result);
           } catch {
-            // ignore handler errors
           }
         }
         resolve(result);
@@ -2726,8 +2493,6 @@ const Speech = (function createSpeechHelpers() {
           utterance.onerror = (event) => finish({ ok: false, reason: (event && event.error) || 'speech-error' });
           currentUtterance = utterance;
           engine.speak(utterance);
-          // Absolute watchdog: some Chromium builds leave speaking=true forever
-          // and never fire onend, so resolve unconditionally at the deadline.
           const estimatedMs = 1200 + content.length * 90;
           watchdogTimer = window.setTimeout(() => {
             finish({ ok: false, reason: 'watchdog' });
@@ -2739,8 +2504,6 @@ const Speech = (function createSpeechHelpers() {
       try {
         const busy = Boolean(engine.speaking || engine.pending);
         if (busy) {
-          // Chromium ignores speak() issued in the same task as cancel(), so
-          // cancel and start the new utterance on the next tick.
           engine.cancel();
           startTimer = window.setTimeout(start, 60);
           pendingStartTimer = startTimer;
@@ -2752,7 +2515,6 @@ const Speech = (function createSpeechHelpers() {
       }
     });
   }
-
   /**
    * Play a list of { speaker?, text } lines back-to-back (listening scripts).
    * Returns { cancel, done } where done resolves when playback stops/ends.
@@ -2775,7 +2537,6 @@ const Speech = (function createSpeechHelpers() {
           try {
             settings.onLine(index);
           } catch {
-            // ignore
           }
         }
         const voiceMap = settings.voiceMap || {};
@@ -2791,9 +2552,6 @@ const Speech = (function createSpeechHelpers() {
     })();
     return { cancel, done };
   }
-
-  // ---- speech recognition (optional; Chromium-only in most browsers) ----
-
   function recognitionSupported() {
     try {
       return typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -2801,7 +2559,6 @@ const Speech = (function createSpeechHelpers() {
       return false;
     }
   }
-
   /**
    * Start dictation. options: { lang, interim, continuous, onTranscript, onDone, onError }
    * Returns { stop, abort } or null when unsupported.
@@ -2833,7 +2590,6 @@ const Speech = (function createSpeechHelpers() {
       try {
         settings.onTranscript({ final: finalText, interim: interimText });
       } catch {
-        // ignore
       }
     };
     recognition.onerror = (event) => {
@@ -2841,7 +2597,6 @@ const Speech = (function createSpeechHelpers() {
         try {
           settings.onError((event && event.error) || 'recognition-error');
         } catch {
-          // ignore
         }
       }
     };
@@ -2850,7 +2605,6 @@ const Speech = (function createSpeechHelpers() {
         try {
           settings.onDone();
         } catch {
-          // ignore
         }
       }
     };
@@ -2865,21 +2619,16 @@ const Speech = (function createSpeechHelpers() {
         try {
           recognition.stop();
         } catch {
-          // ignore
         }
       },
       abort() {
         try {
           recognition.abort();
         } catch {
-          // ignore
         }
       },
     };
   }
-
-  // ---- microphone recording (for shadowing / self-listen) ----
-
   function recordingSupported() {
     try {
       return typeof window !== 'undefined'
@@ -2889,7 +2638,6 @@ const Speech = (function createSpeechHelpers() {
       return false;
     }
   }
-
   /**
    * Start recording; resolves to { stop(): Promise<Blob|null>, cancel() }.
    * Resolves null when unsupported or permission is denied.
@@ -2925,7 +2673,6 @@ const Speech = (function createSpeechHelpers() {
           try {
             if (recorder.state !== 'inactive') recorder.stop();
           } catch {
-            // ignore
           }
           return stopped;
         },
@@ -2933,14 +2680,12 @@ const Speech = (function createSpeechHelpers() {
           try {
             recorder.stop();
           } catch {
-            // ignore
           }
           stream.getTracks().forEach((track) => track.stop());
         },
       };
     }).catch(() => null);
   }
-
   return {
     supported,
     warmUp,
@@ -2958,11 +2703,6 @@ const Speech = (function createSpeechHelpers() {
 })();
 
     // ===== parts/50-app.js ===================================================
-// ===== App shell =====
-// One component owns the whole panel: bootstrap fetch, header (countdown /
-// streak / AI), the nine-tab navigation and view dispatch. Views receive the
-// shared props object and never fetch /bootstrap themselves.
-
 const TAB_ICONS = {
   dashboard: 'grid',
   stats: 'chart',
@@ -2976,7 +2716,6 @@ const TAB_ICONS = {
   exam: 'timer',
   settings: 'settings',
 };
-
 /** Views are function declarations in later source files (hoisted). */
 function renderView(tabId, viewProps) {
   switch (tabId) {
@@ -2997,7 +2736,6 @@ function renderView(tabId, viewProps) {
       return h(DashboardView, viewProps);
   }
 }
-
 CSS_CHUNKS.push(`
 .ec-tab-badge {
   min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
@@ -3028,7 +2766,6 @@ CSS_CHUNKS.push(`
   .ec-body > div { animation: none; }
 }
 `);
-
 const SHORTCUT_ROWS = [
   ['Space', '翻面查看释义', 'Flip the review card'],
   ['1 - 4', '复习评分：忘记 / 模糊 / 认识 / 简单', 'Grade: again / hard / good / easy'],
@@ -3036,7 +2773,6 @@ const SHORTCUT_ROWS = [
   ['P', '朗读当前单词', 'Pronounce the current word'],
   ['Esc', '关闭弹窗 / 取消当前操作', 'Close dialogs'],
 ];
-
 /** Small tab badges: vocabulary queue count + unfinished daily listening/reading. */
 function AppTabBadges(stats, profile) {
   const badges = {};
@@ -3063,9 +2799,7 @@ function AppTabBadges(stats, profile) {
   if (!finishedToday(RealPracticeReadingHistory())) badges.reading = { dot: true };
   return badges;
 }
-
 const APPEARANCE_ORDER = ['system', 'light', 'dark'];
-
 function isHostDark() {
   try {
     if (typeof document !== 'undefined' && document.body && typeof document.body.hasAttribute === 'function') {
@@ -3079,13 +2813,11 @@ function isHostDark() {
   }
   return false;
 }
-
 function AppearanceIconName(preference) {
   if (preference === 'light') return 'sun';
   if (preference === 'dark') return 'moon';
   return 'auto';
 }
-
 function App(props) {
   const locale = props.locale;
   const localeRevision = useLocaleRevision(locale);
@@ -3094,7 +2826,6 @@ function App(props) {
   } catch {
     setActiveLocale('zh');
   }
-
   const [tab, setTab] = React.useState(() => {
     const saved = readLocal('tab', '');
     return TABS.some((item) => item.id === saved) ? saved : 'dashboard';
@@ -3106,9 +2837,6 @@ function App(props) {
     [bootKey],
   );
   const toasts = useToasts();
-
-  // Warm up speech synthesis on mount / first interaction so the first
-  // pronunciation starts without waiting for the browser voice list.
   React.useEffect(function warmSpeechOnce() {
     if (typeof Speech === 'undefined' || !Speech.supported()) return undefined;
     Speech.warmUp();
@@ -3151,30 +2879,23 @@ function App(props) {
       : next === 'light' ? L('面板外观：浅色', 'Panel appearance: light')
         : L('面板外观：深色', 'Panel appearance: dark'), 'info');
   }, [appearancePref, toast, locale]);
-
   const bootstrap = request.data;
   const loading = request.loading && !bootstrap;
   const error = request.error;
-
-  // Past-paper records live in Host state.json. Hydrate the client mirror as
-  // soon as a fresh /bootstrap arrives, before any view renders.
   const practiceBootRef = React.useRef(null);
   if (bootstrap && practiceBootRef.current !== bootstrap) {
     RealPracticeHydrate(bootstrap.realPractice || null);
     practiceBootRef.current = bootstrap;
   }
-
   const bodyRef = React.useRef(null);
   const tabRefs = React.useRef({});
   const scrollPositions = React.useRef({});
   const goto = React.useCallback((nextTab) => {
-    // 记住每个 tab 的滚动位置，切回来时回到上次的位置（首次进入从顶部开始）。
     if (bodyRef.current) scrollPositions.current[tab] = bodyRef.current.scrollTop;
     setTab(nextTab);
     writeLocal('tab', nextTab);
     const nextScroll = scrollPositions.current[nextTab] || 0;
     if (bodyRef.current) bodyRef.current.scrollTop = nextScroll;
-    // 渲染新视图后再恢复一次，避免新内容高度未就绪导致位置失效。
     if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
       window.requestAnimationFrame(function restoreScroll() {
         if (bodyRef.current && nextScroll > 0) bodyRef.current.scrollTop = nextScroll;
@@ -3183,8 +2904,6 @@ function App(props) {
     const node = tabRefs.current[nextTab];
     if (node && typeof node.focus === 'function') node.focus();
   }, [tab]);
-
-  // Roving-tabindex keyboard navigation for the tab bar (Arrow/Home/End).
   const onTabBarKeyDown = React.useCallback((event) => {
     const ids = TABS.map((item) => item.id);
     const index = ids.indexOf(tab);
@@ -3197,13 +2916,10 @@ function App(props) {
     event.preventDefault();
     goto(next);
   }, [tab, goto]);
-
   const refreshBootstrap = React.useCallback(() => {
     setBootNonce((value) => value + 1);
     setBootKey((value) => value + 1);
   }, []);
-
-  // One-time, silent migration of legacy localStorage records into state.json.
   React.useEffect(function migrateLegacyRealPractice() {
     if (!bootstrap) return;
     if (bootstrap.realPractice && bootstrap.realPractice.migratedAt) {
@@ -3211,20 +2927,14 @@ function App(props) {
       return;
     }
     RealPracticeMigrateLegacy(refreshBootstrap).catch(function ignoreMigrationError() {
-      // Keep the legacy records; the next bootstrap retries.
     });
   }, [bootstrap, refreshBootstrap]);
-
-  // 当前视图只在这个对象变化时重渲染。toast 弹出/消失、外观切换、帮助弹窗开关、
-  // bootstrap 刷新中的 loading 翻转都不再连带重渲染整个视图（听力/阅读视图节点很多，
-  // 每次 toast 都全量重渲染代价不小）。localeRevision 保证切换界面语言时仍会重渲染。
   const viewProps = React.useMemo(() => ({
     api,
     bootstrap,
     stats: (bootstrap && bootstrap.stats) || null,
     profile: (bootstrap && bootstrap.profile) || null,
     settings: (bootstrap && bootstrap.settings) || {},
-    contentSummary: (bootstrap && bootstrap.contentSummary) || {},
     wordsInfo: (bootstrap && bootstrap.words) || { total: 0, counts: {} },
     ai: (bootstrap && bootstrap.ai) || { available: false, model: '' },
     today: (bootstrap && bootstrap.today) || ymd(new Date()),
@@ -3235,12 +2945,7 @@ function App(props) {
     L,
     locale,
   }), [bootstrap, refreshBootstrap, goto, locale, localeRevision]);
-
-  // 元素本身也要缓存：只缓存 viewProps 不够，App 每次重渲染都会 new 一个元素，
-  // React 仍会整棵重渲染视图（视图没有包 React.memo）。缓存元素后，toast 弹出/消失、
-  // 外观切换、帮助弹窗开关、loading 翻转都直接跳过视图子树。
   const viewElement = React.useMemo(() => renderView(tab, viewProps), [tab, viewProps]);
-
   const stats = viewProps.stats;
   const daysLeft = stats && stats.exam && Number.isFinite(Number(stats.exam.daysLeft))
     ? Number(stats.exam.daysLeft)
@@ -3248,8 +2953,6 @@ function App(props) {
   const examDate = (stats && stats.exam && stats.exam.date) || viewProps.examInfo.date;
   const showCountdown = Boolean(examDate) && daysLeft !== undefined && daysLeft !== null && Number.isFinite(Number(daysLeft));
   const targetScore = (stats && stats.exam && stats.exam.targetScore) || (viewProps.profile && viewProps.profile.targetScore) || 500;
-  // 徽标要读两次 localStorage（JSON.parse + 逐键扫描）。App 每次 toast / 切 tab /
-  // bootstrap 刷新都会重渲染，所以只在这些输入变化时重算，避免每次渲染同步读盘。
   const tabBadges = React.useMemo(
     () => AppTabBadges(stats, viewProps.profile),
     [stats, viewProps.profile, tab, bootNonce],
@@ -3261,7 +2964,6 @@ function App(props) {
     : newForCta > 0
       ? L('背新词', 'Learn words')
       : L('开始学习', 'Start');
-
   return h('div', { className: 'ec-root', 'data-appearance': effectiveAppearance },
     h('div', { className: 'ec-header' },
       h('div', { className: 'ec-header-main' },
@@ -3323,7 +3025,6 @@ function App(props) {
         }),
       ),
     ),
-
     h('div', { className: 'ec-tabbar', role: 'tablist', onKeyDown: onTabBarKeyDown },
       TABS.map((item) => h('button', {
         key: item.id,
@@ -3350,7 +3051,6 @@ function App(props) {
         })(),
       )),
     ),
-
     h('div', {
       className: 'ec-body',
       ref: bodyRef,
@@ -3370,7 +3070,6 @@ function App(props) {
         })
         : null,
     ),
-
     helpOpen
       ? h(Modal, {
         title: L('快捷键与操作提示', 'Shortcuts & tips'),
@@ -3386,19 +3085,11 @@ function App(props) {
           L('提示：点击卡片可翻面；真题练习会记住未交卷的作答；每天首次打开会提示今日任务。', 'Tip: click the card to flip; unfinished past-paper attempts resume automatically; the first visit each day shows today’s tasks.')),
       )
       : null,
-
     h(ToastHost, { items: toasts, onDismiss: dismissToast }),
   );
 }
 
     // ===== views/00-dashboard.js =============================================
-// ===== DashboardView — overview =====
-// The overview tab aggregates everything the App already loaded via
-// /bootstrap (stats / profile / words / contentSummary) into: four KPI cards,
-// the daily-goal ring + progress bars, the learning entry points, vocabulary
-// totals, a 14-day heatmap and rule-based suggestions. The only extra request
-// is GET /activity?limit=8 for the recent activity feed.
-
 CSS_CHUNKS.push(`
 .ec-dash-heat-cell { transition: transform .12s ease; }
 .ec-dash-heat-cell:hover { transform: scale(1.3); }
@@ -3436,7 +3127,6 @@ CSS_CHUNKS.push(`
   color: var(--dsw-alias-brand-primary, #5b6cff);
 }
 `);
-
 CSS_CHUNKS.push(`
 .ec-dash-radar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; }
 @media (max-width: 720px) { .ec-dash-radar { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
@@ -3444,8 +3134,6 @@ CSS_CHUNKS.push(`
 .ec-dash-radar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--dsw-alias-label-secondary, #5c6370); }
 .ec-dash-radar-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 7px; background: var(--dsw-alias-brand-primary, #5b6cff); }
 `);
-
-// Dashboard polish on top of the shared visual refresh.
 CSS_CHUNKS.push(`
 .ec-dash-skill-card {
   padding: 14px 15px; border-radius: var(--ec-radius);
@@ -3482,7 +3170,6 @@ CSS_CHUNKS.push(`
 .ec-dash-radar-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-brand) 12%, transparent); }
 .ec-dash-radar svg { filter: drop-shadow(0 8px 20px color-mix(in srgb, var(--ec-brand) 18%, transparent)); }
 `);
-
 const DashboardActivityIcons = {
   word: 'book',
   review: 'book',
@@ -3493,11 +3180,9 @@ const DashboardActivityIcons = {
   speaking: 'mic',
   exam: 'timer',
 };
-
 function DashboardIconForKind(kind) {
   return DashboardActivityIcons[String(kind || '')] || 'list';
 }
-
 /** "刚刚 / 5 分钟前 / 3 小时前 / 2 天前" from an ISO timestamp. */
 function DashboardRelativeTime(iso) {
   if (!iso) return '';
@@ -3514,7 +3199,6 @@ function DashboardRelativeTime(iso) {
   if (diff < day * 7) return L(`${Math.floor(diff / day)} 天前`, `${Math.floor(diff / day)}d ago`);
   return fmtDate(iso, true);
 }
-
 /** Heatmap cell background: brand token mixed with transparency by intensity. */
 function DashboardHeatStyle(count, max) {
   const value = Number(count) || 0;
@@ -3525,13 +3209,11 @@ function DashboardHeatStyle(count, max) {
   const alpha = [0, 22, 42, 64, 86][level];
   return { background: `color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) ${alpha}%, transparent)` };
 }
-
 const DASH_RADAR_AXES = [
   { key: 'vocab', zh: '词汇', en: 'Vocab' },
   { key: 'listening', zh: '听力', en: 'Listening' },
   { key: 'reading', zh: '阅读', en: 'Reading' },
 ];
-
 /** Aggregate a reading/listening history map into an overall accuracy. */
 function DashboardBestAccuracy(history) {
   const map = history && typeof history === 'object' ? history : {};
@@ -3548,7 +3230,6 @@ function DashboardBestAccuracy(history) {
     detail: total > 0 ? correct + '/' + total : '',
   };
 }
-
 /** Best score (0–15 scale) across a writing/translation history map. */
 function DashboardBestScore(history, max) {
   const map = history && typeof history === 'object' ? history : {};
@@ -3565,7 +3246,6 @@ function DashboardBestScore(history, max) {
     detail: best > 0 ? roundHalf(best) + '/' + cap : '',
   };
 }
-
 /** SVG spider chart + numeric legend for the six ability axes. */
 function DashboardRadar(props) {
   const axes = Array.isArray(props.axes) ? props.axes : [];
@@ -3641,7 +3321,6 @@ function DashboardRadar(props) {
     h('div', { className: 'ec-dash-radar-legend' }, legend),
   );
 }
-
 function DashboardGreeting() {
   const hour = new Date().getHours();
   if (hour < 5) return L('夜深了', 'Late night');
@@ -3650,7 +3329,6 @@ function DashboardGreeting() {
   if (hour < 18) return L('下午好', 'Good afternoon');
   return L('晚上好', 'Good evening');
 }
-
 function DashboardHeroStat(props) {
   return h('div', { className: 'ec-hero-stat' },
     h('div', {
@@ -3660,7 +3338,6 @@ function DashboardHeroStat(props) {
     h('div', { className: 'ec-hero-stat-label' }, props.label),
   );
 }
-
 function DashboardRealAccuracy() {
   const result = { listening: null, reading: null };
   try {
@@ -3688,42 +3365,21 @@ function DashboardRealAccuracy() {
       result.reading = Math.round(percents.reduce((sum, value) => sum + value, 0) / percents.length);
     }
   } catch (error) {
-    // localStorage is best-effort; an empty radar is fine.
   }
   return result;
 }
-
-const DASH_READING_SECTIONS = (function () {
-  const data = typeof REAL_READING_DATA === 'object' && REAL_READING_DATA ? REAL_READING_DATA : null;
-  if (data && data.counts && Number.isFinite(Number(data.counts.sections))) return Number(data.counts.sections);
-  if (data && Array.isArray(data.papers)) {
-    return data.papers.reduce((sum, paper) => sum + ((paper.sections || []).length), 0);
-  }
-  return 0;
-})();
-
-const DASH_LISTENING_PAPERS = (function () {
-  const bank = typeof REAL_LISTENING_BANK === 'object' && REAL_LISTENING_BANK ? REAL_LISTENING_BANK : null;
-  if (bank && Array.isArray(bank.papers)) return bank.papers.length;
-  return 0;
-})();
-
 function DashboardView(props) {
   const api = props.api;
   const stats = props.stats;
   const profile = props.profile || {};
   const wordsInfo = props.wordsInfo || { total: 0, counts: {} };
-  const contentSummary = props.contentSummary || {};
+  const realSummary = props.realSummary || {};
   const go = props.go;
   const today = props.today || ymd(new Date());
   const [radarNonce, setRadarNonce] = React.useState(0);
-
   const activityRequest = useAsync(function loadActivity() {
     return api.get('/activity?limit=8');
   }, []);
-
-  // ~14 day trend from stats.heatmap, padded from "today" so the strip is
-  // always 14 cells even when the host returns a shorter array.
   const heat = React.useMemo(function buildHeat() {
     const heatmap = stats && Array.isArray(stats.heatmap) ? stats.heatmap : [];
     const counts = {};
@@ -3746,9 +3402,6 @@ function DashboardView(props) {
     }
     return { days: days, total: total, max: max };
   }, [stats, today]);
-
-  // Re-read localStorage when the refresh button bumps the nonce (deps were
-  // previously empty → radar never reflected newly completed past papers).
   const realAccuracy = React.useMemo(DashboardRealAccuracy, [radarNonce]);
   const abilityAxes = React.useMemo(function buildAbilityAxes() {
     const accuracyRaw = Number(stats && stats.accuracy7d) || 0;
@@ -3767,7 +3420,6 @@ function DashboardView(props) {
       return { key: axis.key, zh: axis.zh, en: axis.en, value: clampNumber(item.percent, 0, 100), display: item.detail };
     });
   }, [realAccuracy, stats, props.locale]);
-
   if (!stats) {
     return h(Card, null, h(Empty, {
       icon: 'alert',
@@ -3776,11 +3428,9 @@ function DashboardView(props) {
       action: h(Btn, { variant: 'primary', icon: 'refresh', onClick: props.reload }, L('刷新', 'Refresh')),
     }));
   }
-
   const dailyReviewLimit = clampNumber(Number(profile.dailyReviewLimit) || 200, 20, 500);
   const dailyNewWords = clampNumber(Number(profile.dailyNewWords) || 20, 5, 60);
   const dailyMinutes = clampNumber(Number(profile.dailyMinutes) || 45, 10, 180);
-
   const todayStats = stats.today || {};
   const todayReviews = Number(todayStats.reviews) || 0;
   const todayNewWords = Number(todayStats.newWords) || 0;
@@ -3801,21 +3451,17 @@ function DashboardView(props) {
       : stats.newCount,
   ) || 0;
   const accuracy7d = Number(stats.accuracy7d) || 0;
-
   const totalTarget = dailyReviewLimit + dailyNewWords;
   const totalDone = todayReviews + todayNewWords;
   const overallPercent = Math.round(percentOf(totalDone, totalTarget));
-
   function startReview() {
     writeLocal('vocab-focus', 'review');
     go('vocabulary');
   }
-
   function startNew() {
     writeLocal('vocab-focus', 'new');
     go('vocabulary');
   }
-
   function renderProgressRow(label, value, total) {
     const percent = Math.round(percentOf(value, total));
     return h('div', { key: label, style: { marginBottom: 9 } },
@@ -3826,7 +3472,6 @@ function DashboardView(props) {
       h(ProgressBar, { value: value, total: total, tone: percent >= 100 ? 'ok' : undefined }),
     );
   }
-
   function buildSuggestions() {
     const items = [];
     if (dueNow > 0) {
@@ -3887,7 +3532,6 @@ function DashboardView(props) {
     for (let index = 0; index < fillers.length && items.length < 2; index += 1) items.push(fillers[index]);
     return items.slice(0, 3);
   }
-
   const kpiCards = [
     {
       key: 'review',
@@ -3924,19 +3568,15 @@ function DashboardView(props) {
       tone: undefined,
     },
   ];
-
   const skills = [
-    { tab: 'listening', icon: 'headphones', zh: '真题听力', en: 'Past listening', count: DASH_LISTENING_PAPERS, unitZh: '套', unitEn: 'papers' },
-    { tab: 'reading', icon: 'reading', zh: '真题阅读', en: 'Past reading', count: DASH_READING_SECTIONS, unitZh: '篇', unitEn: 'sections' },
+    { tab: 'listening', icon: 'headphones', zh: '真题听力', en: 'Past listening', count: realSummary.listeningPapers || 0, unitZh: '套', unitEn: 'papers' },
+    { tab: 'reading', icon: 'reading', zh: '真题阅读', en: 'Past reading', count: realSummary.readingSections || 0, unitZh: '篇', unitEn: 'sections' },
   ];
-
   const suggestions = buildSuggestions();
   const activityItems = activityRequest.data && Array.isArray(activityRequest.data.items)
     ? activityRequest.data.items
     : [];
-
   return h('div', null,
-    // --- hero: greeting + today's plan + primary CTA ----------------------
     h('div', { className: 'ec-hero' },
       h('div', { className: 'ec-hero-main' },
         h('div', { className: 'ec-hero-eyebrow' },
@@ -4014,8 +3654,6 @@ function DashboardView(props) {
         ),
       ),
     ),
-
-    // --- four KPI cards ---------------------------------------------------
     h('div', { className: 'ec-grid ec-grid-4' }, kpiCards.map(function (item) {
       return h('div', { key: item.key },
         h(Card, { style: { height: '100%' } },
@@ -4035,8 +3673,6 @@ function DashboardView(props) {
         ),
       );
     })),
-
-    // --- today's progress -------------------------------------------------
     h(Card, {
       title: L('今日进度', "Today's progress"),
       subtitle: L(`复习 + 新词 共 ${totalTarget} 个目标`, `Review + new words: ${totalTarget} cards`),
@@ -4065,8 +3701,6 @@ function DashboardView(props) {
         ),
       ),
     ),
-
-    // --- ability radar -----------------------------------------------------
     h(Card, {
       title: L('能力雷达', 'Ability radar'),
       subtitle: L('按练习历史折算 0–100', 'Scaled 0–100 from practice history'),
@@ -4074,8 +3708,6 @@ function DashboardView(props) {
     },
       h(DashboardRadar, { axes: abilityAxes }),
     ),
-
-    // --- start learning ---------------------------------------------------
     h(Card, {
       title: L('开始学习', 'Start learning'),
       subtitle: L('从最需要的地方开始', 'Pick up where you left off'),
@@ -4115,8 +3747,6 @@ function DashboardView(props) {
         );
       })),
     ),
-
-    // --- vocabulary overview ---------------------------------------------
     h(Card, {
       title: L('词汇库', 'Vocabulary'),
       subtitle: L('词库与生词本概览', 'Dictionary & wordbook at a glance'),
@@ -4145,8 +3775,6 @@ function DashboardView(props) {
         h(Pill, { tone: 'ok' }, `${L('已掌握', 'Mastered')} ${Number(stats.masteredCount) || 0}`),
       ),
     ),
-
-    // --- 14 day heatmap ---------------------------------------------------
     h(Card, {
       title: L('近 14 天学习热力', 'Last 14 days'),
       right: h('span', { className: 'ec-tiny ec-muted' },
@@ -4170,8 +3798,6 @@ function DashboardView(props) {
         ),
       ),
     ),
-
-    // --- recent activity --------------------------------------------------
     h(Card, {
       title: L('最近活动', 'Recent activity'),
       right: h(Btn, {
@@ -4213,8 +3839,6 @@ function DashboardView(props) {
               );
             })),
     ),
-
-    // --- today's suggestions ---------------------------------------------
     h(Card, {
       title: L('今日建议', "Today's plan"),
       subtitle: L('根据你的进度自动生成', 'Generated from your progress'),
@@ -4241,11 +3865,6 @@ function DashboardView(props) {
 }
 
     // ===== views/15-stats.js =================================================
-// ===== 学习统计 / Learning statistics =====
-// Reads the exported STATE (/data/export) and turns it into motivating charts:
-// 30-day trends, vocabulary distribution, per-skill practice totals, a 12-week
-// heatmap and a table of the last two weeks. Everything is local data.
-
 CSS_CHUNKS.push(`
 .ec-stats-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .ec-stats-kpi { min-width: 0; }
@@ -4287,7 +3906,6 @@ CSS_CHUNKS.push(`
   .ec-stats-skill-row { grid-template-columns: 22px minmax(56px, 76px) minmax(0, 1fr) 64px; }
 }
 `);
-
 /** Parse `YYYY-MM-DD` into a local Date (no timezone surprises). */
 function StatsParseDay(key) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
@@ -4295,7 +3913,6 @@ function StatsParseDay(key) {
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
   return Number.isNaN(date.getTime()) ? null : date;
 }
-
 /** Oldest → newest list of `count` day keys ending at `endKey`. */
 function StatsDayRange(endKey, count) {
   const end = StatsParseDay(endKey) || new Date();
@@ -4306,12 +3923,10 @@ function StatsDayRange(endKey, count) {
   }
   return keys;
 }
-
 function StatsNum(value) {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
 }
-
 /** Sum every recorded day. */
 function StatsTotals(days) {
   let reviews = 0;
@@ -4330,7 +3945,6 @@ function StatsTotals(days) {
   }
   return { reviews, newWords, minutes, activeDays };
 }
-
 /** Count vocabulary states from the exported notebook (authoritative). */
 function StatsVocab(words) {
   const counts = { newCount: 0, learningCount: 0, reviewingCount: 0, totalWords: 0 };
@@ -4345,7 +3959,6 @@ function StatsVocab(words) {
   }
   return counts;
 }
-
 /** One row per skill: attempts, best accuracy/score. */
 function StatsSkillRows(practice) {
   const groups = practice && typeof practice === 'object' ? practice : {};
@@ -4389,7 +4002,6 @@ function StatsSkillRows(practice) {
     return { ...spec, attempts, best: clampNumber(Math.round(best), 0, 100), bestLabel };
   });
 }
-
 /** Stacked bar chart: reviews (soft) + new words (solid), one bar per day. */
 function StatsBars({ dates, days, height }) {
   const chartHeight = height || 170;
@@ -4442,7 +4054,6 @@ function StatsBars({ dates, days, height }) {
     ),
   );
 }
-
 /** 84-day heatmap (12 columns × 7 rows). */
 function StatsHeat({ days, dates }) {
   const counts = dates.map((date) => {
@@ -4476,8 +4087,6 @@ function StatsHeat({ days, dates }) {
     ),
   );
 }
-
-
 function StatsRealReading() {
   try {
     const history = RealPracticeReadingHistory();
@@ -4495,7 +4104,6 @@ function StatsRealReading() {
     return { done: 0, attempts: 0, avgPct: null };
   }
 }
-
 function StatsRealListening() {
   try {
     const history = RealPracticeListeningHistory();
@@ -4507,13 +4115,11 @@ function StatsRealListening() {
     return { done: 0, best: null };
   }
 }
-
 function StatsRealNumber(value) {
   if (value === null || value === undefined) return '—';
   const rounded = Math.round(Number(value) * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
-
 /** Skill rows from the real-paper records saved in this browser. */
 function StatsLocalSkillRows(realReading, realListening) {
   return [
@@ -4535,7 +4141,6 @@ function StatsLocalSkillRows(realReading, realListening) {
     },
   ];
 }
-
 /** Count real-paper attempts per local day for the daily table. */
 function StatsLocalDaily() {
   const out = {};
@@ -4566,11 +4171,7 @@ function StatsLocalDaily() {
   }
   return out;
 }
-
-// Keep the last successful snapshot so switching tabs re-renders instantly
-// instead of flashing a full-page loading state on every visit.
 let StatsViewCache = null;
-
 function StatsView(props) {
   const { api, stats: bootStats, go, L } = props;
   const [range, setRange] = React.useState(30);
@@ -4607,10 +4208,8 @@ function StatsView(props) {
     { key: 'learning', label: L('学习中', 'Learning'), value: vocab.learningCount, color: 'var(--ec-brand)', opacity: 0.55 },
     { key: 'review', label: L('复习中', 'Reviewing'), value: vocab.reviewingCount, color: 'var(--ec-brand)', opacity: 0.88 },
   ];
-
   if (loading) return h(Loading, { label: L('正在汇总学习数据…', 'Crunching your study data…'), rows: 5 });
   if (error) return h(ErrorNotice, { error, onRetry: request.reload });
-
   if (isTotallyEmpty) {
     return h(Card, {
       title: L('还没有学习数据', 'No study data yet'),
@@ -4624,7 +4223,6 @@ function StatsView(props) {
       }),
     );
   }
-
   return h('div', { className: 'ec-stats-block' },
     h('div', { className: 'ec-row-between' },
       h(SectionHead, {
@@ -4644,7 +4242,6 @@ function StatsView(props) {
         h(Btn, { size: 'sm', variant: 'primary', icon: 'bolt', onClick: () => go('vocabulary') }, L('继续学习', 'Keep learning')),
       ),
     ),
-
     h(Card, { title: L('学习总览', 'Study overview'), subtitle: L('从开始使用至今累计', 'All-time totals') },
       h('div', { className: 'ec-stats-kpis' },
         h(Stat, { value: String(totals.activeDays), label: L('学习天数', 'Study days'), hint: L('有学习记录的天数', 'days with activity'), tone: 'brand' }),
@@ -4659,7 +4256,6 @@ function StatsView(props) {
         }),
       ),
     ),
-
     h(Card, {
       title: L('学习趋势', 'Study trend'),
       subtitle: L(`最近 ${range} 天的复习量与新词量`, `Reviews and new words over the last ${range} days`),
@@ -4682,7 +4278,6 @@ function StatsView(props) {
         h('span', null, L('活跃 ', 'Active '), h('b', null, String(rangeTotals.activeDays)), L(' 天', ' days')),
       ),
     ),
-
     h('div', { className: 'ec-grid-2' },
       h(Card, { title: L('词汇掌握', 'Vocabulary'), subtitle: L(`生词本共 ${vocab.totalWords} 个词`, `${vocab.totalWords} words in your notebook`) },
         h('div', { className: 'ec-stats-vocab-bar' },
@@ -4715,7 +4310,6 @@ function StatsView(props) {
           ),
         ),
       ),
-
       h(Card, { title: L('技能练习', 'Skill practice'), subtitle: L('基于本机真题记录', 'From your real-paper records') },
         skillRows.length ? h('div', null, skillRows.map((row) => h('div', { key: row.id, className: 'ec-stats-skill-row' },
           h('span', { className: 'ec-stats-skill-icon' }, h(Icon, { name: row.icon, size: 13 })),
@@ -4728,7 +4322,6 @@ function StatsView(props) {
         ))) : h('div', { className: 'ec-stats-empty-mini' }, L('还没有真题练习记录。', 'No past-paper practice yet.')),
       ),
     ),
-
     h(Card, { title: L('真题训练', 'Real exam practice'), subtitle: L('历年真题练习记录（只存本机）', 'Real papers — records stored locally') },
       (function () {
         const reading = realReading;
@@ -4747,12 +4340,9 @@ function StatsView(props) {
         );
       })(),
     ),
-
-
     h(Card, { title: L('学习热力图', 'Study heatmap'), subtitle: L('最近 12 周，颜色越深学习越活跃', 'Last 12 weeks — darker means busier') },
       h(StatsHeat, { days, dates: heatDates }),
     ),
-
     h(Card, { title: L('每日明细', 'Daily breakdown'), subtitle: L('最近 14 天', 'Last 14 days') },
       h('div', { style: { overflowX: 'auto' } },
         h('table', { className: 'ec-stats-table' },
@@ -4783,13 +4373,6 @@ function StatsView(props) {
 }
 
     // ===== views/10-vocabulary.js ============================================
-// ===== VocabularyView — review / lookup / wordbook =====
-// Three modes share one view:
-//   review   — flip card + four-grade SRS submission (keys: Space flip, 1-4 grade)
-//   lookup   — 300ms debounced dictionary search (add / speak / AI word detail)
-//   wordbook — server-paged own-words list with tag + state filters and actions
-// Everything goes through props.api; speech only through Speech.*.
-
 CSS_CHUNKS.push(`
 .ec-vocab-flip { cursor: pointer; }
 .ec-vocab-flip .ec-flip-inner { min-height: 250px; }
@@ -4866,22 +4449,18 @@ CSS_CHUNKS.push(`
 }
 .ec-vocab-ai-example + .ec-vocab-ai-example { margin-top: 6px; }
 `);
-
 const VocabPageSize = 50;
-
 const VocabModes = [
   { value: 'lookup', zh: '查词', en: 'Look up' },
   { value: 'review', zh: '复习', en: 'Review' },
   { value: 'book', zh: '生词本', en: 'Wordbook' },
 ];
-
 const VocabGrades = [
   { grade: 'again', key: '1', zh: '忘记', en: 'Again', tone: 'var(--ec-bad)' },
   { grade: 'hard', key: '2', zh: '模糊', en: 'Hard', tone: 'var(--ec-warn)' },
   { grade: 'good', key: '3', zh: '认识', en: 'Good', tone: 'var(--ec-brand)' },
   { grade: 'easy', key: '4', zh: '简单', en: 'Easy', tone: 'var(--ec-ok)' },
 ];
-
 const VocabStateFilters = [
   { value: 'all', zh: '全部', en: 'All' },
   { value: 'new', zh: '新词', en: 'New' },
@@ -4889,7 +4468,6 @@ const VocabStateFilters = [
   { value: 'due', zh: '待复习', en: 'Due' },
   { value: 'mastered', zh: '已掌握', en: 'Mastered' },
 ];
-
 /** Split an ECDICT multi-line field ("\n" or "\r\n") into trimmed lines. */
 function VocabLines(text) {
   return String(text === undefined || text === null ? '' : text)
@@ -4897,22 +4475,18 @@ function VocabLines(text) {
     .map(function trim(line) { return line.trim(); })
     .filter(Boolean);
 }
-
 function VocabFirstLine(text) {
   const lines = VocabLines(text);
   return lines.length ? lines[0] : '';
 }
-
 function VocabEntryOf(item) {
   if (item && item.entry && typeof item.entry === 'object') return item.entry;
   return null;
 }
-
 function VocabSrsOf(item) {
   if (item && item.srs && typeof item.srs === 'object') return item.srs;
   return null;
 }
-
 function VocabWordOf(item) {
   if (!item) return '';
   if (item.word) return String(item.word);
@@ -4920,19 +4494,16 @@ function VocabWordOf(item) {
   if (entry && entry.word) return String(entry.word);
   return '';
 }
-
 function VocabIsMasteredSrs(srs) {
   if (!srs) return false;
   return Number(srs.reps) >= 5 && Number(srs.interval) >= 21;
 }
-
 function VocabIsDue(srs, nowMs) {
   if (!srs) return false;
   if (srs.state === 'new') return false;
   const due = new Date(srs.due).getTime();
   return Number.isFinite(due) && due <= nowMs;
 }
-
 function VocabMatchesFilter(item, filter, nowMs) {
   if (filter === 'all') return true;
   const srs = VocabSrsOf(item);
@@ -4942,7 +4513,6 @@ function VocabMatchesFilter(item, filter, nowMs) {
   if (filter === 'due') return VocabIsDue(srs, nowMs);
   return true;
 }
-
 /** Flatten an AI detail field (string / array / object) into display text. */
 function VocabToText(value) {
   if (value === undefined || value === null) return '';
@@ -4961,7 +4531,6 @@ function VocabToText(value) {
   }
   return String(value);
 }
-
 /** CET4/CET6 + COLLINS meta pills for a dictionary entry. */
 function VocabEntryPills(entry) {
   if (!entry) return [];
@@ -4978,7 +4547,6 @@ function VocabEntryPills(entry) {
   }
   return nodes;
 }
-
 /** 0-5 filled stars for COLLINS ratings. */
 function VocabStars(count) {
   const value = clampNumber(Math.round(Number(count) || 0), 0, 5);
@@ -4998,7 +4566,6 @@ function VocabStars(count) {
     title: `COLLINS ${value}`,
   }, stars);
 }
-
 /** State pill for a wordbook card (new / due / learning / mastered). */
 function VocabStatePill(item, nowMs) {
   const srs = VocabSrsOf(item);
@@ -5008,7 +4575,6 @@ function VocabStatePill(item, nowMs) {
   if (srs.state === 'learning') return h(Pill, null, L('学习中', 'Learning'));
   return h(Pill, null, L('复习中', 'Reviewing'));
 }
-
 function VocabAiExamples(examples) {
   const list = Array.isArray(examples) ? examples : [];
   if (list.length === 0) return null;
@@ -5023,7 +4589,6 @@ function VocabAiExamples(examples) {
     );
   }));
 }
-
 function VocabAiCollocations(collocations) {
   if (!collocations) return null;
   if (Array.isArray(collocations)) {
@@ -5036,10 +4601,8 @@ function VocabAiCollocations(collocations) {
   const text = VocabToText(collocations);
   return text ? h('div', { className: 'ec-small' }, text) : null;
 }
-
 const VocabAiCachePrefix = 'ai-word:';
 const VocabAiCacheMaxAge = 30 * 24 * 60 * 60 * 1000;
-
 function VocabAiCacheRead(word) {
   const key = String(word || '').trim().toLowerCase();
   if (!key) return null;
@@ -5053,17 +4616,14 @@ function VocabAiCacheRead(word) {
     return null;
   }
 }
-
 function VocabAiCacheWrite(word, detail) {
   const key = String(word || '').trim().toLowerCase();
   if (!key || !detail) return;
   try {
     writeLocal(VocabAiCachePrefix + key, { detail, at: Date.now() });
   } catch (error) {
-    // ignore quota errors
   }
 }
-
 /** Modal for POST /ai/word. Opens immediately (loading state) so long
  *  generations stay visible and the window can be dragged while waiting. */
 function VocabAiModal(props) {
@@ -5155,7 +4715,6 @@ function VocabAiModal(props) {
     ],
   }, body);
 }
-
 function VocabularyView(props) {
   const api = props.api;
   const stats = props.stats;
@@ -5164,28 +4723,19 @@ function VocabularyView(props) {
   const ai = props.ai || { available: false, model: '' };
   const aiAvailable = Boolean(ai && ai.available);
   const reload = props.reload;
-
   const rawDailyNewWords = profile && profile.dailyNewWords;
   const dailyNewWords = clampNumber(Number(rawDailyNewWords) || 20, 1, 60);
-
-  // ---- mode --------------------------------------------------------------
   const [mode, setMode] = React.useState(function initialMode() {
     const focus = readLocal('vocab-focus', '');
     if (focus === 'review' || focus === 'new') return 'review';
-    // 默认进入查词；从总览点「开始复习」时由 vocab-focus 明确切到复习。
     return 'lookup';
   });
-
   React.useEffect(function clearFocusFlag() {
     if (readLocal('vocab-focus', '')) writeLocal('vocab-focus', '');
   }, []);
-
-  // ---- review (flip card + SRS grading) ---------------------------------
   const queueRequest = useAsync(function loadReviewQueue() {
     return api.get('/review/queue');
   }, []);
-
-  // 旧版宿主不会下发词库推荐；用内置 CET-6 词表兜底，加入生词本后即可开始背。
   const [offlineBusy, setOfflineBusy] = React.useState(false);
   const [offlineOffset, setOfflineOffset] = React.useState(0);
   const offlineBatch = React.useMemo(function pickOfflineBatch() {
@@ -5197,7 +4747,6 @@ function VocabularyView(props) {
     }
     return batch;
   }, [offlineOffset]);
-
   async function startOfflineBatch() {
     if (offlineBusy || offlineBatch.length === 0) return;
     setOfflineBusy(true);
@@ -5221,7 +4770,6 @@ function VocabularyView(props) {
       setOfflineBusy(false);
     }
   }
-
   const [reviewIndex, setReviewIndex] = React.useState(0);
   const [flipped, setFlipped] = React.useState(false);
   const [graded, setGraded] = React.useState([]);
@@ -5235,7 +4783,6 @@ function VocabularyView(props) {
     };
   }, []);
   const [speakingWord, setSpeakingWord] = React.useState(false);
-
   const queue = React.useMemo(function mergeQueue() {
     const data = queueRequest.data;
     if (!data) return [];
@@ -5244,7 +4791,6 @@ function VocabularyView(props) {
     const maxNews = Math.round(clampNumber(dailyNewWords, 1, 60));
     return reviews.concat(news.slice(0, maxNews));
   }, [queueRequest.data, dailyNewWords]);
-
   const currentCard = reviewIndex >= 0 && reviewIndex < queue.length ? queue[reviewIndex] : null;
   const reviewCorrect = graded.filter(function countCorrect(entry) {
     return entry.grade === 'good' || entry.grade === 'easy';
@@ -5256,7 +4802,6 @@ function VocabularyView(props) {
     : (stats && Number(stats.dueNow)) || 0;
   const gradedReviews = graded.filter(function countReview(entry) { return !entry.isNew; }).length;
   const remainingDue = Math.max(0, initialDue - gradedReviews);
-
   const submitGrade = React.useCallback(function submitGradeCallback(gradeName) {
     const card = currentCard;
     if (!card || gradingLock.current) return;
@@ -5279,7 +4824,6 @@ function VocabularyView(props) {
         toast(describeError(error), 'error');
       });
   }, [api, currentCard, reload]);
-
   React.useEffect(function prefetchCurrentWordAudio() {
     if (mode !== 'review' || !currentCard) return;
     const word = VocabWordOf(currentCard);
@@ -5296,7 +4840,6 @@ function VocabularyView(props) {
       /* ignore */
     }
   }, [mode, currentCard]);
-
   React.useEffect(function prefetchQueueWordAudio() {
     if (mode !== 'review' || !queue || queue.length === 0) return;
     const words = [];
@@ -5311,11 +4854,9 @@ function VocabularyView(props) {
       /* ignore */
     }
   }, [mode, queue, api]);
-
   const flipCard = React.useCallback(function flipCardCallback() {
     setFlipped(function toggle(value) { return !value; });
   }, []);
-
   function restartSession() {
     gradingLock.current = false;
     setGrading(false);
@@ -5325,7 +4866,6 @@ function VocabularyView(props) {
     queueRequest.reload();
     if (reload) reload();
   }
-
   function playWordAudio(word) {
     return new Promise(function resolvePlayback(resolve) {
       let audio = null;
@@ -5363,7 +4903,6 @@ function VocabularyView(props) {
       }
     });
   }
-
   function speakText(text) {
     const content = String(text || '').trim();
     if (!content) return null;
@@ -5389,11 +4928,8 @@ function VocabularyView(props) {
       return speakWithTts();
     });
   }
-
-  // ---- lookup (debounced dictionary search) -----------------------------
   const [searchInput, setSearchInput] = React.useState('');
   const [query, setQuery] = React.useState('');
-
   React.useEffect(function debounceSearch() {
     const trimmed = searchInput.trim();
     if (!trimmed) {
@@ -5403,7 +4939,6 @@ function VocabularyView(props) {
     const timer = window.setTimeout(function applySearch() { setQuery(trimmed); }, 300);
     return function cancelSearch() { window.clearTimeout(timer); };
   }, [searchInput]);
-
   const searchPath = query
     ? `/words/search?q=${encodeURIComponent(query)}&limit=30`
     : null;
@@ -5411,23 +4946,18 @@ function VocabularyView(props) {
   const recentRequest = useAsync(function loadRecentWords() {
     return api.get('/words/list?limit=8');
   }, []);
-
   const [addTarget, setAddTarget] = React.useState(null);
   const [addContext, setAddContext] = React.useState('');
   const [adding, setAdding] = React.useState(false);
   const [aiTarget, setAiTarget] = React.useState(null);
   const [aiLoadingWord, setAiLoadingWord] = React.useState('');
   const aiClock = useNow(1000, Boolean(aiTarget && aiTarget.loading));
-  // Increment when the modal is closed (or a new request starts) so a late
-  // response cannot reopen a modal the user already dismissed.
   const aiRequestSeqRef = React.useRef(0);
   const vocabMountedRef = React.useRef(true);
-
   function openAdd(entry) {
     setAddTarget(entry || {});
     setAddContext('');
   }
-
   function confirmAdd() {
     if (!addTarget || adding) return;
     const word = String(addTarget.word || '');
@@ -5462,7 +4992,6 @@ function VocabularyView(props) {
       })
       .then(function finishAdd() { setAdding(false); });
   }
-
   function requestAiDetail(word, options) {
     const force = Boolean(options && options.force);
     const text = String(word || '').trim();
@@ -5503,7 +5032,6 @@ function VocabularyView(props) {
         setAiTarget({ word: text, detail: null, loading: false, error: describeError(error), cached: false, startedAt });
       });
   }
-
   React.useEffect(function vocabLifecycle() {
     vocabMountedRef.current = true;
     return function vocabCleanup() {
@@ -5511,7 +5039,6 @@ function VocabularyView(props) {
       aiRequestSeqRef.current += 1;
     };
   }, []);
-
   function openAiDetail(word) {
     const text = String(word || '').trim();
     if (!text) return;
@@ -5522,8 +5049,6 @@ function VocabularyView(props) {
     if (aiTarget && aiTarget.word === text && aiTarget.loading) return;
     requestAiDetail(text);
   }
-
-  // ---- wordbook (server paged own words) ---------------------------------
   const [bookQueryInput, setBookQueryInput] = React.useState('');
   const [bookQuery, setBookQuery] = React.useState('');
   const [bookTag, setBookTag] = React.useState('all');
@@ -5532,7 +5057,6 @@ function VocabularyView(props) {
   const [deleteTarget, setDeleteTarget] = React.useState(null);
   const [deleting, setDeleting] = React.useState(false);
   const [resettingWord, setResettingWord] = React.useState('');
-
   React.useEffect(function debounceBookQuery() {
     const trimmed = bookQueryInput.trim();
     if (!trimmed) {
@@ -5546,7 +5070,6 @@ function VocabularyView(props) {
     }, 300);
     return function cancelBookQuery() { window.clearTimeout(timer); };
   }, [bookQueryInput]);
-
   const bookOffset = bookPage * VocabPageSize;
   const bookPath = mode === 'book'
     ? `/words/list?limit=${VocabPageSize}&offset=${bookOffset}`
@@ -5554,14 +5077,12 @@ function VocabularyView(props) {
       + (bookTag !== 'all' ? `&tag=${encodeURIComponent(bookTag)}` : '')
     : null;
   const bookRequest = useApi(bookPath);
-
   const bookData = bookRequest.data;
   const bookTotal = bookData && Number.isFinite(Number(bookData.total)) ? Number(bookData.total) : 0;
   const bookPageCount = Math.max(1, Math.ceil(bookTotal / VocabPageSize));
   React.useEffect(function clampBookPage() {
     if (bookPage > 0 && bookPage >= bookPageCount) setBookPage(bookPageCount - 1);
   }, [bookPage, bookPageCount]);
-
   const bookItems = React.useMemo(function filterBookItems() {
     const items = bookData && Array.isArray(bookData.items) ? bookData.items : [];
     if (bookState === 'all') return items;
@@ -5570,17 +5091,14 @@ function VocabularyView(props) {
       return VocabMatchesFilter(item, bookState, nowMs);
     });
   }, [bookData, bookState]);
-
   function changeBookTag(value) {
     setBookTag(value);
     setBookPage(0);
   }
-
   function changeBookState(value) {
     setBookState(value);
     setBookPage(0);
   }
-
   function clearBookFilters() {
     setBookTag('all');
     setBookState('all');
@@ -5588,7 +5106,6 @@ function VocabularyView(props) {
     setBookQuery('');
     setBookPage(0);
   }
-
   function resetSrs(item) {
     const word = VocabWordOf(item);
     if (!word || resettingWord) return;
@@ -5604,7 +5121,6 @@ function VocabularyView(props) {
       })
       .then(function finishReset() { setResettingWord(''); });
   }
-
   function confirmDelete() {
     if (!deleteTarget || deleting) return;
     const word = VocabWordOf(deleteTarget);
@@ -5626,8 +5142,6 @@ function VocabularyView(props) {
       })
       .then(function finishDelete() { setDeleting(false); });
   }
-
-  // ---- keyboard: Space flips, 1-4 grades --------------------------------
   const anyModalOpen = Boolean(addTarget || aiTarget || deleteTarget);
   React.useEffect(function bindReviewKeys() {
     if (mode !== 'review' || anyModalOpen) return undefined;
@@ -5663,12 +5177,9 @@ function VocabularyView(props) {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [mode, anyModalOpen, currentCard, flipped, grading, flipCard, submitGrade, speakText]);
-
-  // ---- render helpers ----------------------------------------------------
   const modeOptions = VocabModes.map(function toOption(item) {
     return { value: item.value, label: L(item.zh, item.en) };
   });
-
   function renderReviewCard(card) {
     const entry = VocabEntryOf(card) || {};
     const word = VocabWordOf(card);
@@ -5797,7 +5308,6 @@ function VocabularyView(props) {
         : null,
     );
   }
-
   function renderReviewEmpty() {
     const dueHint = stats ? Number(stats.dueNow) || 0 : 0;
     const suggestionCount = Number(
@@ -5805,7 +5315,6 @@ function VocabularyView(props) {
         ? stats.availableNew
         : stats && stats.newCount,
     ) || 0;
-    // 旧版宿主（20:09 重启前）的 stats 没有 availableNew 字段，词库推荐不会下发。
     const suggestionsReady = Boolean(stats && stats.availableNew !== undefined && stats.availableNew !== null);
     return h(Card, { title: L('复习 / 背新词', 'Review / Learn new words') },
       h(Empty, {
@@ -5861,7 +5370,6 @@ function VocabularyView(props) {
         : null,
     );
   }
-
   function renderReviewDone() {
     const todayReviews = stats && stats.today ? Number(stats.today.reviews) || 0 : 0;
     const suggestedLeft = Number(
@@ -5891,7 +5399,6 @@ function VocabularyView(props) {
       ),
     );
   }
-
   function renderReviewSection() {
     if (queueRequest.loading && !queueRequest.data) {
       return h(Loading, { label: L('正在加载复习队列…', 'Loading review queue…'), rows: 3 });
@@ -5903,7 +5410,6 @@ function VocabularyView(props) {
     if (!currentCard) return renderReviewDone();
     return renderReviewCard(currentCard);
   }
-
   function renderLookupResultRow(item, index) {
     const entry = item || {};
     const word = String(entry.word || '');
@@ -5944,7 +5450,6 @@ function VocabularyView(props) {
       ),
     );
   }
-
   function renderSearchResults() {
     if (searchRequest.loading) {
       return h(Loading, { label: L('搜索中…', 'Searching…'), rows: 3 });
@@ -5968,7 +5473,6 @@ function VocabularyView(props) {
       h('div', null, results.map(renderLookupResultRow)),
     );
   }
-
   function renderLookupHome() {
     const dueNow = stats ? Number(stats.dueNow) || 0 : 0;
     const totalWords = stats ? Number(stats.totalWords) || 0 : 0;
@@ -6045,7 +5549,6 @@ function VocabularyView(props) {
       ),
     );
   }
-
   function renderBookList() {
     if (bookRequest.loading && !bookRequest.data) {
       return h(Loading, { label: L('加载生词本…', 'Loading wordbook…'), rows: 4 });
@@ -6130,7 +5633,6 @@ function VocabularyView(props) {
       );
     }));
   }
-
   function renderBookSection() {
     const tagOptions = [
       { value: 'all', label: L('全部', 'All') },
@@ -6192,7 +5694,6 @@ function VocabularyView(props) {
       ),
     );
   }
-
   return h('div', null,
     h('div', {
       style: {
@@ -6245,8 +5746,6 @@ function VocabularyView(props) {
       query ? renderSearchResults() : renderLookupHome(),
     ) : null,
     mode === 'book' ? renderBookSection() : null,
-
-    // ---- add-to-wordbook modal ------------------------------------------
     addTarget
       ? h(Modal, {
         title: L('加入生词本', 'Add to wordbook'),
@@ -6282,8 +5781,6 @@ function VocabularyView(props) {
         ),
       )
       : null,
-
-    // ---- AI word detail modal -------------------------------------------
     aiTarget
       ? h(VocabAiModal, {
         word: aiTarget.word,
@@ -6302,8 +5799,6 @@ function VocabularyView(props) {
         },
       })
       : null,
-
-    // ---- delete confirm modal -------------------------------------------
     deleteTarget
       ? h(Modal, {
         title: L('移出生词本', 'Remove from wordbook'),
@@ -6335,12 +5830,6 @@ function VocabularyView(props) {
 }
 
     // ===== views/20-listening.js =============================================
-// ===== ListeningView：听力训练（列表 → 播放 → 作答 → 逐题解析） =====
-// 本文件会被 scripts/build-client.mjs 拼进 Client 的单一 factory 闭包：
-// 禁止 import/export/JSX/require/第三方库/顶层 await；顶层只允许声明与
-// CSS_CHUNKS.push；其它顶层标识符一律带 Listening 前缀，避免与别的视图撞名。
-// 网络只走 props.api；语音只走 Speech.*；本地偏好只走 readLocal/writeLocal。
-
 CSS_CHUNKS.push(`
 .ec-listening-line {
   border-radius: 8px;
@@ -6403,7 +5892,6 @@ CSS_CHUNKS.push(`
   color: var(--dsw-alias-label-primary, #23252b);
 }
 `);
-
 CSS_CHUNKS.push(`
 .ec-listening-paper-entry {
   border: 1px solid color-mix(in srgb, var(--ec-brand, #4e6bff) 20%, transparent);
@@ -6421,76 +5909,7 @@ CSS_CHUNKS.push(`
 }
 .ec-listening-paper-review:first-child { border-top: 0; }
 `);
-
-// ---------------------------------------------------------------------------
-// Top-level helpers (Listening-prefixed so other view files cannot collide)
-// ---------------------------------------------------------------------------
-
-const ListeningKindMeta = {
-  conversation: { zh: '长对话', en: 'Conversations' },
-  passage: { zh: '听力篇章', en: 'Passages' },
-  lecture: { zh: '讲座', en: 'Lectures' },
-};
-
-const ListeningKindOrder = ['conversation', 'passage', 'lecture'];
-
-const ListeningRateOptions = [
-  { value: 0.85, label: '0.85×' },
-  { value: 1, label: '1×' },
-  { value: 1.15, label: '1.15×' },
-];
-
-function ListeningKindLabel(kind) {
-  const meta = ListeningKindMeta[kind];
-  if (meta) return L(meta.zh, meta.en);
-  return kind ? String(kind) : L('其它', 'Other');
-}
-
-/** Accept the CONTENT-SCHEMA shape, but stay tolerant of strings / missing lines. */
-function ListeningNormalizeScript(script) {
-  if (!Array.isArray(script)) return [];
-  return script
-    .map((line) => {
-      if (!line) return null;
-      if (typeof line === 'string') {
-        const text = line.trim();
-        return text ? { speaker: '', text } : null;
-      }
-      const text = line.text === undefined || line.text === null ? '' : String(line.text).trim();
-      if (!text) return null;
-      return { speaker: line.speaker ? String(line.speaker) : '', text };
-    })
-    .filter(Boolean);
-}
-
-/** Tolerant comparison for dictation answers: case/punctuation/spacing ignored. */
-function ListeningNormalizeDictation(value) {
-  return String(value || '')
-    .toLowerCase()
-    .replace(/[’‘]/g, "'")
-    .replace(/[^a-z0-9' ]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/** practice.listening[id] -> { best, total, attempts, lastAt } | null */
-function ListeningHistoryOf(history, id) {
-  if (!history || typeof history !== 'object' || !id) return null;
-  const record = history[id];
-  if (!record || typeof record !== 'object') return null;
-  const total = Number(record.total) || 0;
-  const best = Number(record.bestCorrect) || 0;
-  const attempts = Number(record.attempts) || 0;
-  if (total <= 0 && attempts <= 0) return null;
-  return { best, total, attempts, lastAt: record.lastAt || '' };
-}
-
-// ---------------------------------------------------------------------------
-// 真题听力（公开题库：202704948-design/astrbot_plugin_cet6）
-// ---------------------------------------------------------------------------
-
 const ListeningRealMediaBase = '/english-coach/api/media/listening/';
-
 const ListeningRealPaperSources = [
   {
     id: 'local',
@@ -6511,33 +5930,23 @@ const ListeningRealPaperSources = [
     audioBase: 'https://raw.githubusercontent.com/202704948-design/astrbot_plugin_cet6/master/CET-6%E5%90%AC%E5%8A%9B/',
   },
 ];
-
 function ListeningRealPaperSource(id) {
   return ListeningRealPaperSources.find((source) => source.id === id) || ListeningRealPaperSources[0];
 }
-
-/** Bank embedded into the client bundle by scripts/build-real-listening.mjs. */
+/** Bank loaded on demand from the Host (`/data/listening-bank`). */
 function ListeningRealEmbeddedBank() {
-  try {
-    if (typeof REAL_LISTENING_BANK === 'object' && REAL_LISTENING_BANK !== null) return REAL_LISTENING_BANK;
-  } catch {
-    // fall through
-  }
-  return null;
+  return RealDataGet('listening');
 }
-
 /** Paper ids of a listening bank (skips metadata keys such as `_meta`). */
 function ListeningRealBankPaperIds(bank) {
   if (!bank || typeof bank !== 'object') return [];
   if (Array.isArray(bank.papers)) return bank.papers.map((paper) => String(paper && paper.id ? paper.id : '')).filter(Boolean);
   return Object.keys(bank).filter((key) => key.charAt(0) !== '_');
 }
-
 function ListeningRealBankPaperCount(bank) {
-  const source = bank || (typeof REAL_LISTENING_BANK === 'object' ? REAL_LISTENING_BANK : null);
+  const source = bank || RealDataGet('listening');
   return ListeningRealBankPaperIds(source).length;
 }
-
 function ListeningRealPaperTitle(paper) {
   const meta = paper && paper.meta ? paper.meta : {};
   const year = Number(meta.year) || 0;
@@ -6546,34 +5955,28 @@ function ListeningRealPaperTitle(paper) {
   if (year && month) return String(year) + ' 年 ' + String(month) + ' 月 · 第 ' + String(setNumber || 1) + ' 套';
   return L('CET-6 听力真题', 'CET-6 listening paper');
 }
-
 function ListeningRealPaperAudioUrl(sourceId, fileName) {
   const source = ListeningRealPaperSource(sourceId);
   const name = String(fileName || '').trim();
   if (!name) return '';
   return source.audioBase + encodeURIComponent(name);
 }
-
 function ListeningRealPaperWeight(questionNumber) {
   return Number(questionNumber) >= 16 ? 14.2 : 7.1;
 }
-
 function ListeningRealPaperOptions(question) {
   const raw = (question && question.options) || {};
   return ['A', 'B', 'C', 'D']
     .map((key) => ({ key, text: raw[key] === undefined || raw[key] === null ? '' : String(raw[key]) }))
     .filter((option) => option.text);
 }
-
 function ListeningRealPaperOrderedQuestions(section) {
   const questions = section && Array.isArray(section.questions) ? section.questions.slice() : [];
   return questions.sort((left, right) => (Number(left.q_num) || 0) - (Number(right.q_num) || 0));
 }
-
 const ListeningRealProgressPrefix = 'real-paper-progress:';
 const ListeningRealProgressMaxAge = 24 * 60 * 60 * 1000;
 const ListeningRealDailyKey = 'daily-real-listening';
-
 function ListeningRealProgressRead(paperId) {
   try {
     const saved = readLocal(ListeningRealProgressPrefix + paperId, null);
@@ -6588,7 +5991,6 @@ function ListeningRealProgressRead(paperId) {
     return null;
   }
 }
-
 function ListeningRealProgressWrite(paperId, answers, startedAt) {
   try {
     writeLocal(ListeningRealProgressPrefix + paperId, {
@@ -6598,18 +6000,14 @@ function ListeningRealProgressWrite(paperId, answers, startedAt) {
       at: Date.now(),
     });
   } catch (error) {
-    // ignore storage errors
   }
 }
-
 function ListeningRealProgressClear(paperId) {
   try {
     writeLocal(ListeningRealProgressPrefix + paperId, null);
   } catch (error) {
-    // ignore storage errors
   }
 }
-
 /** Pick one paper per day (deterministic rotation) and report whether it is done today. */
 function ListeningRealDailyPaper(bank, history) {
   const ids = Object.keys(bank || {}).sort().reverse();
@@ -6628,51 +6026,34 @@ function ListeningRealDailyPaper(bank, history) {
     try {
       writeLocal(ListeningRealDailyKey, { date: today, paperId });
     } catch (error) {
-      // ignore storage errors
     }
   }
   const record = history && history[paperId] ? history[paperId] : null;
   const done = Boolean(record && record.at && ymd(new Date(Number(record.at))) === today);
   return { paperId, done, title: ListeningRealPaperTitle(bank[paperId]) };
 }
-
 /** Past-paper history now lives in the Host state; the client only mirrors it. */
 function ListeningRealHistoryRead() {
   return RealPracticeListeningHistory();
 }
-
 /** Authoritative listening answers (Drhm1224/cet6-all-in-one), falling back to the bank. */
 function ListeningRealAnswerMeta(paperId) {
-  try {
-    if (typeof REAL_LISTENING_ANSWER_MANIFEST === 'undefined' || !REAL_LISTENING_ANSWER_MANIFEST) return null;
-    const papers = REAL_LISTENING_ANSWER_MANIFEST.papers || {};
-    return papers[String(paperId)] || null;
-  } catch {
-    return null;
-  }
+  const manifest = RealDataGet('answers');
+  if (!manifest || !manifest.papers) return null;
+  return manifest.papers[String(paperId)] || null;
 }
-
 function ListeningRealAnswerKey(paperId, paper) {
-  // The merged manifest is authoritative: it prefers answer keys that come from the
-  // very same bank as the shown options and records where the key came from.
   const entry = ListeningRealAnswerMeta(paperId);
   if (entry && entry.answers && Object.keys(entry.answers).length) return entry.answers;
-  const overrides = typeof REAL_LISTENING_ANSWERS !== 'undefined' && REAL_LISTENING_ANSWERS && REAL_LISTENING_ANSWERS.answers
-    ? REAL_LISTENING_ANSWERS.answers
-    : null;
+  const overridePayload = RealDataGet('overrides');
+  const overrides = overridePayload && overridePayload.answers ? overridePayload.answers : null;
   const override = overrides && paperId ? overrides[String(paperId)] : null;
   if (override && typeof override === 'object' && Object.keys(override).length) return override;
   return (paper && paper.answers) || {};
 }
-
 /** One-line summary of how many papers have a verified / disputed answer key. */
 function ListeningRealAnswerSummary() {
-  let manifest = null;
-  try {
-    manifest = typeof REAL_LISTENING_ANSWER_MANIFEST !== 'undefined' ? REAL_LISTENING_ANSWER_MANIFEST : null;
-  } catch {
-    manifest = null;
-  }
+  const manifest = RealDataGet('answers');
   if (!manifest || !manifest.papers) return null;
   const entries = Object.values(manifest.papers).filter(Boolean);
   const disputed = entries.filter((entry) => entry.confidence && entry.confidence !== 'ok').length;
@@ -6684,7 +6065,6 @@ function ListeningRealAnswerSummary() {
         L(` · ${disputed} 套答案存疑（两份公开答案库不一致，成绩仅作参考）`, ` · ${disputed} papers have disputed answers (score is indicative only)`))
       : null);
 }
-
 /** Small provenance badge so the learner knows how trustworthy the key is. */
 function ListeningRealAnswerBadge(paperId) {
   const entry = ListeningRealAnswerMeta(paperId);
@@ -6697,7 +6077,6 @@ function ListeningRealAnswerBadge(paperId) {
   }
   return h(Pill, { tone: 'warn', title: L('题库自带的答案字母损坏，已改用外部答案库', 'The bank answer key is corrupted; an external answer key is used') }, L('答案存疑 · 外部答案库', 'Disputed · external key'));
 }
-
 CSS_CHUNKS.push(`
   .ec-listening-daily-words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .ec-listening-real-error { margin-top: 8px; color: var(--ec-bad); font-size: 12px; line-height: 1.6; }
@@ -6706,37 +6085,11 @@ CSS_CHUNKS.push(`
   .ec-listening-lookup-results { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
   .ec-listening-daily-done { display: inline-flex; align-items: center; gap: 6px; color: var(--ec-ok); font-size: 12.5px; }
 `);
-
-// ---------------------------------------------------------------------------
-// ListeningView
-// ---------------------------------------------------------------------------
-
 function ListeningView(props) {
-  const api = props.api;
   const settings = props.settings || {};
   const reload = props.reload || (() => {});
-
+  const realSummary = props.realSummary || {};
   const mountedRef = React.useRef(true);
-  const sequenceRef = React.useRef(null);
-
-  const [selectedId, setSelectedId] = React.useState(null);
-  const selectedIdRef = React.useRef(null);
-  selectedIdRef.current = selectedId;
-  const submitSeqRef = React.useRef(0);
-  const [kindFilter, setKindFilter] = React.useState('all');
-  const [rate, setRate] = React.useState(() => {
-    const saved = Number(readLocal('listening-rate', 1));
-    return ListeningRateOptions.some((option) => option.value === saved) ? saved : 1;
-  });
-  const [answers, setAnswers] = React.useState({});
-  const [result, setResult] = React.useState(null);
-  const [submitting, setSubmitting] = React.useState(false);
-  const [confirmOpen, setConfirmOpen] = React.useState(false);
-  const [playing, setPlaying] = React.useState(false);
-  const [currentLine, setCurrentLine] = React.useState(0);
-  const [showScript, setShowScript] = React.useState(false);
-  const [showTranslation, setShowTranslation] = React.useState(() => Boolean(settings.showTranslation));
-  const [dictation, setDictation] = React.useState(null);
   const [showStems, setShowStems] = React.useState(() => {
     try {
       return readLocal('listening-show-stems', false) === true;
@@ -6751,19 +6104,6 @@ function ListeningView(props) {
       return next;
     });
   }, []);
-
-  // ----- 整套听力（25 题，按四级/六级听力分值计分） -----
-  const [paper, setPaper] = React.useState(null);
-  const [paperBusy, setPaperBusy] = React.useState(false);
-  const [paperConfirm, setPaperConfirm] = React.useState(false);
-  const [paperPlayingSet, setPaperPlayingSet] = React.useState(null);
-  const [paperLine, setPaperLine] = React.useState(0);
-  const [paperScriptOpen, setPaperScriptOpen] = React.useState({});
-  const paperSequenceRef = React.useRef(null);
-  const paperAutoRef = React.useRef(false);
-  const paperTimer = useTimer(0);
-
-  // ----- 每日一听 / 真题听力 / 查生词 / 跟读 -----
   const [realSource, setRealSource] = React.useState(() => {
     try {
       return ListeningRealPaperSource(readLocal('real-paper-source', 'local')).id;
@@ -6774,846 +6114,51 @@ function ListeningView(props) {
   const [real, setReal] = React.useState(null);
   const [realConfirm, setRealConfirm] = React.useState(null);
   const realClock = useNow(1000, Boolean(real && real.status === 'running'));
-  const [wordLookup, setWordLookup] = React.useState({ input: '', loading: false, results: null, error: null, adding: '' });
-  const wordLookupSeqRef = React.useRef(0);
-  const [shadow, setShadow] = React.useState({ line: 0, recording: false, busy: false, recordUrl: '' });
-  const shadowRecorderRef = React.useRef(null);
-  const shadowUrlRef = React.useRef('');
-
   React.useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (sequenceRef.current) {
-        try {
-          sequenceRef.current.cancel();
-        } catch {
-          // ignore cancellation races
-        }
-        sequenceRef.current = null;
-      }
-      if (paperSequenceRef.current) {
-        try {
-          paperSequenceRef.current.cancel();
-        } catch {
-          // ignore cancellation races
-        }
-        paperSequenceRef.current = null;
-      }
-      if (shadowRecorderRef.current) {
-        try {
-          shadowRecorderRef.current.cancel();
-        } catch {
-          // ignore recorder cancellation races
-        }
-        shadowRecorderRef.current = null;
-      }
-      if (shadowUrlRef.current) {
-        try {
-          URL.revokeObjectURL(shadowUrlRef.current);
-        } catch {
-          // ignore URL races
-        }
-        shadowUrlRef.current = '';
-      }
-      Speech.stopSpeaking();
     };
   }, []);
-
-  const listRequest = useApi('/listening/list', []);
-  const detailPath = selectedId ? `/listening/${encodeURIComponent(selectedId)}` : null;
-  const detailRequest = useApi(detailPath, [selectedId]);
-  const rawDetail = selectedId ? detailRequest.data : null;
-  const detail = rawDetail && String(rawDetail.id) === String(selectedId) ? rawDetail : null;
-
-  const script = React.useMemo(() => ListeningNormalizeScript(detail && detail.script), [detail]);
-  const questions = React.useMemo(
-    () => (detail && Array.isArray(detail.questions) ? detail.questions.filter((question) => question && question.id) : []),
-    [detail],
-  );
-  const totalSeconds = detail ? Math.max(60, (Number(detail.minutes) || 5) * 60) : 0;
-  const timer = useTimer(0);
-  const answeredCount = questions.filter((question) => Boolean(answers[question.id])).length;
-  const speechReady = Speech.supported();
-
-  // 今日一听：当天固定一篇；优先未练过的套题，练完标记完成。
-  const dailyPlan = React.useMemo(() => {
-    const payload = listRequest.data || {};
-    // 生成题已移除：听力页只展示真题（真题数据来自公开题库，不依赖宿主重启）。
-    const allItems = [];
-    const historyMap = payload.history || {};
-    const practiced = {};
-    Object.keys(historyMap).forEach((id) => {
-      const record = historyMap[id];
-      if (record && Number(record.attempts) > 0) practiced[id] = true;
-    });
-    const today = ymd(new Date());
-    let saved = null;
-    try {
-      saved = readLocal('daily-listening', null);
-    } catch {
-      saved = null;
-    }
-    const pool = allItems.filter((item) => item && item.id && ListeningKindOrder.indexOf(item.kind) >= 0);
-    let picked = null;
-    if (saved && saved.date === today && saved.setId) {
-      picked = pool.find((item) => String(item.id) === String(saved.setId)) || null;
-    }
-    if (!picked) {
-      picked = pool.find((item) => !practiced[item.id]) || pool[0] || null;
-      if (picked) {
-        try {
-          writeLocal('daily-listening', { date: today, setId: picked.id });
-        } catch {
-          // ignore storage errors
-        }
-      }
-    }
-    let doneToday = false;
-    try {
-      const done = readLocal('daily-done', null);
-      doneToday = Boolean(done && done.date === today && picked && String(done.setId) === String(picked.id));
-    } catch {
-      doneToday = false;
-    }
-    return { item: picked, doneToday, date: today };
-  }, [listRequest.data]);
-
-  // Reset per-set interaction state when the selected set changes / detail closes.
-  React.useEffect(() => {
-    setAnswers({});
-    setResult(null);
-    setConfirmOpen(false);
-    setCurrentLine(0);
-    setPlaying(false);
-    setDictation(null);
-    if (sequenceRef.current) {
-      try {
-        sequenceRef.current.cancel();
-      } catch {
-        // ignore
-      }
-      sequenceRef.current = null;
-    }
-    Speech.stopSpeaking();
-    return () => {
-      if (sequenceRef.current) {
-        try {
-          sequenceRef.current.cancel();
-        } catch {
-          // ignore
-        }
-        sequenceRef.current = null;
-      }
-      Speech.stopSpeaking();
-    };
-  }, [selectedId]);
-
-  // Start (or restart) the countdown once a set payload is available.
-  React.useEffect(() => {
-    if (!detail) return undefined;
-    const total = Math.max(60, (Number(detail.minutes) || 5) * 60);
-    timer.reset(total);
-    timer.start(total);
-    return () => timer.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detail && detail.id]);
-
-  const stopPlayback = React.useCallback(() => {
-    if (sequenceRef.current) {
-      try {
-        sequenceRef.current.cancel();
-      } catch {
-        // ignore
-      }
-      sequenceRef.current = null;
-    }
-    setPlaying(false);
-  }, []);
-
-  const startPlayback = React.useCallback((fromIndex, rateOverride) => {
-    if (!detail) return;
-    const lines = ListeningNormalizeScript(detail.script);
-    if (lines.length === 0) {
-      toast(L('这组听力还没有原文内容。', 'This set has no script yet.'), 'warn');
-      return;
-    }
-    if (!Speech.supported()) {
-      toast(L('当前浏览器不支持朗读，可直接看原文作答。', 'Speech synthesis is unavailable; read the script instead.'), 'warn');
-      return;
-    }
-    if (sequenceRef.current) {
-      try {
-        sequenceRef.current.cancel();
-      } catch {
-        // ignore
-      }
-      sequenceRef.current = null;
-    }
-    const useRate = Number(rateOverride || rate) || 1;
-    const startAt = clampNumber(Number(fromIndex) || 0, 0, lines.length - 1);
-    const stemLines = questions
-      .filter((question) => question && question.stem)
-      .map((question, index) => ({ speaker: '', text: `Question ${index + 1}. ${String(question.stem)}` }));
-    const playLines = lines.slice(startAt).concat(stemLines);
-    const mainVoice = Speech.pickVoice(settings.ttsVoice);
-    const alternateVoice = Speech.pickAlternateVoice(mainVoice);
-    const voiceMap = {};
-    if (mainVoice) {
-      voiceMap.M = mainVoice.name;
-      voiceMap.W = (alternateVoice || mainVoice).name;
-    }
-    setCurrentLine(startAt);
-    setPlaying(true);
-    const sequence = Speech.speakSequence(playLines, {
-      rate: useRate,
-      pauseMs: 260,
-      voiceName: (mainVoice && mainVoice.name) || '',
-      voiceMap,
-      onLine: (index) => {
-        if (mountedRef.current) setCurrentLine(startAt + index);
-      },
-    });
-    sequenceRef.current = sequence;
-    sequence.done.then(() => {
-      if (sequenceRef.current !== sequence) return;
-      sequenceRef.current = null;
-      if (mountedRef.current) setPlaying(false);
-    });
-  }, [detail, rate, settings.ttsVoice, questions]);
-
-  const changeRate = React.useCallback((value) => {
-    const nextRate = Number(value) || 1;
-    setRate(nextRate);
-    writeLocal('listening-rate', nextRate);
-    if (playing) startPlayback(currentLine, nextRate);
-  }, [playing, currentLine, startPlayback]);
-
-  const openSet = React.useCallback((id) => {
-    setSelectedId(id);
-    setSubmitting(false);
-    setShowScript(false);
-    setShowTranslation(Boolean(settings.showTranslation));
-  }, [settings.showTranslation]);
-
-  const backToList = React.useCallback(() => {
-    setSelectedId(null);
-    setSubmitting(false);
-  }, []);
-
-  const submitAnswers = React.useCallback(async () => {
-    if (!detail || submitting) return;
-    const submitId = String(detail.id);
-    const submitSeq = submitSeqRef.current + 1;
-    submitSeqRef.current = submitSeq;
-    setConfirmOpen(false);
-    setSubmitting(true);
-    timer.stop();
-    const total = Math.max(60, (Number(detail.minutes) || 5) * 60);
-    const seconds = clampNumber(total - timer.seconds, 0, total);
-    try {
-      const data = await api.post('/listening/submit', { id: submitId, answers, seconds });
-      // 提交期间可能已返回列表/切换套题：丢弃旧回包，避免成绩串台。
-      if (!mountedRef.current || String(selectedIdRef.current) !== submitId) return;
-      setResult(data || {});
-      toast(L('已提交，查看逐题解析。', 'Submitted. Review your answers.'), 'success');
-      markDailyDoneIfNeeded(submitId);
-      if (reload) reload();
-      if (listRequest.reload) listRequest.reload();
-    } catch (error) {
-      if (mountedRef.current && String(selectedIdRef.current) === submitId) {
-        toast(describeError(error), 'error');
-        // 提交失败：恢复计时，避免倒计时永久冻结。
-        if (timer.started) timer.start(timer.seconds);
-      }
-    } finally {
-      // 只重置本次请求自己的 submitting，旧请求晚到不得清掉新请求的状态。
-      if (mountedRef.current && submitSeqRef.current === submitSeq) setSubmitting(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detail, submitting, answers, timer.seconds, api]);
-
-  const attemptSubmit = React.useCallback(() => {
-    if (!questions.length) {
-      toast(L('这组听力还没有题目。', 'This set has no questions yet.'), 'warn');
-      return;
-    }
-    const unanswered = questions.length - answeredCount;
-    if (unanswered > 0) {
-      setConfirmOpen(true);
-      return;
-    }
-    submitAnswers();
-  }, [questions.length, answeredCount, submitAnswers]);
-
-  const redoSet = React.useCallback(() => {
-    setAnswers({});
-    setResult(null);
-    setConfirmOpen(false);
-    const total = detail ? Math.max(60, (Number(detail.minutes) || 5) * 60) : 0;
-    timer.reset(total);
-    timer.start(total);
-    toast(L('已清空答案，重新计时。', 'Answers cleared. Timer restarted.'), 'info');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detail]);
-
-  // -------------------------------------------------------------------------
-  // 整套听力（套题模式）
-  // -------------------------------------------------------------------------
-
-  const paperBestOf = () => {
-    try {
-      const saved = readLocal('listening-paper-best', null);
-      return saved && typeof saved === 'object' ? saved : null;
-    } catch {
-      return null;
-    }
-  };
-
-  const paperStopPlayback = React.useCallback(() => {
-    if (paperSequenceRef.current) {
-      try {
-        paperSequenceRef.current.cancel();
-      } catch {
-        // ignore
-      }
-      paperSequenceRef.current = null;
-    }
-    setPaperPlayingSet(null);
-    setPaperLine(0);
-  }, []);
-
-  const paperPlaySet = React.useCallback((set) => {
-    if (!set) return;
-    if (paperPlayingSet === set.id) {
-      paperStopPlayback();
-      return;
-    }
-    paperStopPlayback();
-    if (!Speech.supported()) {
-      toast(L('当前浏览器不支持朗读，可直接点「原文」作答。', 'Speech synthesis is unavailable; use the script instead.'), 'warn');
-      return;
-    }
-    if (!Array.isArray(set.script) || set.script.length === 0) {
-      toast(L('这组听力还没有原文内容。', 'This set has no script yet.'), 'warn');
-      return;
-    }
-    const mainVoice = Speech.pickVoice(settings.ttsVoice);
-    const alternateVoice = Speech.pickAlternateVoice(mainVoice);
-    const voiceMap = {};
-    if (mainVoice) {
-      voiceMap.M = mainVoice.name;
-      voiceMap.W = (alternateVoice || mainVoice).name;
-    }
-    const paperStemLines = (Array.isArray(set.questions) ? set.questions : [])
-      .filter((question) => question && question.stem)
-      .map((question, index) => ({ speaker: '', text: `Question ${index + 1}. ${String(question.stem)}` }));
-    const paperPlayLines = set.script.concat(paperStemLines);
-    setPaperPlayingSet(set.id);
-    setPaperLine(0);
-    const sequence = Speech.speakSequence(paperPlayLines, {
-      rate: Number(rate) || 1,
-      pauseMs: 240,
-      voiceName: (mainVoice && mainVoice.name) || '',
-      voiceMap,
-      onLine: (index) => {
-        if (mountedRef.current) setPaperLine(index);
-      },
-    });
-    paperSequenceRef.current = sequence;
-    sequence.done.then(() => {
-      if (paperSequenceRef.current !== sequence) return;
-      paperSequenceRef.current = null;
-      if (mountedRef.current) setPaperPlayingSet(null);
-    }).catch(() => {
-      if (mountedRef.current) setPaperPlayingSet(null);
-    });
-  }, [paperPlayingSet, rate, settings.ttsVoice, paperStopPlayback]);
-
-  const paperSetAnswer = React.useCallback((setId, questionId, value) => {
-    setPaper((previous) => {
-      if (!previous || previous.status !== 'answering') return previous;
-      const setAnswers = Object.assign({}, previous.answers[setId] || {});
-      setAnswers[questionId] = value;
-      return Object.assign({}, previous, { answers: Object.assign({}, previous.answers, { [setId]: setAnswers }) });
-    });
-  }, []);
-
-  const exitPaper = React.useCallback(() => {
-    paperStopPlayback();
-    paperTimer.reset(0);
-    paperAutoRef.current = false;
-    setPaper(null);
-    setPaperBusy(false);
-    setPaperConfirm(false);
-  }, [paperStopPlayback]);
-
-  const startPaper = React.useCallback(async () => {
-    const payload = listRequest.data || {};
-    const allItems = Array.isArray(payload.items) ? payload.items : [];
-    const candidates = ListeningKindOrder.reduce((acc, kind) => acc.concat(allItems.filter((item) => item && item.id && item.kind === kind)), []);
-    if (candidates.length === 0) {
-      toast(L('听力内容还没准备好，稍后再试。', 'Listening content is not ready yet.'), 'warn');
-      return;
-    }
-    if (paperBusy) return;
-    paperStopPlayback();
-    paperTimer.reset(0);
-    setPaperBusy(true);
-    setPaperConfirm(false);
-    paperAutoRef.current = false;
-    try {
-      const sets = [];
-      for (const item of candidates) {
-        const detailPayload = await api.get(`/listening/${encodeURIComponent(item.id)}`);
-        const setQuestions = detailPayload && Array.isArray(detailPayload.questions)
-          ? detailPayload.questions.filter((question) => question && question.id)
-          : [];
-        sets.push({
-          id: String(detailPayload.id || item.id),
-          title: detailPayload.title || item.title || item.id,
-          kind: detailPayload.kind || item.kind || 'conversation',
-          minutes: Number(detailPayload.minutes) || Number(item.minutes) || 5,
-          script: ListeningNormalizeScript(detailPayload.script),
-          questions: setQuestions,
-        });
-      }
-      const totalQuestions = sets.reduce((sum, set) => sum + set.questions.length, 0);
-      const totalMinutes = sets.reduce((sum, set) => sum + (Number(set.minutes) || 5), 0);
-      const totalSeconds = Math.max(600, totalMinutes * 60);
-      const numbers = {};
-      let cursor = 1;
-      sets.forEach((set) => {
-        numbers[set.id] = cursor;
-        cursor += set.questions.length;
-      });
-      setPaper({
-        status: 'answering',
-        sets,
-        numbers,
-        answers: {},
-        totalQuestions,
-        totalSeconds,
-        startedAt: Date.now(),
-        result: null,
-      });
-      paperTimer.reset(totalSeconds);
-      paperTimer.start(totalSeconds);
-      toast(L(`整套听力开始：共 ${totalQuestions} 题，${Math.round(totalMinutes)} 分钟。`, `Paper started: ${totalQuestions} questions, ${Math.round(totalMinutes)} min.`), 'info');
-    } catch (error) {
-      toast(describeError(error), 'error');
-    } finally {
-      if (mountedRef.current) setPaperBusy(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listRequest.data, paperBusy, api, paperStopPlayback]);
-
-  const submitPaper = React.useCallback(async (options) => {
-    const current = paper;
-    if (!current || current.status !== 'answering' || paperBusy) return;
-    setPaperBusy(true);
-    setPaperConfirm(false);
-    paperStopPlayback();
-    paperTimer.stop();
-    const elapsed = clampNumber(Math.round((Date.now() - current.startedAt) / 1000), 0, current.totalSeconds);
-    const totalMinutes = current.sets.reduce((sum, set) => sum + (Number(set.minutes) || 5), 0) || 1;
-    const responses = {};
-    const errors = [];
-    for (const set of current.sets) {
-      const setAnswers = current.answers[set.id] || {};
-      const answered = Object.keys(setAnswers).filter((key) => Boolean(setAnswers[key])).length;
-      if (answered === 0) continue;
-      const seconds = Math.max(1, Math.round((elapsed * (Number(set.minutes) || 5)) / totalMinutes));
-      try {
-        responses[set.id] = await api.post('/listening/submit', { id: set.id, answers: setAnswers, seconds });
-      } catch (error) {
-        errors.push(error);
-      }
-    }
-    const weightOf = (kind) => (kind === 'lecture' ? 14.2 : 7.1);
-    let correct = 0;
-    let totalQuestions = 0;
-    let weighted = 0;
-    let maxWeighted = 0;
-    const setsWithRows = current.sets.map((set) => {
-      const response = responses[set.id] || {};
-      const details = response && Array.isArray(response.details) ? response.details : [];
-      const detailsById = {};
-      details.forEach((entry) => {
-        if (entry && entry.qid !== undefined && entry.qid !== null) detailsById[String(entry.qid)] = entry;
-      });
-      const setAnswers = current.answers[set.id] || {};
-      const rows = set.questions.map((question) => {
-        const detail = detailsById[String(question.id)] || null;
-        const chosen = setAnswers[question.id] || '';
-        const isCorrect = detail ? Boolean(detail.correct) : false;
-        correct += isCorrect ? 1 : 0;
-        totalQuestions += 1;
-        weighted += isCorrect ? weightOf(set.kind) : 0;
-        maxWeighted += weightOf(set.kind);
-        return { question, chosen, detail, correct: isCorrect };
-      });
-      return Object.assign({}, set, { rows, setCorrect: rows.filter((row) => row.correct).length });
-    });
-    const score = Math.round(weighted * 2) / 2;
-    const maxScore = Math.round(maxWeighted * 2) / 2;
-    const result = {
-      correct,
-      totalQuestions,
-      score,
-      maxScore,
-      elapsedSeconds: elapsed,
-      at: Date.now(),
-      errors: errors.map((error) => describeError(error)),
-    };
-    try {
-      const previousBest = readLocal('listening-paper-best', null);
-      if (!previousBest || !(Number(previousBest.score) >= score)) {
-        writeLocal('listening-paper-best', {
-          score,
-          correct,
-          totalQuestions,
-          at: result.at,
-        });
-      }
-    } catch {
-      // ignore quota / storage errors
-    }
-    setPaper((previous) => {
-      if (!previous || previous.status !== 'answering') return previous;
-      return Object.assign({}, previous, { status: 'submitted', sets: setsWithRows, result });
-    });
-    if (mountedRef.current) {
-      setPaperBusy(false);
-      if (options && options.auto) {
-        toast(L('时间到，已自动交卷。', 'Time is up — paper submitted automatically.'), 'warn');
-      } else {
-        toast(L('已交卷，查看成绩与逐题解析。', 'Submitted. Review your score and answers.'), 'success');
-      }
-      if (reload) reload();
-      if (listRequest.reload) listRequest.reload();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paper, paperBusy, api, paperStopPlayback, reload]);
-
-  React.useEffect(() => {
-    if (!paper || paper.status !== 'answering' || paperBusy) return;
-    if (!paperTimer.started || paperTimer.seconds > 0) return;
-    if (paperAutoRef.current) return;
-    paperAutoRef.current = true;
-    submitPaper({ auto: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paper, paperBusy, paperTimer.seconds, paperTimer.started]);
-
-  const renderPaperResult = () => {
-    const result = paper && paper.result;
-    if (!result) {
-      return h(Empty, {
-        icon: 'info',
-        title: L('没有成绩', 'No result'),
-        desc: L('请返回列表重新开始整套听力。', 'Go back and start a new paper.'),
-      });
-    }
-    const band = result.score >= 200
-      ? { tone: 'ok', label: L('优秀', 'Excellent') }
-      : result.score >= 170
-        ? { tone: 'ok', label: L('良好', 'Good') }
-        : result.score >= 149
-          ? { tone: 'warn', label: L('合格', 'Pass') }
-          : { tone: 'bad', label: L('还需努力', 'Keep going') };
-    const best = paperBestOf();
+  const renderRealEntry = () => {
+    const realBankCount = Number(realSummary.listeningPapers) || ListeningRealBankPaperCount(null);
+    const realDone = Object.keys(ListeningRealHistoryRead()).length;
     return h('div', null,
-      h(Card, null,
-        h('div', { className: 'ec-row-between', style: { gap: 12, flexWrap: 'wrap' } },
-          h('div', null,
-            h('div', { className: 'ec-listening-score ec-mono', style: { color: 'var(--ec-brand)' } },
-              String(result.score)),
-            h('div', { className: 'ec-small ec-muted' },
-              L(`听力得分（满分 ${result.maxScore} 分）`, `Listening score (max ${result.maxScore})`)),
-          ),
-          h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap' } },
-            h(Pill, { tone: band.tone }, band.label),
-            h(Pill, { tone: 'brand' }, `${L('答对', 'Correct')} ${result.correct}/${result.totalQuestions}`),
-            h('span', { className: 'ec-small ec-muted' }, `${L('用时', 'Time')} ${fmtClock(result.elapsedSeconds)}`),
-          ),
-        ),
-        h(ProgressBar, {
-          value: result.score,
-          total: result.maxScore || 248.5,
-          tone: result.score >= 149 ? 'ok' : 'warn',
-          style: { marginTop: 12 },
-        }),
-        h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 8 } },
-          best && Number(best.score) >= 0
-            ? L(`历史最佳 ${best.score}/248.5 分`, `Personal best ${best.score}/248.5`)
-            : L('按 248.5 分制折算：长对话/篇章每题 7.1，讲座每题 14.2。', 'Scaled to 248.5: 7.1 per conversation/passage question, 14.2 per lecture question.')),
-        result.errors && result.errors.length > 0
-          ? h('div', { className: 'ec-tiny', style: { marginTop: 6, color: 'var(--ec-warn)' } },
-            L(`有 ${result.errors.length} 个分项提交失败，未计入得分：${result.errors[0]}`, `${result.errors.length} section(s) failed to submit: ${result.errors[0]}`))
-          : null,
-      ),
-      h(Card, { title: L('分项正确率', 'Section breakdown') },
-        ListeningKindOrder.map((kind) => {
-          const setsOfKind = (paper.sets || []).filter((set) => set.kind === kind);
-          const rows = setsOfKind.reduce((acc, set) => acc.concat(set.rows || []), []);
-          if (rows.length === 0) return null;
-          const correctCount = rows.filter((row) => row.correct).length;
-          const weight = kind === 'lecture' ? 14.2 : 7.1;
-          return h('div', { key: kind, className: 'ec-row-between', style: { padding: '6px 0' } },
-            h('span', { className: 'ec-small' }, ListeningKindLabel(kind)),
-            h('span', { className: 'ec-small ec-mono ec-muted' },
-              `${correctCount}/${rows.length} · ${(correctCount * weight).toFixed(1)} ${L('分', 'pts')}`),
-          );
-        }),
-      ),
-      (paper.sets || []).map((set) => h(Card, {
-        key: set.id,
-        title: `${ListeningKindLabel(set.kind)} · ${set.title}`,
-        subtitle: L(`答对 ${set.setCorrect}/${(set.rows || []).length}`, `${set.setCorrect}/${(set.rows || []).length} correct`),
+      h(SectionHead, {
+        first: true,
+        title: L('真题听力', 'Past CET-6 listening'),
+        desc: L('练习内容只保留历年真题：真实考场音频 + 官方选项，25 题按 248.5 分计。', 'Only past papers: real exam audio + official options, 25 questions, 248.5 pts.'),
+      }),
+      h(Card, {
+        className: 'ec-listening-real-entry',
+        title: L(`真题听力 · 共 ${realBankCount} 套`, `Past CET-6 listening · ${realBankCount} papers`),
+        subtitle: L('公开题库 astrbot_plugin_cet6：真实考场音频 + 官方选项；题库按需从本地 Host 加载。', 'Public astrbot_plugin_cet6 bank: real exam audio + official options, loaded on demand from the local Host.'),
+        right: h(Btn, {
+          variant: 'primary',
+          icon: 'external',
+          disabled: Boolean(real && real.status === 'loading'),
+          onClick: loadRealPapers,
+        }, real && real.status === 'loading' ? L('加载中…', 'Loading…') : L('打开真题听力', 'Open past papers')),
       },
-        (set.rows || []).map((row, index) => h('div', { key: row.question.id, className: 'ec-listening-paper-review' },
-          h('div', { className: 'ec-small', style: { fontWeight: 560, marginBottom: 6, lineHeight: 1.65 } },
-            `${(paper.numbers[set.id] || 1) + index}. ${String(row.question.stem || '')}`),
-          h('div', { className: `ec-small ${row.correct ? '' : 'ec-muted'}` },
-            `${L('你的答案', 'Your answer')}: ${row.chosen || '—'} · ${L('正确答案', 'Correct')}: ${row.detail && row.detail.answer ? row.detail.answer : '—'}`),
-          row.detail && row.detail.explanation
-            ? h('div', { className: 'ec-listening-explanation' }, String(row.detail.explanation))
-            : null,
-        )),
-      )),
-      h('div', { className: 'ec-row', style: { marginTop: 12, gap: 8 } },
-        h(Btn, { variant: 'outline', icon: 'arrow-left', onClick: exitPaper }, L('返回听力列表', 'Back to list')),
-        h(Btn, { variant: 'primary', icon: 'play', onClick: startPaper, disabled: paperBusy }, L('再做一套', 'Try another paper')),
-      ),
-    );
-  };
-
-  const renderPaper = () => {
-    if (!paper) return null;
-    if (paper.status === 'submitted') return renderPaperResult();
-    const answeredTotal = paper.sets.reduce((sum, set) => sum + Object.keys(paper.answers[set.id] || {}).filter((key) => Boolean((paper.answers[set.id] || {})[key])).length, 0);
-    const urgent = paperTimer.seconds <= 300;
-    return h('div', { className: 'ec-listening-paper' },
-      h(Card, { className: 'ec-listening-paper-head' },
-        h('div', { className: 'ec-row-between', style: { gap: 12, flexWrap: 'wrap' } },
-          h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap' } },
-            h(Pill, { tone: urgent ? 'bad' : 'brand' }, h(Icon, { name: 'timer', size: 12 }), fmtClock(paperTimer.seconds)),
-            h(Pill, { tone: 'ok' }, `${answeredTotal}/${paper.totalQuestions} ${L('已答', 'answered')}`),
-            h('span', { className: 'ec-small ec-muted' },
-              L('共 7 段音频；交卷前可自由作答，00:00 自动交卷。', '7 audio sets; auto-submits at 00:00.')),
-          ),
-          h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap' } },
-            h(Btn, {
-              variant: 'ghost',
-              size: 'sm',
-              icon: showStems ? 'eye-off' : 'eye',
-              onClick: toggleStems,
-            }, showStems ? L('隐藏题干', 'Hide questions') : L('显示题干', 'Show questions')),
-            h(Btn, { variant: 'ghost', size: 'sm', icon: 'x', onClick: exitPaper }, L('退出', 'Exit')),
-            h(Btn, {
-              variant: 'primary', size: 'sm', icon: 'check',
-              disabled: paperBusy,
-              onClick: () => setPaperConfirm(true),
-            }, L('交卷', 'Submit')),
-          ),
-        ),
-      ),
-      paper.sets.map((set) => h(Card, {
-        key: set.id,
-        title: `${ListeningKindLabel(set.kind)} · ${set.title}`,
-        subtitle: `${Number(set.minutes) || 0} ${L('分钟', 'min')} · ${set.questions.length} ${L('题', 'questions')}`,
-        right: h('div', { className: 'ec-row', style: { gap: 6, flexWrap: 'wrap' } },
-          h(Btn, {
-            variant: paperPlayingSet === set.id ? 'primary' : 'outline',
+        h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap' } },
+          h('span', { className: 'ec-small ec-muted' }, L('音频线路', 'Audio source')),
+          h(Segmented, {
+            options: ListeningRealPaperSources.map((source) => ({ value: source.id, label: source.label })),
+            value: realSource,
+            onChange: changeRealSource,
             size: 'sm',
-            icon: paperPlayingSet === set.id ? 'pause' : 'play',
-            disabled: !speechReady || set.script.length === 0,
-            onClick: () => paperPlaySet(set),
-          }, paperPlayingSet === set.id ? L('停止', 'Stop') : L('播放', 'Play')),
-          h(Btn, {
-            variant: 'ghost', size: 'sm', icon: paperScriptOpen[set.id] ? 'eye-off' : 'eye',
-            onClick: () => setPaperScriptOpen((previous) => Object.assign({}, previous, { [set.id]: !previous[set.id] })),
-          }, paperScriptOpen[set.id] ? L('隐藏原文', 'Hide script') : L('原文', 'Script')),
-        ),
-      },
-        paperPlayingSet === set.id && set.script[paperLine]
-          ? h('div', { className: 'ec-listening-now' },
-            `${set.script[paperLine].speaker ? `${set.script[paperLine].speaker}: ` : ''}${set.script[paperLine].text}`)
-          : null,
-        paperScriptOpen[set.id]
-          ? h('div', {
-            style: {
-              marginTop: 8,
-              padding: '8px 10px',
-              borderRadius: 8,
-              background: 'var(--dsw-alias-bg-layer-2, #f2f4f7)',
-              fontSize: 12.5,
-              lineHeight: 1.7,
-              color: 'var(--dsw-alias-label-secondary, #5c6370)',
-              maxHeight: 220,
-              overflow: 'auto',
-            },
-          },
-          set.script.map((line, index) => h('div', { key: index },
-            `${line.speaker ? `${line.speaker}: ` : ''}${line.text}`)))
-          : null,
-        set.questions.map((question, index) => h('div', { key: question.id, className: 'ec-listening-paper-q' },
-          h('div', { className: 'ec-small', style: { fontWeight: 560, marginBottom: 8, lineHeight: 1.65 } },
-            `${(paper.numbers[set.id] || 1) + index}. ${showStems && question.stem ? String(question.stem) : L('（问题在音频中朗读）', '(Question read in the audio)')}`),
-          h(QuestionOptions, {
-            options: Array.isArray(question.options) ? question.options : [],
-            value: (paper.answers[set.id] || {})[question.id],
-            onChange: (key) => paperSetAnswer(set.id, question.id, key),
-            disabled: paperBusy,
           }),
-        )),
-      )),
-      paperConfirm
-        ? h(Modal, {
-          title: L('确认交卷？', 'Submit the paper?'),
-          subtitle: L(`还有 ${paper.totalQuestions - answeredTotal} 题未答，未答按错误计分。`, `${paper.totalQuestions - answeredTotal} unanswered questions will be marked wrong.`),
-          onClose: () => setPaperConfirm(false),
-          footer: h('div', { className: 'ec-row', style: { gap: 8 } },
-            h(Btn, { variant: 'outline', onClick: () => setPaperConfirm(false) }, L('继续做题', 'Keep working')),
-            h(Btn, { variant: 'primary', icon: 'check', onClick: () => submitPaper({ auto: false }), disabled: paperBusy },
-              paperBusy ? L('交卷中…', 'Submitting…') : L('确认交卷', 'Submit')),
-          ),
-        },
-        h('div', { className: 'ec-small ec-muted', style: { lineHeight: 1.7 } },
-          L('交卷后会统一出分，并展示每一题的正确答案与中文解析。', 'You will get a score and per-question review after submitting.')))
-        : null,
+          realDone > 0 ? h(Pill, { tone: 'ok' }, L('已做 ', 'Done ') + String(realDone) + ' ' + L('套', 'papers')) : null,
+        ),
+        real && real.error
+          ? h('div', { className: 'ec-listening-real-error' }, L('加载失败：', 'Load failed: ') + String(real.error))
+          : null,
+        h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 6 } },
+          L('说明：题目全部来自历年真题；音频需先运行 node scripts/build-real-listening.mjs 下载到 data/listening-audio（约 123MB），缺失时会回退在线 CDN。', 'All items are past papers; run scripts/build-real-listening.mjs once to store audio locally (~123MB). Missing files fall back to the CDN.')),
+        h('div', { style: { marginTop: 6 } }, ListeningRealAnswerSummary()),
+      ),
     );
   };
-
-  // -------------------------------------------------------------------------
-  // 每日一听 / 真题听力 / 查生词 / 跟读模仿
-  // -------------------------------------------------------------------------
-
-  const markDailyDoneIfNeeded = (setId) => {
-    try {
-      const saved = readLocal('daily-listening', null);
-      if (!saved || !saved.setId || !setId) return;
-      if (String(saved.setId) !== String(setId)) return;
-      writeLocal('daily-done', { date: saved.date, setId: saved.setId });
-    } catch {
-      // ignore storage errors
-    }
-  };
-
-  const searchLookupWord = async () => {
-    const query = String(wordLookup.input || '').trim();
-    if (!query) return;
-    const seq = wordLookupSeqRef.current + 1;
-    wordLookupSeqRef.current = seq;
-    setWordLookup((previous) => Object.assign({}, previous, { loading: true, error: null }));
-    try {
-      const data = await api.get('/words/search?q=' + encodeURIComponent(query) + '&limit=8');
-      if (!mountedRef.current || wordLookupSeqRef.current !== seq) return;
-      setWordLookup((previous) => Object.assign({}, previous, {
-        loading: false,
-        results: Array.isArray(data && data.results) ? data.results : [],
-      }));
-    } catch (error) {
-      if (!mountedRef.current || wordLookupSeqRef.current !== seq) return;
-      setWordLookup((previous) => Object.assign({}, previous, { loading: false, error: describeError(error) }));
-    }
-  };
-
-  const addLookupWord = async (entry) => {
-    const word = entry && entry.word ? String(entry.word) : '';
-    if (!word) return;
-    setWordLookup((previous) => Object.assign({}, previous, { adding: word }));
-    try {
-      await api.post('/words/add', { word, source: 'lookup' });
-      if (!mountedRef.current) return;
-      setWordLookup((previous) => Object.assign({}, previous, {
-        adding: '',
-        results: (previous.results || []).map((item) => (item && item.word === word ? Object.assign({}, item, { inBook: true }) : item)),
-      }));
-      toast(L('已加入生词本，去「词汇」复习。', 'Added to your word notebook.'), 'success');
-      if (reload) reload();
-    } catch (error) {
-      if (!mountedRef.current) return;
-      setWordLookup((previous) => Object.assign({}, previous, { adding: '' }));
-      toast(describeError(error), 'error');
-    }
-  };
-
-  const playShadowLine = () => {
-    const line = script[clampNumber(shadow.line, 0, Math.max(0, script.length - 1))];
-    if (!line) return;
-    if (!speechReady) {
-      toast(L('当前浏览器不支持朗读。', 'Speech synthesis is unavailable.'), 'warn');
-      return;
-    }
-    Speech.stopSpeaking();
-    const voice = Speech.pickVoice(settings.ttsVoice);
-    Speech.speak(line.text, { rate: Number(rate) || 1, voiceName: (voice && voice.name) || '' }).catch(() => {});
-  };
-
-  const shadowNext = (delta) => {
-    Speech.stopSpeaking();
-    setShadow((previous) => Object.assign({}, previous, {
-      line: clampNumber((Number(previous.line) || 0) + delta, 0, Math.max(0, script.length - 1)),
-    }));
-  };
-
-  const startShadowRecord = async () => {
-    if (shadow.recording || shadow.busy) return;
-    if (!Speech.recordingSupported()) {
-      toast(L('当前浏览器不支持录音，可以直接跟读。', 'Recording is unavailable; shadow along without recording.'), 'warn');
-      return;
-    }
-    setShadow((previous) => Object.assign({}, previous, { busy: true }));
-    try {
-      Speech.stopSpeaking();
-      const recorder = await Speech.startRecording();
-      if (!mountedRef.current) return;
-      if (!recorder) {
-        setShadow((previous) => Object.assign({}, previous, { busy: false }));
-        toast(L('无法开始录音，请检查浏览器麦克风权限。', 'Could not start recording. Check microphone permission.'), 'warn');
-        return;
-      }
-      shadowRecorderRef.current = recorder;
-      setShadow((previous) => Object.assign({}, previous, { busy: false, recording: true }));
-    } catch (error) {
-      if (!mountedRef.current) return;
-      setShadow((previous) => Object.assign({}, previous, { busy: false, recording: false }));
-      toast(describeError(error), 'error');
-    }
-  };
-
-  const stopShadowRecord = async () => {
-    const recorder = shadowRecorderRef.current;
-    if (!recorder) return;
-    shadowRecorderRef.current = null;
-    setShadow((previous) => Object.assign({}, previous, { recording: false, busy: true }));
-    try {
-      const blob = await recorder.stop();
-      if (!mountedRef.current) return;
-      if (!blob) {
-        setShadow((previous) => Object.assign({}, previous, { busy: false }));
-        toast(L('没有录到声音。', 'Nothing was recorded.'), 'warn');
-        return;
-      }
-      if (shadowUrlRef.current) {
-        try {
-          URL.revokeObjectURL(shadowUrlRef.current);
-        } catch {
-          // ignore URL races
-        }
-        shadowUrlRef.current = '';
-      }
-      const url = URL.createObjectURL(blob);
-      shadowUrlRef.current = url;
-      setShadow((previous) => Object.assign({}, previous, { busy: false, recordUrl: url }));
-    } catch (error) {
-      if (!mountedRef.current) return;
-      setShadow((previous) => Object.assign({}, previous, { busy: false }));
-      toast(describeError(error), 'error');
-    }
-  };
-
   const changeRealSource = (next, persist) => {
     const source = ListeningRealPaperSource(next);
     setRealSource(source.id);
@@ -7621,25 +6166,22 @@ function ListeningView(props) {
       try {
         writeLocal('real-paper-source', source.id);
       } catch {
-        // ignore storage errors
       }
     }
     setReal((previous) => (previous && previous.bank ? Object.assign({}, previous, { line: source.id, error: null }) : previous));
   };
-
   const loadRealPapers = async () => {
-    const embedded = ListeningRealEmbeddedBank();
-    if (embedded) {
-      if (!mountedRef.current) return;
-      setReal({ status: 'list', line: realSource, bank: embedded, error: null });
-      toast(L('已加载本地真题库（' + String(Object.keys(embedded).length) + ' 套，音频已下载到本地）。', 'Loaded the local paper bank.'), 'success');
-      return;
-    }
     setReal({ status: 'loading', line: realSource, bank: null, error: null });
     try {
-      const response = await fetch(ListeningRealPaperSource(realSource).bank, { cache: 'force-cache' });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const bank = await response.json();
+      let bank = null;
+      if (realSource === 'local') {
+        await Promise.all([RealDataLoad('listening'), RealDataLoad('answers'), RealDataLoad('overrides')]);
+        bank = RealDataGet('listening');
+      } else {
+        const response = await fetch(ListeningRealPaperSource(realSource).bank, { cache: 'force-cache' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        bank = await response.json();
+      }
       if (!bank || typeof bank !== 'object' || Array.isArray(bank) || Object.keys(bank).length === 0) {
         throw new Error(L('题库返回为空', 'Empty paper bank'));
       }
@@ -7652,7 +6194,6 @@ function ListeningView(props) {
       toast(L('真题库加载失败（网络或页面安全策略拦截）。可切换线路重试。', 'Failed to load papers (network or security policy). Try another source.'), 'error');
     }
   };
-
   const realExit = () => {
     const current = real;
     if (current && current.status === 'running') {
@@ -7661,7 +6202,6 @@ function ListeningView(props) {
     setRealConfirm(null);
     setReal(null);
   };
-
   const realStart = (paperId) => {
     const store = real;
     const bank = store && store.bank;
@@ -7676,7 +6216,6 @@ function ListeningView(props) {
       toast(L('已恢复上次未交卷的作答。', 'Resumed your previous answers.'), 'info');
     }
   };
-
   const realAnswer = (questionNumber, letter) => {
     const current = real;
     if (!current || current.status !== 'running') return;
@@ -7685,7 +6224,6 @@ function ListeningView(props) {
     setReal(Object.assign({}, current, { answers }));
     ListeningRealProgressWrite(current.paperId, answers, current.startedAt);
   };
-
   const requestRealSubmit = () => {
     const current = real;
     if (!current || current.status !== 'running') return;
@@ -7706,7 +6244,6 @@ function ListeningView(props) {
     }
     realSubmit();
   };
-
   const realSubmit = () => {
     const current = real;
     if (!current || current.status !== 'running') return;
@@ -7751,116 +6288,6 @@ function ListeningView(props) {
     setReal(Object.assign({}, current, { status: 'result', score, correct, total, elapsed }));
     toast(L('已交卷：真题听力按 248.5 分制出分。', 'Submitted; graded on the 248.5 scale.'), 'success');
   };
-
-  const renderLookupBox = () => {
-    const lookup = wordLookup;
-    const results = Array.isArray(lookup.results) ? lookup.results : [];
-    return h(Card, {
-      title: L('查生词', 'Word lookup'),
-      subtitle: L('做题时遇到生词，查一下并加入生词本。', 'Look up unfamiliar words and add them to your notebook.'),
-    },
-      h('div', { className: 'ec-row', style: { gap: 8 } },
-        h(Input, {
-          value: lookup.input,
-          placeholder: L('输入英文单词，如 abandon', 'Type a word, e.g. abandon'),
-          onChange: (value) => setWordLookup((previous) => Object.assign({}, previous, { input: value })),
-          onKeyDown: (event) => {
-            if (event.key === 'Enter') searchLookupWord();
-          },
-        }),
-        h(Btn, { variant: 'primary', size: 'sm', icon: 'search', disabled: lookup.loading, onClick: searchLookupWord },
-          lookup.loading ? L('查询中…', 'Searching…') : L('查询', 'Search')),
-      ),
-      lookup.error ? h(ErrorNotice, { error: lookup.error, onRetry: searchLookupWord }) : null,
-      results.length > 0
-        ? h('div', { className: 'ec-listening-lookup-results' },
-          results.slice(0, 5).map((entry) => {
-            const inBook = Boolean(entry && (entry.inBook || entry.isInBook));
-            return h('div', { key: String(entry.word || Math.random()), className: 'ec-list-item', style: { alignItems: 'flex-start' } },
-              h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
-                h('div', { className: 'ec-row', style: { gap: 8 } },
-                  h('span', { className: 'ec-h3', style: { margin: 0 } }, String(entry.word || '')),
-                  entry.phonetic ? h('span', { className: 'ec-small ec-muted ec-mono' }, String(entry.phonetic)) : null,
-                ),
-                h('div', { className: 'ec-small ec-muted', style: { marginTop: 4, lineHeight: 1.6 } },
-                  String(entry.translation || entry.definition || '')),
-              ),
-              h(Btn, {
-                variant: inBook ? 'ghost' : 'outline',
-                size: 'sm',
-                icon: inBook ? 'check' : 'plus',
-                disabled: inBook || lookup.adding === entry.word,
-                onClick: () => addLookupWord(entry),
-              }, inBook
-                ? L('已在生词本', 'In notebook')
-                : lookup.adding === entry.word
-                  ? L('加入中…', 'Adding…')
-                  : L('加入生词本', 'Add')),
-            );
-          }))
-        : null,
-      lookup.results && results.length === 0
-        ? h('div', { className: 'ec-small ec-muted', style: { marginTop: 8 } }, L('没有找到匹配单词。', 'No matching word.'))
-        : null,
-      h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 8 } },
-        L('提示：也可以在文章/原文里双击或划词直接查询。', 'Tip: double-click or select a word in the article/script to look it up.')),
-    );
-  };
-
-  const renderShadow = () => {
-    if (!detail) return null;
-    const lines = script;
-    const currentLine = lines[clampNumber(shadow.line, 0, Math.max(0, lines.length - 1))] || null;
-    return h(Card, {
-      title: L('跟读模仿（影子练习）', 'Shadowing practice'),
-      subtitle: L('听原句 → 录音跟读 → 回放对比语音语调。', 'Listen, record yourself, then compare with the original.'),
-      right: h('span', { className: 'ec-small ec-muted ec-mono' },
-        L('第 ', 'line ') + String(Math.min(shadow.line + 1, Math.max(1, lines.length))) + ' / ' + String(lines.length)),
-    },
-      currentLine
-        ? h('div', { className: 'ec-listening-shadow-text' },
-          currentLine.speaker ? h('span', { className: 'ec-mono ec-small ec-muted' }, currentLine.speaker + ': ') : null,
-          currentLine.text)
-        : h('div', { className: 'ec-small ec-muted' }, L('这组听力没有原文，无法跟读。', 'No script available for shadowing.')),
-      h('div', { className: 'ec-row', style: { marginTop: 10, gap: 8, flexWrap: 'wrap' } },
-        h(Btn, { variant: 'outline', size: 'sm', icon: 'volume', disabled: !speechReady, onClick: playShadowLine },
-          L('播放原句', 'Play line')),
-        shadow.recording
-          ? h(Btn, { variant: 'danger', size: 'sm', icon: 'pause', disabled: shadow.busy, onClick: stopShadowRecord },
-            L('停止录音', 'Stop'))
-          : h(Btn, { variant: 'primary', size: 'sm', icon: 'mic', disabled: shadow.busy || !Speech.recordingSupported(), onClick: startShadowRecord },
-            L('录音跟读', 'Record')),
-        h(Btn, { variant: 'ghost', size: 'sm', icon: 'arrow-left', onClick: () => shadowNext(-1) }, L('上一句', 'Prev')),
-        h(Btn, { variant: 'ghost', size: 'sm', icon: 'arrow-right', onClick: () => shadowNext(1) }, L('下一句', 'Next')),
-      ),
-      shadow.recordUrl
-        ? h('div', { style: { marginTop: 10 } },
-          h('div', { className: 'ec-small ec-muted', style: { marginBottom: 6 } }, L('我的跟读回放', 'My recording')),
-          h('audio', { controls: true, src: shadow.recordUrl, style: { width: '100%' } }))
-        : null,
-      !Speech.recordingSupported() && !shadow.recordUrl
-        ? h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 8 } },
-          L('当前浏览器不支持录音；可以先逐句跟读（不录音）。', 'Recording is unavailable; shadow line by line without recording.'))
-        : null,
-    );
-  };
-
-  const renderDailyStatus = () => {
-    if (!detail || !dailyPlan.item || String(dailyPlan.item.id) !== String(detail.id)) return null;
-    return h(Card, {
-      title: L('今日一听', "Today's listening"),
-      subtitle: dailyPlan.doneToday
-        ? L('今天这篇已经完成，明天再来一篇。', 'Done for today — one more tomorrow.')
-        : L('流程：听音频 → 做题 → 核对答案 → 查生词 → 跟读模仿。', 'Listen → answer → check → look up words → shadow.'),
-    },
-      h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap' } },
-        dailyPlan.doneToday
-          ? h(Pill, { tone: 'ok' }, h(Icon, { name: 'check', size: 12 }), L('今日已完成', 'Done today'))
-          : h(Pill, { tone: 'warn' }, L('今日任务', 'Today')),
-        h('span', { className: 'ec-small ec-muted' }, L('提交本篇成绩后自动记为完成。', 'Submitting this set marks today as done.')),
-      ));
-  };
-
   const renderRealList = () => {
     const realBankCount = ListeningRealBankPaperCount((real && real.bank) || null);
     const store = real || {};
@@ -7935,7 +6362,6 @@ function ListeningView(props) {
         })),
     );
   };
-
   const renderRealRunning = () => {
     const store = real || {};
     const paper = store.paper || {};
@@ -8019,7 +6445,6 @@ function ListeningView(props) {
         : null,
     );
   };
-
   const renderRealResult = () => {
     const store = real || {};
     const paper = store.paper || {};
@@ -8092,7 +6517,6 @@ function ListeningView(props) {
       }),
     );
   };
-
   const renderReal = () => {
     if (!real) return null;
     if (real.status === 'loading') {
@@ -8105,668 +6529,10 @@ function ListeningView(props) {
     if (real.status === 'result') return renderRealResult();
     return renderRealList();
   };
-
-  // -------------------------------------------------------------------------
-  // 逐句听写（精听）
-  // -------------------------------------------------------------------------
-
-  const dictationLine = (index) => script[clampNumber(Number(index) || 0, 0, Math.max(0, script.length - 1))] || null;
-
-  const playDictationLine = (index) => {
-    const line = dictationLine(index);
-    if (!line || !speechReady) return;
-    Speech.stopSpeaking();
-    const voice = Speech.pickVoice(settings.ttsVoice);
-    Speech.speak(line.text, { rate: Number(rate) || 1, voiceName: (voice && voice.name) || '' }).catch(() => {});
-  };
-
-  const startDictation = () => {
-    if (script.length === 0) {
-      toast(L('这组听力还没有原文，暂时无法听写。', 'This set has no script for dictation yet.'), 'warn');
-      return;
-    }
-    if (!speechReady) {
-      toast(L('当前浏览器不支持朗读，无法进行听写。', 'Speech synthesis is unavailable; dictation needs TTS.'), 'warn');
-      return;
-    }
-    stopPlayback();
-    setShowScript(false);
-    setDictation({ index: 0, input: '', checked: false, correct: false, revealed: false, results: [], done: false });
-    playDictationLine(0);
-  };
-
-  const exitDictation = () => {
-    Speech.stopSpeaking();
-    setDictation(null);
-  };
-
-  const checkDictation = () => {
-    const current = dictation;
-    if (!current || current.checked || current.revealed) return;
-    const line = dictationLine(current.index);
-    if (!line) return;
-    const expected = ListeningNormalizeDictation(line.text);
-    const typed = ListeningNormalizeDictation(current.input);
-    const correct = typed !== '' && typed === expected;
-    setDictation(Object.assign({}, current, {
-      checked: true,
-      correct,
-      results: current.results.concat({ index: current.index, text: line.text, typed: current.input, correct }),
-    }));
-    toast(correct
-      ? L('这句写对了，继续。', 'Correct — keep going.')
-      : L('没写对，看看原句再继续。', 'Not quite — check the line and continue.'), correct ? 'success' : 'warn');
-  };
-
-  const revealDictation = () => {
-    const current = dictation;
-    if (!current || current.revealed) return;
-    setDictation(Object.assign({}, current, { revealed: true }));
-  };
-
-  const nextDictation = () => {
-    const current = dictation;
-    if (!current) return;
-    if (!current.checked && !current.revealed) {
-      toast(L('先检查或显示答案，再进入下一句。', 'Check your answer or reveal the line first.'), 'warn');
-      return;
-    }
-    if (current.index >= script.length - 1) {
-      Speech.stopSpeaking();
-      setDictation(Object.assign({}, current, { done: true }));
-      return;
-    }
-    const nextIndex = current.index + 1;
-    setDictation(Object.assign({}, current, {
-      index: nextIndex, input: '', checked: false, correct: false, revealed: false,
-    }));
-    playDictationLine(nextIndex);
-  };
-
-  const resetDictation = () => {
-    stopPlayback();
-    setDictation({ index: 0, input: '', checked: false, correct: false, revealed: false, results: [], done: false });
-    playDictationLine(0);
-  };
-
-  // -------------------------------------------------------------------------
-  // List / detail rendering
-  // -------------------------------------------------------------------------
-
-  const renderList = () => {
-    // Only past papers are shown now, so the tab can render immediately instead of
-    // waiting for the legacy /listening/list request (which always returns an empty set).
-    const payload = listRequest.data || {};
-    const allItems = Array.isArray(payload.items) ? payload.items : [];
-    const history = payload.history || {};
-    if (allItems.length === 0) {
-      const realBankCount = ListeningRealBankPaperCount(null);
-      const realDone = Object.keys(ListeningRealHistoryRead()).length;
-      return h('div', null,
-        h(SectionHead, {
-          first: true,
-          title: L('真题听力', 'Past CET-6 listening'),
-          desc: L('练习内容只保留历年真题：真实考场音频 + 官方选项，25 题按 248.5 分计。', 'Only past papers: real exam audio + official options, 25 questions, 248.5 pts.'),
-        }),
-        h(Card, {
-          className: 'ec-listening-real-entry',
-          title: L(`真题听力 · 共 ${realBankCount} 套`, `Past CET-6 listening · ${realBankCount} papers`),
-          subtitle: L('公开题库 astrbot_plugin_cet6：真实考场音频 + 官方选项；音频已下载到本地，无需联网。', 'Public astrbot_plugin_cet6 bank: real exam audio + official options; audio is stored locally.'),
-          right: h(Btn, {
-            variant: 'primary',
-            icon: 'external',
-            disabled: Boolean(real && real.status === 'loading'),
-            onClick: loadRealPapers,
-          }, real && real.status === 'loading' ? L('加载中…', 'Loading…') : L('打开真题听力', 'Open past papers')),
-        },
-          h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap' } },
-            h('span', { className: 'ec-small ec-muted' }, L('音频线路', 'Audio source')),
-            h(Segmented, {
-              options: ListeningRealPaperSources.map((source) => ({ value: source.id, label: source.label })),
-              value: realSource,
-              onChange: changeRealSource,
-              size: 'sm',
-            }),
-            realDone > 0 ? h(Pill, { tone: 'ok' }, L('已做 ', 'Done ') + String(realDone) + ' ' + L('套', 'papers')) : null,
-          ),
-          real && real.error
-            ? h('div', { className: 'ec-listening-real-error' }, L('加载失败：', 'Load failed: ') + String(real.error))
-            : null,
-          h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 6 } },
-            L('说明：题目全部来自历年真题；音频已下载到插件本地（data/listening-audio），默认走本地线路，离线也能听。若本地文件缺失会自动回退在线 CDN。', 'All items are past papers; audio is stored locally (data/listening-audio). Local source works offline; missing files fall back to the CDN.')),
-          ListeningRealAnswerSummary()
-        ),
-      );
-    }
-
-    const visible = kindFilter === 'all' ? allItems : allItems.filter((item) => item.kind === kindFilter);
-    const groups = ListeningKindOrder.map((kind) => ({
-      kind,
-      items: visible.filter((item) => item.kind === kind),
-    }));
-    const otherItems = visible.filter((item) => ListeningKindOrder.indexOf(item.kind) < 0);
-    if (otherItems.length > 0) groups.push({ kind: '__other', items: otherItems });
-    const nonEmptyGroups = groups.filter((group) => group.items.length > 0);
-
-    const paperBest = paperBestOf();
-    const realHistoryCount = Object.keys(ListeningRealHistoryRead()).length;
-    const flatPaperCounts = ListeningKindOrder
-      .map((kind) => {
-        const count = allItems.filter((item) => item && item.kind === kind).reduce((sum, item) => sum + (Number(item.questionCount) || 0), 0);
-        return { kind, count };
-      })
-      .map((entry) => `${ListeningKindLabel(entry.kind)} ${entry.count}`)
-      .join(' + ') + ` · ${L('共', 'total')} ${allItems.filter((item) => item && ListeningKindOrder.indexOf(item.kind) >= 0).reduce((sum, item) => sum + (Number(item.questionCount) || 0), 0)} ${L('题', 'questions')} · ${L('按 248.5 分计', '248.5 pts')}`;
-
-    return h('div', null,
-      h(SectionHead, {
-        first: true,
-        title: L('听力训练', 'Listening practice'),
-        desc: L('逐句播放原文，先听再作答，提交后看逐题解析。', 'Play line by line, answer, then review each question.'),
-        right: h(Segmented, {
-          options: [{ value: 'all', label: L('全部', 'All') }]
-            .concat(ListeningKindOrder.map((kind) => ({ value: kind, label: ListeningKindLabel(kind) }))),
-          value: kindFilter,
-          onChange: setKindFilter,
-          size: 'sm',
-        }),
-      }),
-      h(Card, {
-        className: 'ec-listening-paper-entry',
-        title: L('整套听力 · 25 题（仿真卷）', 'Full listening paper · 25 questions'),
-        subtitle: flatPaperCounts,
-        right: h(Btn, {
-          variant: 'primary',
-          icon: 'play',
-          disabled: listRequest.loading || paperBusy,
-          onClick: startPaper,
-        }, paperBusy ? L('准备中…', 'Preparing…') : L('开始整套听力', 'Start paper')),
-      },
-        h('div', { className: 'ec-small ec-muted', style: { lineHeight: 1.7 } },
-          L('按真实考试节奏一次做完 7 段音频（长对话 8 + 篇章 7 + 讲座 10），每段点「播放」听音频再作答；交卷后统一出分并逐题解析。素材为原创仿真题，非历年真题。',
-            'Work through all 7 audio sets in one timed run, then get one score with per-question review. Original mock material, not past papers.')),
-        paperBest
-          ? h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 6 } },
-            L(`上次成绩：${paperBest.correct}/${paperBest.totalQuestions} 题 · ${paperBest.score}/248.5 分`,
-              `Last paper: ${paperBest.correct}/${paperBest.totalQuestions} · ${paperBest.score}/248.5`))
-          : null,
-      ),
-      h(Card, {
-        className: 'ec-listening-daily',
-        title: L('今日一听', "Today's listening"),
-        subtitle: dailyPlan.item
-          ? ListeningKindLabel(dailyPlan.item.kind) + ' · ' + String(Number(dailyPlan.item.minutes) || 0) + ' ' + L('分钟', 'min') + ' · ' + String(Number(dailyPlan.item.questionCount) || 0) + ' ' + L('题', 'questions')
-          : L('每天一篇：听 → 做题 → 核对 → 查生词 → 跟读', 'One piece a day: listen → answer → check → look up → shadow.'),
-        right: h(Btn, {
-          variant: dailyPlan.doneToday ? 'outline' : 'primary',
-          icon: dailyPlan.doneToday ? 'check' : 'headphones',
-          disabled: !dailyPlan.item,
-          onClick: () => dailyPlan.item && openSet(dailyPlan.item.id),
-        }, dailyPlan.doneToday ? L('今日已完成 ✓', 'Done today ✓') : L('开始今日听力', "Start today's")),
-      },
-        h('div', { className: 'ec-small ec-muted', style: { lineHeight: 1.7 } },
-          dailyPlan.item
-            ? L('今天的任务：' + String(dailyPlan.item.title || dailyPlan.item.id) + '。做完题后可以查生词、再跟读模仿一遍。', 'Today: ' + String(dailyPlan.item.title || dailyPlan.item.id) + '. After answering, look up words and shadow the script.')
-            : L('听力内容准备中…', 'Listening content is loading…')),
-      ),
-      h(Card, {
-        className: 'ec-listening-real-entry',
-        title: L(`真题听力 · 共 ${realBankCount} 套`, `Past CET-6 listening · ${realBankCount} papers`),
-        subtitle: L('接入公开题库 astrbot_plugin_cet6：真实考场音频 + 官方选项，25 题按 248.5 分计。', 'Public astrbot_plugin_cet6 bank: real exam audio + options, 25 questions, 248.5 pts.'),
-        right: h(Btn, {
-          variant: 'outline',
-          icon: 'external',
-          disabled: Boolean(real && real.status === 'loading'),
-          onClick: loadRealPapers,
-        }, real && real.status === 'loading' ? L('加载中…', 'Loading…') : L('打开真题听力', 'Open past papers')),
-      },
-        h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap' } },
-          h('span', { className: 'ec-small ec-muted' }, L('音频线路', 'Audio source')),
-          h(Segmented, {
-            options: ListeningRealPaperSources.map((source) => ({ value: source.id, label: source.label })),
-            value: realSource,
-            onChange: changeRealSource,
-            size: 'sm',
-          }),
-          realHistoryCount > 0 ? h(Pill, { tone: 'ok' }, L('已做 ', 'Done ') + String(realHistoryCount) + ' ' + L('套', 'papers')) : null,
-        ),
-        real && real.error
-          ? h('div', { className: 'ec-listening-real-error' }, L('加载失败：', 'Load failed: ') + String(real.error))
-          : null,
-        h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 6 } },
-          L('说明：音频来自 GitHub 公开仓库（每套约 5MB）；若页面安全策略拦截外部资源，请切换线路或先用「整套听力（仿真卷）」。', 'Audio is hosted on GitHub (~5MB/paper); if the page blocks external media, switch source or use the mock paper.')),
-      ),
-      nonEmptyGroups.length === 0
-        ? h(Empty, {
-          icon: 'headphones',
-          title: L('该分类暂无内容', 'Nothing in this category'),
-          desc: L('内容包尚未生成，稍后刷新再试。', 'The content pack has not been generated yet. Refresh later.'),
-        })
-        : nonEmptyGroups.map((group) => h('div', { key: group.kind },
-          h(DividerLabel, {
-            label: group.kind === '__other' ? L('其它', 'Other') : ListeningKindLabel(group.kind),
-            style: { margin: '14px 0 8px' },
-          }),
-          h('div', { className: 'ec-list' },
-            group.items.map((item) => {
-              const historyInfo = ListeningHistoryOf(history, item.id);
-              const bestPercent = historyInfo && historyInfo.total > 0 ? percentOf(historyInfo.best, historyInfo.total) : 0;
-              const meta = [
-                `${Number(item.minutes) || 0} ${L('分钟', 'min')}`,
-                `${Number(item.questionCount) || 0} ${L('题', 'questions')}`,
-              ];
-              if (historyInfo && historyInfo.attempts > 0) {
-                meta.push(L(`练过 ${historyInfo.attempts} 次`, `${historyInfo.attempts} attempts`));
-              }
-              return h('button', {
-                key: item.id,
-                type: 'button',
-                className: 'ec-list-item',
-                onClick: () => openSet(item.id),
-              },
-                h('span', { style: { flex: '0 0 auto', color: 'var(--dsw-alias-brand-primary, #5b6cff)' } },
-                  h(Icon, { name: 'headphones', size: 18 })),
-                h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
-                  h('div', { className: 'ec-h3', style: { margin: 0 } }, item.title || item.id),
-                  h('div', { className: 'ec-tiny ec-muted' }, meta.join(' · ')),
-                ),
-                historyInfo && historyInfo.total > 0
-                  ? h(Pill, { tone: bestPercent >= 60 ? 'ok' : 'warn' },
-                    h(Icon, { name: 'target', size: 12 }),
-                    `${L('最佳', 'Best')} ${historyInfo.best}/${historyInfo.total}`)
-                  : null,
-                h(Icon, { name: 'chevron-right', size: 15, style: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)' } }),
-              );
-            }),
-          ),
-        )),
-    );
-  };
-
-  const renderPlayer = () => {
-    const current = script[currentLine] || null;
-    return h(Card, {
-      title: L('播放器', 'Player'),
-      right: h(Segmented, { options: ListeningRateOptions, value: rate, onChange: changeRate, size: 'sm' }),
-    },
-      h('div', { className: 'ec-row' },
-        playing
-          ? h(Btn, { variant: 'primary', icon: 'pause', onClick: stopPlayback }, L('停止播放', 'Stop'))
-          : h(Btn, {
-            variant: 'primary',
-            icon: 'play',
-            disabled: !speechReady || script.length === 0,
-            onClick: () => startPlayback(0),
-          }, L('播放全文', 'Play all')),
-        h('span', { className: 'ec-small ec-muted' },
-          playing
-            ? L(`正在播放第 ${currentLine + 1} / ${script.length} 句`, `Playing line ${currentLine + 1} / ${script.length}`)
-            : L(`共 ${script.length} 句`, `${script.length} lines`)),
-      ),
-      !speechReady
-        ? h('div', { style: { marginTop: 8 } },
-          h(Pill, { tone: 'warn' },
-            h(Icon, { name: 'volume-off', size: 12 }),
-            L('浏览器不支持朗读，可直接看原文作答。', 'Speech synthesis is unavailable; read the script instead.')))
-        : null,
-      playing && current
-        ? h('div', { className: 'ec-listening-now' }, `${current.speaker ? `${current.speaker}: ` : ''}${current.text}`)
-        : null,
-      h('div', { className: 'ec-row', style: { marginTop: 10, gap: 18 } },
-        h('div', { className: 'ec-row', style: { gap: 6 } },
-          h(Toggle, { checked: showScript, onChange: () => setShowScript(!showScript) }),
-          h('button', { type: 'button', className: 'ec-linkish ec-small', onClick: () => setShowScript(!showScript) },
-            L('显示原文', 'Show script')),
-        ),
-        detail && detail.translation
-          ? h('div', { className: 'ec-row', style: { gap: 6 } },
-            h(Toggle, { checked: showTranslation, onChange: () => setShowTranslation(!showTranslation) }),
-            h('button', { type: 'button', className: 'ec-linkish ec-small', onClick: () => setShowTranslation(!showTranslation) },
-              L('显示翻译', 'Show translation')),
-          )
-          : null,
-      ),
-    );
-  };
-
-  const renderScript = () => {
-    if (!showScript && !showTranslation) return null;
-    const translation = detail && detail.translation ? String(detail.translation) : '';
-    const translationParagraphs = translation.split(/\n+/).map((line) => line.trim()).filter(Boolean);
-    return h(Card, null,
-      showScript
-        ? h('div', null,
-          h('div', { className: 'ec-h3' },
-            L('听力原文', 'Script'),
-            h('span', { className: 'ec-tiny ec-faint', style: { marginLeft: 8, fontWeight: 400 } },
-              L('点击任意句可从该句开始播放', 'Click a line to play from there'))),
-          h('div', { style: { marginTop: 6 } },
-            script.map((line, index) => h('div', {
-              key: index,
-              className: 'ec-script-line ec-listening-line',
-              'data-active': playing && index === currentLine ? 'true' : 'false',
-              role: speechReady ? 'button' : undefined,
-              tabIndex: speechReady ? 0 : undefined,
-              onClick: speechReady ? () => startPlayback(index) : undefined,
-              onKeyDown: speechReady ? (event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  startPlayback(index);
-                }
-              } : undefined,
-              title: speechReady ? L('从这里开始播放', 'Play from here') : undefined,
-            },
-              h('span', { className: 'ec-speaker' }, line.speaker || ''),
-              h('div', { className: 'ec-script-text' }, line.text),
-            )),
-          ))
-        : null,
-      showTranslation && translationParagraphs.length > 0
-        ? h('div', { className: showScript ? 'ec-listening-translation' : '' },
-          h('div', { className: 'ec-h3', style: { marginBottom: 6 } }, L('参考译文', 'Translation')),
-          translationParagraphs.map((paragraph, index) => h('p', {
-            key: index,
-            className: 'ec-small ec-muted',
-            style: { margin: '0 0 6px', lineHeight: 1.7 },
-          }, paragraph)))
-        : null,
-    );
-  };
-
-  const renderResultDetails = () => {
-    const details = result && Array.isArray(result.details) ? result.details : [];
-    if (details.length === 0) {
-      return h(Empty, {
-        icon: 'check',
-        title: L('已提交', 'Submitted'),
-        desc: L('没有返回逐题信息，可以点"重做"再练一次。', 'No per-question details were returned. Try the set again.'),
-      });
-    }
-    return h('div', null,
-      h('div', { className: 'ec-h2', style: { marginBottom: 10 } }, L('逐题解析', 'Question review')),
-      details.map((item, index) => {
-        const question = questions.find((candidate) => candidate.id === item.qid) || null;
-        return h(Card, {
-          key: item.qid || index,
-          title: L(`第 ${index + 1} 题`, `Question ${index + 1}`),
-          right: h(Pill, { tone: item.correct ? 'ok' : 'bad' },
-            item.correct ? L('正确', 'Correct') : L('错误', 'Wrong')),
-        },
-          question && question.stem
-            ? h('div', { className: 'ec-small', style: { fontWeight: 540, marginBottom: 8, lineHeight: 1.65 } },
-              String(question.stem))
-            : null,
-          h(QuestionOptions, {
-            options: question && Array.isArray(question.options) ? question.options : [],
-            value: item.your,
-            revealed: true,
-            answer: item.answer,
-            disabled: true,
-          }),
-          h('div', { className: 'ec-small', style: { marginTop: 8 } },
-            h('span', { className: 'ec-muted' }, L('你的答案：', 'Your answer: ')),
-            h('span', { className: 'ec-mono' }, item.your ? String(item.your) : '—'),
-            h('span', { className: 'ec-faint', style: { margin: '0 6px' } }, '·'),
-            h('span', { className: 'ec-muted' }, L('正确答案：', 'Answer: ')),
-            h('span', { className: 'ec-mono' }, item.answer ? String(item.answer) : '—'),
-          ),
-          item.explanation
-            ? h('div', { className: 'ec-listening-explanation' }, String(item.explanation))
-            : null,
-        );
-      }),
-    );
-  };
-
-  const renderDictation = () => {
-    if (!dictation) {
-      return h(Card, {
-        title: L('逐句听写', 'Line dictation'),
-        subtitle: L('精听训练：播一句、写一句，再核对原文。', 'Intensive listening: play one line, type it, then check the script.'),
-        right: h(Btn, {
-          variant: 'outline', size: 'sm', icon: 'pen',
-          disabled: script.length === 0 || !speechReady,
-          onClick: startDictation,
-        }, L('开始听写', 'Start dictation')),
-      },
-        h('div', { className: 'ec-small ec-muted' },
-          !speechReady
-            ? L('当前浏览器不支持朗读，听写不可用。', 'TTS unavailable — dictation is disabled.')
-            : L(`共 ${script.length} 句；写错会显示原句，可反复重听。`, `${script.length} lines; wrong answers reveal the script, replay anytime.`)),
-      );
-    }
-    const totalLines = script.length;
-    const correctCount = dictation.results.filter((item) => item.correct).length;
-    if (dictation.done) {
-      return h(Card, { title: L('听写完成', 'Dictation finished') },
-        h('div', { className: 'ec-row', style: { gap: 14, alignItems: 'baseline' } },
-          h('div', {
-            className: 'ec-listening-score ec-mono',
-            style: { color: correctCount >= totalLines * 0.6 ? 'var(--ec-ok)' : 'var(--ec-bad)' },
-          }, `${correctCount}/${dictation.results.length}`),
-          h('span', { className: 'ec-small ec-muted' }, L('句子写对数量', 'Lines correct')),
-        ),
-        h('div', { className: 'ec-row', style: { marginTop: 10 } },
-          h(Btn, { variant: 'primary', size: 'sm', icon: 'rotate', onClick: resetDictation }, L('再听一遍', 'Restart')),
-          h(Btn, { variant: 'outline', size: 'sm', onClick: exitDictation }, L('结束听写', 'Finish')),
-        ),
-      );
-    }
-    const line = dictationLine(dictation.index);
-    const checked = dictation.checked || dictation.revealed;
-    return h(Card, {
-      title: L('逐句听写', 'Line dictation'),
-      right: h('div', { className: 'ec-row', style: { gap: 8 } },
-        h(Pill, { className: 'ec-mono' }, `${dictation.index + 1} / ${totalLines}`),
-        h(Pill, { tone: 'ok' }, `${L('正确', 'Correct')} ${correctCount}`),
-        h(Btn, { variant: 'ghost', size: 'sm', icon: 'x', title: L('退出听写', 'Exit dictation'), onClick: exitDictation }),
-      ),
-    },
-      h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap' } },
-        h(Btn, { variant: 'primary', size: 'sm', icon: 'volume', onClick: () => playDictationLine(dictation.index) }, L('播放本句', 'Play line')),
-        h(Btn, { variant: 'outline', size: 'sm', icon: 'eye', onClick: revealDictation, disabled: dictation.revealed }, L('显示答案', 'Show answer')),
-        h(Btn, {
-          variant: 'outline', size: 'sm', icon: 'check',
-          onClick: checkDictation,
-          disabled: checked || dictation.input.trim() === '',
-        }, L('检查', 'Check')),
-        h(Btn, {
-          variant: 'outline', size: 'sm', icon: 'arrow-right',
-          onClick: nextDictation,
-          disabled: !checked,
-        }, dictation.index >= totalLines - 1 ? L('完成', 'Finish') : L('下一句', 'Next')),
-      ),
-      h(Textarea, {
-        value: dictation.input,
-        rows: 2,
-        placeholder: L('写下你听到的英文…', 'Type the English you hear…'),
-        disabled: checked,
-        onChange: (value) => setDictation((current) => (current ? Object.assign({}, current, { input: value }) : current)),
-        style: { marginTop: 10 },
-      }),
-      dictation.revealed && line
-        ? h('div', { className: 'ec-dictation-answer' },
-          h('div', { className: 'ec-small ec-muted' }, L('原句', 'Original line')),
-          h('div', { className: 'ec-dictation-text' }, line.text))
-        : null,
-      dictation.checked && line
-        ? h('div', { className: `ec-dictation-answer ${dictation.correct ? 'ec-dictation-ok' : 'ec-dictation-bad'}` },
-          h('div', { className: 'ec-small ec-muted' }, dictation.correct ? L('写对了 ✓', 'Correct ✓') : L('参考原句', 'Original line')),
-          h('div', { className: 'ec-dictation-text' }, line.text))
-        : null,
-    );
-  };
-
-  const renderQuestions = () => {
-    if (result) return renderResultDetails();
-    if (questions.length === 0) {
-      return h(Empty, {
-        icon: 'list',
-        title: L('暂无题目', 'No questions'),
-        desc: L('这组听力还没有配置题目。', 'This set has no questions yet.'),
-      });
-    }
-    return h('div', null,
-      h('div', { className: 'ec-row-between', style: { marginBottom: 10 } },
-        h('div', { className: 'ec-h2' }, L('作答', 'Answer')),
-        h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap' } },
-          h('span', { className: 'ec-small ec-muted ec-mono' }, `${answeredCount}/${questions.length}`),
-          h(Btn, {
-            variant: 'ghost',
-            size: 'sm',
-            icon: showStems ? 'eye-off' : 'eye',
-            onClick: toggleStems,
-            title: L('考试模式默认隐藏题干；题干会在音频末尾朗读。', 'Exam mode hides question text; it is read aloud after the audio.'),
-          }, showStems ? L('隐藏题干', 'Hide questions') : L('显示题干', 'Show questions')),
-        ),
-      ),
-      !showStems
-        ? h('div', { className: 'ec-tiny ec-muted', style: { marginBottom: 8 } },
-          L('考试模式：题干不显示，会在音频末尾朗读（点「显示题干」可查看文本）。', 'Exam mode: question text is hidden and read aloud after the audio.'))
-        : null,
-      questions.map((question, index) => h(Card, {
-        key: question.id || index,
-        title: L(`第 ${index + 1} 题`, `Question ${index + 1}`),
-      },
-        h('div', { className: 'ec-small', style: { fontWeight: 540, marginBottom: 8, lineHeight: 1.65 } },
-          showStems && question.stem
-            ? String(question.stem)
-            : L('（问题在音频中朗读）', '(Question read in the audio)')),
-        h(QuestionOptions, {
-          options: Array.isArray(question.options) ? question.options : [],
-          value: answers[question.id],
-          onChange: (key) => setAnswers((previous) => ({ ...previous, [question.id]: key })),
-        }),
-      )),
-      h('div', { className: 'ec-row-between', style: { marginTop: 12 } },
-        h('span', { className: 'ec-small ec-muted' },
-          L(`还有 ${questions.length - answeredCount} 题未答`, `${questions.length - answeredCount} unanswered`)),
-        h(Btn, { variant: 'primary', icon: 'check', onClick: attemptSubmit, disabled: submitting },
-          submitting ? L('提交中…', 'Submitting…') : L('提交答案', 'Submit answers')),
-      ),
-    );
-  };
-
-  const renderScoreCard = () => {
-    const correct = Number(result.correct) || 0;
-    const total = Number(result.total) || questions.length || 0;
-    const percent = Math.round(percentOf(correct, total));
-    const good = percent >= 60;
-    const elapsed = Math.max(0, totalSeconds - timer.seconds);
-    return h(Card, null,
-      h('div', { className: 'ec-row-between' },
-        h('div', { className: 'ec-row', style: { gap: 14, alignItems: 'baseline' } },
-          h('div', {
-            className: 'ec-listening-score ec-mono',
-            style: { color: good ? 'var(--ec-ok)' : 'var(--ec-bad)' },
-          }, `${correct}/${total}`),
-          h(Pill, { tone: good ? 'ok' : 'bad' },
-            L(`正确率 ${percent}%`, `Accuracy ${percent}%`)),
-          h('span', { className: 'ec-small ec-muted' }, `${L('用时', 'Time')} ${fmtClock(elapsed)}`),
-        ),
-        h('div', { className: 'ec-row' },
-          h(Btn, {
-            variant: 'outline',
-            size: 'sm',
-            icon: 'volume',
-            disabled: !speechReady || script.length === 0,
-            onClick: () => startPlayback(0),
-          }, L('再听一遍', 'Listen again')),
-          h(Btn, { variant: 'outline', size: 'sm', icon: 'rotate', onClick: redoSet }, L('重做', 'Redo')),
-        ),
-      ),
-      h(ProgressBar, { value: correct, total: total > 0 ? total : 1, tone: good ? 'ok' : 'bad', style: { marginTop: 10 } }),
-      h('div', { className: 'ec-row', style: { marginTop: 10, gap: 12 } },
-        h('button', { type: 'button', className: 'ec-linkish ec-small', onClick: () => setShowScript(!showScript) },
-          showScript ? L('隐藏原文', 'Hide script') : L('查看原文', 'Show script')),
-        detail && detail.translation
-          ? h('button', { type: 'button', className: 'ec-linkish ec-small', onClick: () => setShowTranslation(!showTranslation) },
-            showTranslation ? L('隐藏译文', 'Hide translation') : L('查看译文', 'Show translation'))
-          : null,
-      ),
-    );
-  };
-
-  const renderConfirmModal = () => h(Modal, {
-    title: L('还有题目未作答', 'Unanswered questions'),
-    onClose: () => setConfirmOpen(false),
-    footer: [
-      h(Btn, { key: 'cancel', variant: 'outline', onClick: () => setConfirmOpen(false) }, L('返回补答', 'Keep answering')),
-      h(Btn, { key: 'ok', variant: 'primary', disabled: submitting, onClick: submitAnswers },
-        L('仍然提交', 'Submit anyway')),
-    ],
-  },
-    h('div', { className: 'ec-small', style: { lineHeight: 1.7 } },
-      L(
-        `还有 ${questions.length - answeredCount} 题未作答，未答题目将按错误计分。确定要提交吗？`,
-        `${questions.length - answeredCount} question(s) are unanswered and will be marked wrong. Submit anyway?`,
-      )),
-  );
-
-  const renderDetail = () => {
-    const backRow = h('div', { className: 'ec-row', style: { marginBottom: 10 } },
-      h(Btn, { variant: 'ghost', size: 'sm', icon: 'arrow-left', onClick: backToList }, L('返回列表', 'Back')),
-    );
-    // 首帧 detail 尚未到达、loading 尚未置 true 时也显示加载中，避免闪一下「未找到」。
-    const detailPending = selectedId && !detail && !detailRequest.error
-      && String(rawDetail && rawDetail.id) !== String(selectedId);
-    if ((!detail && detailRequest.loading) || detailPending) {
-      return h('div', null, backRow, h(Loading, { label: L('正在加载听力材料…', 'Loading set…'), rows: 3 }));
-    }
-    if (detailRequest.error) {
-      return h('div', null, backRow, h(ErrorNotice, { error: detailRequest.error, onRetry: detailRequest.reload }));
-    }
-    if (!detail) {
-      return h('div', null, backRow, h(Empty, {
-        icon: 'headphones',
-        title: L('未找到这组听力', 'Set not found'),
-        desc: L('它可能已被移除，返回列表重新选择。', 'It may have been removed. Go back and pick another set.'),
-        action: h(Btn, { variant: 'outline', onClick: backToList }, L('返回列表', 'Back')),
-      }));
-    }
-
-    const minutes = Number(detail.minutes) || 0;
-    return h('div', null,
-      h('div', { className: 'ec-row-between', style: { marginBottom: 8 } },
-        h(Btn, { variant: 'ghost', size: 'sm', icon: 'arrow-left', onClick: backToList }, L('返回列表', 'Back')),
-        h('div', { className: 'ec-row', style: { gap: 8 } },
-          h(Pill, {
-            className: 'ec-mono',
-            tone: detail && timer.seconds <= 60 ? 'bad' : undefined,
-            title: L('剩余时间', 'Time left'),
-          },
-            h(Icon, { name: 'timer', size: 12 }),
-            fmtClock(timer.seconds)),
-          h(Pill, { tone: 'brand' }, ListeningKindLabel(detail.kind)),
-          !speechReady
-            ? h(Pill, { tone: 'warn' }, h(Icon, { name: 'volume-off', size: 12 }), L('不支持朗读', 'No TTS'))
-            : null,
-        ),
-      ),
-      h('div', { className: 'ec-h2', style: { margin: '0 0 2px', fontSize: 18 } }, detail.title || detail.id),
-      h('div', { className: 'ec-small ec-muted', style: { marginBottom: 12 } },
-        `${ListeningKindLabel(detail.kind)} · ${L('建议', 'Suggested')} ${minutes} ${L('分钟', 'min')} · ${questions.length} ${L('题', 'questions')}`),
-      result ? renderScoreCard() : null,
-      h('div', { className: 'ec-split ec-split-2', style: { marginTop: result ? 12 : 0 } },
-        h('div', null, renderPlayer(), renderDailyStatus(), renderDictation(), renderShadow(), renderScript()),
-        h('div', null, renderQuestions(), renderLookupBox()),
-      ),
-      confirmOpen ? renderConfirmModal() : null,
-    );
-  };
-
-  if (real && real.status && real.status !== 'idle') return renderReal();
-  if (paper) return renderPaper();
-  return selectedId ? renderDetail() : renderList();
+  return real ? renderReal() : renderRealEntry();
 }
 
     // ===== views/30-reading.js ===============================================
-// ===== ReadingView：CET-6 阅读三题型（仔细阅读 / 选词填空 / 长篇匹配） =====
-// 本文件由 scripts/build-client.mjs 拼进 Client 的单一 factory 闭包：
-// 禁止 import/export/JSX/require/第三方库/顶层 await；顶层只允许声明与
-// CSS_CHUNKS.push；其它顶层标识符一律带 Reading 前缀，避免与别的视图撞名。
-// 网络只走 props.api；计时与分数只走共享 hooks；不直接使用 document/window。
-
 CSS_CHUNKS.push(`
 .ec-reading-card {
   transition: border-color .15s, box-shadow .15s, transform .15s;
@@ -9038,11 +6804,6 @@ CSS_CHUNKS.push(`
   .ec-reading-article-text { font-size: 13.5px; line-height: 1.9; }
 }
 `);
-
-// ---------------------------------------------------------------------------
-// Kind metadata + pure helpers (all Reading-prefixed, shared by the view)
-// ---------------------------------------------------------------------------
-
 const ReadingKindOrder = ['careful', 'cloze', 'matching'];
 const ReadingKindLabels = {
   careful: ['仔细阅读', 'Careful reading'],
@@ -9054,206 +6815,49 @@ const ReadingKindDescs = {
   cloze: ['3 篇短文 · 每篇 10 空 · 从 A–O 词库选词 · 建议 8 分钟', '3 passages × 10 blanks · choose from word bank A–O · about 8 minutes'],
   matching: ['2 篇长文 · 10 条陈述匹配段落 A–J · 建议 15 分钟', '2 long passages · match 10 statements to paragraphs A–J · about 15 minutes'],
 };
-
-function ReadingKindLabel(kind) {
-  const pair = ReadingKindLabels[kind] || ReadingKindLabels.careful;
-  return L(pair[0], pair[1]);
-}
-
-function ReadingNormalizeKind(value) {
-  return ReadingKindOrder.indexOf(value) >= 0 ? value : 'careful';
-}
-
-function ReadingKindDesc(kind) {
-  const pair = ReadingKindDescs[kind] || ReadingKindDescs.careful;
-  return L(pair[0], pair[1]);
-}
-
-function ReadingKindOfItem(item) {
-  return ReadingNormalizeKind(item && item.kind);
-}
-
-function ReadingIsAnswered(value) {
-  return value !== undefined && value !== null && String(value).trim() !== '';
-}
-
-function ReadingHistoryOf(history, id) {
-  const source = history && typeof history === 'object' ? history : {};
-  const entry = source[id];
-  if (!entry || typeof entry !== 'object') return null;
-  const attempts = Number(entry.attempts) || 0;
-  const total = Number(entry.total) || 0;
-  const bestCorrect = Number(entry.bestCorrect) || 0;
-  return {
-    attempts,
-    total,
-    bestCorrect,
-    lastAt: typeof entry.lastAt === 'string' ? entry.lastAt : '',
-    lastSeconds: Number(entry.lastSeconds) || 0,
-  };
-}
-
-/** Suggested countdown length in seconds (at least half a minute). */
-function ReadingSecondsOf(passage) {
-  if (!passage) return 0;
-  const minutes = Number(passage.minutes);
-  return Math.max(60, Math.round((Number.isFinite(minutes) && minutes > 0 ? minutes : 10) * 60));
-}
-
-/** Flatten a passage into [{qid, index, answer, explanation}] for grading. */
-function ReadingQuestionsOf(passage, kind) {
-  if (!passage) return [];
-  if (kind === 'cloze') {
-    return (passage.blanks || [])
-      .slice()
-      .sort((a, b) => (Number(a.n) || 0) - (Number(b.n) || 0))
-      .map((blank, index) => ({
-        qid: String(blank.n),
-        index,
-        answer: blank.answer,
-        explanation: blank.explanation,
-      }));
-  }
-  if (kind === 'matching') {
-    return (passage.statements || [])
-      .slice()
-      .sort((a, b) => (Number(a.n) || 0) - (Number(b.n) || 0))
-      .map((statement, index) => ({
-        qid: String(statement.n),
-        index,
-        answer: statement.answer,
-        explanation: statement.explanation,
-      }));
-  }
-  return (passage.questions || []).map((question, index) => ({
-    qid: String(question.id),
-    index,
-    answer: question.answer,
-    explanation: question.explanation,
-  }));
-}
-
-/** Grade locally from the passage (GET /reading/:id includes answer/explanation). */
-function ReadingLocalResult(passage, kind, answers) {
-  const value = answers && typeof answers === 'object' ? answers : {};
-  const details = ReadingQuestionsOf(passage, kind).map((entry) => {
-    const raw = value[entry.qid];
-    const your = ReadingIsAnswered(raw) ? raw : '';
-    const expected = entry.answer === undefined || entry.answer === null ? '' : entry.answer;
-    return {
-      qid: entry.qid,
-      correct: your !== '' && String(your) === String(expected),
-      your,
-      answer: expected,
-      explanation: entry.explanation,
-    };
-  });
-  const correctCount = details.filter((detail) => detail.correct).length;
-  return {
-    correct: correctCount,
-    total: details.length,
-    score: percentOf(correctCount, details.length),
-    details,
-  };
-}
-
-/** Prefer the host result, but fall back to (or narrow to) the local grading. */
-function ReadingDisplayResult(apiPayload, local, focusQids) {
-  const focus = Array.isArray(focusQids) && focusQids.length ? focusQids.map((qid) => String(qid)) : null;
-  if (focus) {
-    const set = new Set(focus);
-    const details = local.details.filter((detail) => set.has(String(detail.qid)));
-    const correctCount = details.filter((detail) => detail.correct).length;
-    return {
-      correct: correctCount,
-      total: details.length,
-      score: percentOf(correctCount, details.length),
-      details,
-      record: apiPayload && apiPayload.record ? apiPayload.record : null,
-    };
-  }
-  if (!apiPayload || typeof apiPayload !== 'object') return local;
-  const rawDetails = Array.isArray(apiPayload.details) ? apiPayload.details : null;
-  const details = rawDetails && rawDetails.length ? rawDetails : local.details;
-  const correctCount = Number.isFinite(Number(apiPayload.correct))
-    ? Number(apiPayload.correct)
-    : details.filter((detail) => detail.correct).length;
-  const total = Number.isFinite(Number(apiPayload.total)) ? Number(apiPayload.total) : details.length;
-  return {
-    correct: correctCount,
-    total,
-    score: apiPayload.score,
-    details,
-    record: apiPayload.record || null,
-  };
-}
-
-function ReadingElapsedSeconds(totalSeconds, secondsLeft) {
-  const total = Math.max(0, Number(totalSeconds) || 0);
-  const left = Math.max(0, Number(secondsLeft) || 0);
-  return Math.max(0, Math.min(total, total - left));
-}
-
-// ---------------------------------------------------------------------------
-// ReadingView
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// Real exam reading (真题阅读) — bundled offline data, graded on the client
-// ---------------------------------------------------------------------------
-
 const ReadingRealKindOrder = ['cloze', 'matching', 'careful'];
 const ReadingRealKindMeta = {
   cloze: { zh: '选词填空', en: 'Word bank', weight: 3.55, targetSeconds: 480 },
   matching: { zh: '长篇匹配', en: 'Matching', weight: 7.1, targetSeconds: 600 },
   careful: { zh: '仔细阅读', en: 'Careful reading', weight: 14.2, targetSeconds: 540 },
 };
-
-const ReadingRealSections = (() => {
+/** Real reading sections from the on-demand Host payload (empty until loaded). */
+function ReadingRealSections() {
   const out = [];
-  const data = typeof REAL_READING_DATA !== 'undefined' && REAL_READING_DATA ? REAL_READING_DATA : null;
+  const data = RealDataGet('reading');
   if (!data || !Array.isArray(data.papers)) return out;
   data.papers.forEach((paper) => {
     (paper.sections || []).forEach((section) => { out.push({ section, paper }); });
   });
   return out;
-})();
-
+}
 function ReadingRealKindLabel(kind) {
   const meta = ReadingRealKindMeta[kind];
   return meta ? L(meta.zh, meta.en) : String(kind || '');
 }
-
 function ReadingRealWeight(kind) {
   const meta = ReadingRealKindMeta[kind];
   return meta ? meta.weight : 3.55;
 }
-
 /** Suggested reading time for one exam section (CET-6 reading total ≈ 40 min). */
 function ReadingRealTargetSeconds(kind) {
   const meta = ReadingRealKindMeta[kind];
   return meta && meta.targetSeconds ? meta.targetSeconds : 540;
 }
-
 function ReadingRealQuestionCount(section) {
   if (!section) return 0;
   if (section.kind === 'cloze') return Array.isArray(section.qnums) ? section.qnums.length : 10;
   if (section.kind === 'matching') return Array.isArray(section.statements) ? section.statements.length : 10;
   return Array.isArray(section.questions) ? section.questions.length : 5;
 }
-
 function ReadingRealMaxScore(section) {
   return roundHalf(ReadingRealWeight(section && section.kind) * ReadingRealQuestionCount(section));
 }
-
 function ReadingRealHistoryRead() {
   return RealPracticeReadingHistory();
 }
-
 const ReadingRealProgressPrefix = 'real-reading-progress:';
 const ReadingRealProgressMaxAge = 24 * 60 * 60 * 1000;
-
 function ReadingRealProgressRead(sectionId) {
   try {
     const saved = readLocal(ReadingRealProgressPrefix + sectionId, null);
@@ -9269,7 +6873,6 @@ function ReadingRealProgressRead(sectionId) {
     return null;
   }
 }
-
 function ReadingRealProgressWrite(sectionId, answers, startedAt) {
   try {
     if (!sectionId) return;
@@ -9278,41 +6881,30 @@ function ReadingRealProgressWrite(sectionId, answers, startedAt) {
       startedAt: Number(startedAt) || Date.now(),
     });
   } catch (error) {
-    // best-effort only
   }
 }
-
 function ReadingRealProgressClear(sectionId) {
   try {
     if (sectionId) writeLocal(ReadingRealProgressPrefix + sectionId, null);
   } catch (error) {
-    // best-effort only
   }
 }
-
 function ReadingRealSectionLabel(item) {
   if (!item || !item.section) return '';
   const base = ReadingRealKindLabel(item.section.kind);
   if (item.section.kind !== 'careful') return base;
   return `${base} · Passage ${item.section.passageNo || 1}`;
 }
-
 function ReadingRealScoreText(score) {
   const value = Number(score) || 0;
   return value % 1 === 0 ? String(value) : value.toFixed(1);
 }
-
-const ReadingRealSectionIndex = (() => {
-  const index = {};
-  ReadingRealSections.forEach((entry) => { index[entry.section.id] = entry; });
-  return index;
-})();
-
-
+function ReadingRealEntry(sectionId) {
+  return ReadingRealSections().find((entry) => entry.section.id === sectionId) || null;
+}
 function ReadingRealReadMap() {
   return RealPracticeReadMap();
 }
-
 function ReadingRealReadMark(sectionId, seconds) {
   const map = ReadingRealReadMap();
   map[sectionId] = Date.now();
@@ -9321,11 +6913,9 @@ function ReadingRealReadMark(sectionId, seconds) {
     .catch(function ignoreSaveError() {});
   return map;
 }
-
 function ReadingRealStudyWordsRead(sectionId) {
   return RealPracticeStudyWords(sectionId);
 }
-
 function ReadingRealStudyWordsWrite(sectionId, words) {
   const known = RealPracticeStudyWords(sectionId);
   const add = Object.keys(words || {}).filter(function isNew(word) { return !known[word]; });
@@ -9333,11 +6923,9 @@ function ReadingRealStudyWordsWrite(sectionId, words) {
   RealPracticeSaveIntensive({ id: sectionId, words: add, seconds: 0 })
     .catch(function ignoreSaveError() {});
 }
-
 const ReadingRealAiPrefix = 'real-reading-ai:';
 const ReadingRealAiChunkChars = 2200;
 const ReadingRealAiMaxAge = 30 * 24 * 60 * 60 * 1000;
-
 function ReadingRealAiRead(sectionId) {
   try {
     const raw = readLocal(ReadingRealAiPrefix + sectionId, null);
@@ -9349,15 +6937,12 @@ function ReadingRealAiRead(sectionId) {
     return null;
   }
 }
-
 function ReadingRealAiWrite(sectionId, payload) {
   try {
     writeLocal(ReadingRealAiPrefix + sectionId, payload);
   } catch (error) {
-    // ignore storage errors (quota etc.)
   }
 }
-
 function ReadingRealAiChunks(input) {
   const source = String(input || '').trim();
   if (!source) return [];
@@ -9396,7 +6981,6 @@ function ReadingRealAiChunks(input) {
   });
   return chunks;
 }
-
 function ReadingRealAiMerge(results) {
   const translation = [];
   const points = [];
@@ -9430,7 +7014,6 @@ function ReadingRealAiMerge(results) {
   });
   return { translation, points, keyWords: wordList };
 }
-
 CSS_CHUNKS.push(`
 .ec-reading-ai-translation {
   white-space: pre-wrap; font-size: 13.5px; line-height: 1.9;
@@ -9456,7 +7039,6 @@ CSS_CHUNKS.push(`
 .ec-reading-ai-loading { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .ec-reading-ai-card .ec-card { border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 22%, transparent); }
 `);
-
 function ReadingRealArticleText(section) {
   if (!section) return '';
   if (section.kind === 'cloze') {
@@ -9469,7 +7051,6 @@ function ReadingRealArticleText(section) {
   }
   return String(section.passage || '');
 }
-
 function ReadingRealPlan(history) {
   const now = Date.now();
   const today = ymd(new Date());
@@ -9477,7 +7058,7 @@ function ReadingRealPlan(history) {
   const doneToday = { cloze: false, matching: false, careful: false };
   const lastAt = { cloze: 0, matching: 0, careful: 0 };
   Object.keys(history || {}).forEach((id) => {
-    const entry = ReadingRealSectionIndex[id];
+    const entry = ReadingRealEntry(id);
     if (!entry) return;
     const record = history[id] || {};
     const at = Number(record.lastAt) || 0;
@@ -9485,7 +7066,7 @@ function ReadingRealPlan(history) {
     if (at && fmtDate(at, false) === today) doneToday[entry.section.kind] = true;
   });
   const pick = (kind) => {
-    const all = ReadingRealSections.filter((entry) => entry.section.kind === kind);
+    const all = ReadingRealSections().filter((entry) => entry.section.kind === kind);
     if (!all.length) return null;
     const fresh = all.filter((entry) => !history[entry.section.id]);
     if (fresh.length) return fresh[0];
@@ -9498,7 +7079,6 @@ function ReadingRealPlan(history) {
     cloze: { kind: 'cloze', doneToday: doneToday.cloze, item: pick('cloze') },
   };
 }
-
 CSS_CHUNKS.push(`
 .ec-reading-plan { display: grid; gap: 8px; }
 .ec-reading-plan-row {
@@ -9515,7 +7095,6 @@ CSS_CHUNKS.push(`
 .ec-reading-word-item:first-child { border-top: 0; }
 .ec-reading-cloze-bank { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 `);
-
 CSS_CHUNKS.push(`
 .ec-reading-real-entry {
   border: 1px solid color-mix(in srgb, var(--ec-brand, #4e6bff) 20%, transparent);
@@ -9554,98 +7133,28 @@ CSS_CHUNKS.push(`
   margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
 }
 `);
-
 function ReadingView(props) {
   const api = props.api;
-
-  // ---- state -------------------------------------------------------------
-  const [kind, setKind] = React.useState(() => ReadingNormalizeKind(readLocal('reading-kind', 'careful')));
-  const [selected, setSelected] = React.useState(null);
-  const [answers, setAnswers] = React.useState({});
-  const [flags, setFlags] = React.useState({});
-  const [activeBlank, setActiveBlank] = React.useState(1);
-  const [result, setResult] = React.useState(null);
-  const [submitting, setSubmitting] = React.useState(false);
-  const [confirmSubmit, setConfirmSubmit] = React.useState(null);
-  const [showTranslation, setShowTranslation] = React.useState(false);
-  const [showWrongOnly, setShowWrongOnly] = React.useState(false);
-  const [focusQids, setFocusQids] = React.useState(null);
+  const toast = props.toast;
+  const reload = props.reload;
+  const realSummary = props.realSummary || {};
   const [real, setReal] = React.useState(null);
   const [realHistory, setRealHistory] = React.useState(ReadingRealHistoryRead);
   const [realStudyWords, setRealStudyWords] = React.useState({});
   const [realAi, setRealAi] = React.useState(null);
   const [realConfirm, setRealConfirm] = React.useState(false);
-
-  const timer = useTimer(0);
   const realNow = useNow(1000, Boolean(real && real.status === 'running'));
   const realAiNow = useNow(1000, Boolean(realAi && realAi.status === 'loading'));
-  const questionRefs = React.useRef([]);
-  const blankRefs = React.useRef({});
-
-  const selectedId = selected ? selected.id : null;
-  const selectedIdRef = React.useRef(null);
-  selectedIdRef.current = selectedId;
-  const submitSeqRef = React.useRef(0);
-
-  // ---- data --------------------------------------------------------------
-  const listRequest = useApi('/reading/list', []);
-  const detailRequest = useApi(
-    selectedId ? `/reading/${encodeURIComponent(selectedId)}` : null,
-    [selectedId],
-    { initial: null },
-  );
-
-  const rawPassage = detailRequest.data;
-  const passage = rawPassage && (!selectedId || rawPassage.id === selectedId) ? rawPassage : null;
-  const kindOfPassage = selected ? ReadingKindOfItem(selected) : kind;
-
-  const items = (listRequest.data && listRequest.data.items) || [];
-  const history = (listRequest.data && listRequest.data.history) || {};
-  const kindItems = items.filter((item) => ReadingKindOfItem(item) === kind);
-
-  const questions = (passage && passage.questions) || [];
-  const blanks = (passage && kindOfPassage === 'cloze' && Array.isArray(passage.blanks)
-    ? passage.blanks.slice().sort((a, b) => (Number(a.n) || 0) - (Number(b.n) || 0))
-    : []);
-  const wordBank = passage && kindOfPassage === 'cloze' && Array.isArray(passage.wordBank) ? passage.wordBank : [];
-  const paragraphs = passage && kindOfPassage === 'matching' && Array.isArray(passage.paragraphs) ? passage.paragraphs : [];
-  const statements = (passage && kindOfPassage === 'matching' && Array.isArray(passage.statements)
-    ? passage.statements.slice().sort((a, b) => (Number(a.n) || 0) - (Number(b.n) || 0))
-    : []);
-
-  const wordMap = {};
-  wordBank.forEach((entry) => {
-    if (entry && entry.key !== undefined) wordMap[String(entry.key)] = entry.word || '';
-  });
-
-  const passageEntries = ReadingQuestionsOf(passage, kindOfPassage);
-  const entryMap = {};
-  passageEntries.forEach((entry) => { entryMap[String(entry.qid)] = entry; });
-
-  const allQids = passageEntries.map((entry) => String(entry.qid));
-  const focusSet = focusQids && focusQids.length ? new Set(focusQids.map((qid) => String(qid))) : null;
-  const visibleQids = allQids.filter((qid) => !focusSet || focusSet.has(String(qid)));
-  const answeredCount = visibleQids.filter((qid) => ReadingIsAnswered(answers[qid])).length;
-  const flaggedCount = visibleQids.filter((qid) => Boolean(flags[qid])).length;
-
-  const resultMap = {};
-  if (result && Array.isArray(result.details)) {
-    result.details.forEach((detail) => {
-      if (detail && detail.qid !== undefined) resultMap[String(detail.qid)] = detail;
-    });
-  }
-  const wrongCount = result && Array.isArray(result.details)
-    ? result.details.filter((detail) => !detail.correct).length
-    : 0;
-
-  const totalSeconds = ReadingSecondsOf(passage);
-  const elapsedSeconds = ReadingElapsedSeconds(totalSeconds, timer.seconds);
-  const historyInfo = selected ? ReadingHistoryOf(history, selected.id) : null;
-
-  // Real-exam reading timer: wall-clock count-up from the attempt start (also
-  // restored from an unfinished draft), compared with the suggested time.
+  const [realDataRev, setRealDataRev] = React.useState(0);
+  React.useEffect(function loadRealReadingData() {
+    if (RealDataGet('reading')) return undefined;
+    let alive = true;
+    RealDataLoad('reading').then(function loaded() { if (alive) setRealDataRev((value) => value + 1); }).catch(function ignore() {});
+    return function cleanup() { alive = false; };
+  }, []);
+  void realDataRev;
   const realRunningEntry = real && real.sectionId
-    ? ReadingRealSections.find((entry) => entry.section.id === real.sectionId)
+    ? ReadingRealSections().find((entry) => entry.section.id === real.sectionId)
     : null;
   const realTargetSeconds = realRunningEntry ? ReadingRealTargetSeconds(realRunningEntry.section.kind) : 540;
   const realStartedAt = real && real.startedAt ? Number(real.startedAt) : 0;
@@ -9653,926 +7162,22 @@ function ReadingView(props) {
   const realElapsedSeconds = real && real.status === 'running' && realStartedAt > 0
     ? Math.max(0, Math.round((realNowMs - realStartedAt) / 1000))
     : (real && real.result && Number(real.result.seconds) > 0 ? Math.round(Number(real.result.seconds)) : 0);
-
-  // ---- lifecycle ---------------------------------------------------------
-  React.useEffect(() => {
-    if (!passage) return undefined;
-    const seconds = ReadingSecondsOf(passage);
-    timer.reset(seconds);
-    timer.start(seconds);
-    setAnswers({});
-    setFlags({});
-    setResult(null);
-    setFocusQids(null);
-    setShowWrongOnly(false);
-    setShowTranslation(false);
-    setConfirmSubmit(null);
-    setActiveBlank(1);
-    return () => timer.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [passage]);
-
-  // ---- small actions -----------------------------------------------------
-  function handleKindChange(next) {
-    const value = ReadingNormalizeKind(next);
-    setKind(value);
-    writeLocal('reading-kind', value);
-  }
-
-  function openItem(item) {
-    if (!item) return;
-    const nextKind = ReadingKindOfItem(item);
-    setKind(nextKind);
-    writeLocal('reading-kind', nextKind);
-    setSelected(item);
-    setAnswers({});
-    setFlags({});
-    setResult(null);
-    setFocusQids(null);
-    setShowWrongOnly(false);
-    setShowTranslation(false);
-    setConfirmSubmit(null);
-    setActiveBlank(1);
-    setSubmitting(false);
-  }
-
-  function backToList() {
-    timer.stop();
-    setSubmitting(false);
-    setSelected(null);
-    setAnswers({});
-    setFlags({});
-    setResult(null);
-    setFocusQids(null);
-    setShowWrongOnly(false);
-    setShowTranslation(false);
-    setConfirmSubmit(null);
-    setActiveBlank(1);
-  }
-
-  function setAnswer(qid, value) {
-    const key = String(qid);
-    setAnswers((previous) => {
-      const next = { ...previous };
-      if (!ReadingIsAnswered(value)) delete next[key];
-      else next[key] = value;
-      return next;
-    });
-  }
-
-  function clearAnswer(qid) {
-    const key = String(qid);
-    setAnswers((previous) => {
-      if (!ReadingIsAnswered(previous[key])) return previous;
-      const next = { ...previous };
-      delete next[key];
-      return next;
-    });
-  }
-
-  function clearAllAnswers() {
-    setAnswers({});
-    if (kindOfPassage === 'cloze') setActiveBlank(1);
-  }
-
-  function toggleFlag(qid) {
-    const key = String(qid);
-    setFlags((previous) => {
-      const next = { ...previous };
-      if (next[key]) delete next[key];
-      else next[key] = true;
-      return next;
-    });
-  }
-
-  function jumpTo(index) {
-    const node = questionRefs.current[index];
-    if (node && typeof node.scrollIntoView === 'function') {
-      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }
-
-  function handleBlankClick(n) {
-    const qid = String(n);
-    if (result) {
-      const detail = resultMap[qid];
-      if (detail && detail.explanation) toast(String(detail.explanation), 'info');
-      return;
-    }
-    if (activeBlank === n && ReadingIsAnswered(answers[qid])) {
-      clearAnswer(qid);
-      return;
-    }
-    setActiveBlank(n);
-    const node = blankRefs.current[n];
-    if (node && typeof node.scrollIntoView === 'function') {
-      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }
-
-  function pickWord(key) {
-    if (result) return;
-    const n = Number(activeBlank) || 1;
-    const qid = String(n);
-    if (String(answers[qid]) === String(key)) {
-      clearAnswer(qid);
-      return;
-    }
-    const next = { ...answers };
-    Object.keys(next).forEach((otherQid) => {
-      if (String(next[otherQid]) === String(key)) delete next[otherQid];
-    });
-    next[qid] = key;
-    setAnswers(next);
-    const order = blanks.map((blank) => Number(blank.n)).filter((value) => Number.isFinite(value));
-    const index = order.indexOf(n);
-    for (let step = 1; step <= order.length; step += 1) {
-      const candidate = order[(index + step) % order.length];
-      if (!ReadingIsAnswered(next[String(candidate)])) {
-        setActiveBlank(candidate);
-        break;
-      }
-    }
-  }
-
-  function toggleTimer() {
-    if (!passage) return;
-    if (timer.running) {
-      timer.stop();
-      return;
-    }
-    if (timer.seconds <= 0) {
-      timer.reset(totalSeconds);
-      timer.start(totalSeconds);
-      return;
-    }
-    timer.start();
-  }
-
-  function handleRetry() {
-    timer.reset(totalSeconds);
-    timer.start(totalSeconds);
-    setAnswers({});
-    setFlags({});
-    setResult(null);
-    setFocusQids(null);
-    setShowWrongOnly(false);
-    setConfirmSubmit(null);
-    setActiveBlank(1);
-  }
-
-  function handleWrongOnlyPractice() {
-    if (!result || !Array.isArray(result.details)) return;
-    const wrong = result.details
-      .filter((detail) => !detail.correct && detail.qid !== undefined)
-      .map((detail) => String(detail.qid));
-    if (!wrong.length) return;
-    timer.reset(totalSeconds);
-    timer.start(totalSeconds);
-    setAnswers({});
-    setFlags({});
-    setResult(null);
-    setFocusQids(wrong);
-    setShowWrongOnly(false);
-    setConfirmSubmit(null);
-    setActiveBlank(1);
-    toast(L(`开始错题重练（${wrong.length} 题）`, `Wrong-only practice (${wrong.length} questions)`), 'info');
-  }
-
-  function handleSubmit() {
-    if (!passage || submitting || result) return;
-    const unanswered = visibleQids.filter((qid) => !ReadingIsAnswered(answers[qid])).length;
-    if (unanswered > 0) {
-      setConfirmSubmit({ count: unanswered });
-      return;
-    }
-    submitAnswers();
-  }
-
-  async function submitAnswers() {
-    if (!passage || submitting) return;
-    const submitId = String(passage.id);
-    const submitSeq = submitSeqRef.current + 1;
-    submitSeqRef.current = submitSeq;
-    setConfirmSubmit(null);
-    setSubmitting(true);
-    const submitted = {};
-    visibleQids.forEach((qid) => {
-      if (ReadingIsAnswered(answers[qid])) submitted[qid] = answers[qid];
-    });
-    const seconds = elapsedSeconds;
-    const local = ReadingLocalResult(passage, kindOfPassage, submitted);
-    let payload = null;
-    let fromLocal = false;
-    let submitError = null;
+  async function openRealList() {
     try {
-      try {
-        payload = await api.post('/reading/submit', {
-          id: passage.id,
-          answers: submitted,
-          seconds,
-        });
-      } catch (error) {
-        fromLocal = true;
-        submitError = error;
-      }
-      // 提交期间可能已返回列表或切换文章：丢弃旧回包，避免成绩串台/冻结新计时器。
-      if (String(selectedIdRef.current) !== submitId) return;
-      if (submitError) {
-        toast(`${describeError(submitError)} · ${L('本次使用本地判分', 'graded locally this time')}`, 'warn');
-      }
-      const display = ReadingDisplayResult(payload, local, focusQids);
-      timer.stop();
-      setResult({ ...display, seconds, fromLocal });
-      setShowWrongOnly(false);
-      if (typeof props.reload === 'function') props.reload();
-      listRequest.reload();
-      if (!fromLocal) {
-        toast(
-          focusSet
-            ? L('错题重练已提交', 'Wrong-only practice submitted')
-            : L('已提交，成绩已记录', 'Submitted — score saved'),
-          'success',
-        );
-      }
-    } finally {
-      // 只重置本次请求自己的 submitting，旧请求晚到不得清掉新请求的状态。
-      if (submitSeqRef.current === submitSeq) setSubmitting(false);
+      await RealDataLoad('reading');
+    } catch (error) {
+      toast(describeError(error), 'error');
+      return;
     }
-  }
-
-  // ---- shared label rendering -------------------------------------------
-  function answerText(value) {
-    if (!ReadingIsAnswered(value)) return L('未作答', '—');
-    const raw = String(value);
-    if (kindOfPassage === 'cloze' && wordMap[raw]) return `${raw} · ${wordMap[raw]}`;
-    return raw;
-  }
-
-  function questionLabel(qid) {
-    const key = String(qid);
-    const entry = entryMap[key];
-    if (kindOfPassage === 'careful') return entry && entry.index !== undefined ? `Q${entry.index + 1}` : key;
-    if (kindOfPassage === 'cloze') return L(`空 ${key}`, `Blank ${key}`);
-    return L(`第 ${key} 题`, `Q${key}`);
-  }
-
-  function renderFlagButton(qid) {
-    const key = String(qid);
-    return h('button', {
-      type: 'button',
-      className: 'ec-reading-flag',
-      'data-active': flags[key] ? 'true' : 'false',
-      title: flags[key] ? L('取消标记', 'Remove flag') : L('标记本题，稍后回看', 'Flag this question for review'),
-      'aria-label': flags[key] ? L('取消标记', 'Remove flag') : L('标记本题', 'Flag question'),
-      onClick: () => toggleFlag(key),
-    }, h(Icon, { name: 'star', size: 14 }));
-  }
-
-  // ---- list view ---------------------------------------------------------
-  function renderListItem(item) {
-    const itemKind = ReadingKindOfItem(item);
-    const itemHistory = ReadingHistoryOf(history, item.id);
-    const best = itemHistory && itemHistory.total > 0 ? `${itemHistory.bestCorrect}/${itemHistory.total}` : '';
-    return h('div', {
-      key: item.id,
-      role: 'button',
-      tabIndex: 0,
-      className: 'ec-card ec-reading-card',
-      onClick: () => openItem(item),
-      onKeyDown: (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          openItem(item);
-        }
-      },
-    },
-      h('div', { className: 'ec-row-between', style: { alignItems: 'flex-start', gap: 10 } },
-        h('div', { style: { minWidth: 0, flex: '1 1 auto' } },
-          h('div', { className: 'ec-h3', style: { marginBottom: 7, lineHeight: 1.45 } }, item.title || L('未命名文章', 'Untitled passage')),
-          h('div', { className: 'ec-row', style: { gap: 6 } },
-            h(Pill, { tone: 'brand' }, ReadingKindLabel(itemKind)),
-            h('span', { className: 'ec-tiny ec-muted' }, `${Number(item.wordCount) || 0} ${L('词', 'words')}`),
-            h('span', { className: 'ec-tiny ec-muted' }, `${Number(item.minutes) || 0} ${L('分钟', 'min')}`),
-            h('span', { className: 'ec-tiny ec-muted' }, `${Number(item.questionCount) || 0} ${L('题', 'questions')}`),
-          ),
-        ),
-        h(Icon, { name: 'arrow-right', size: 16, style: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)', marginTop: 4, flex: '0 0 auto' } }),
-      ),
-      h('div', {
-        className: 'ec-row-between',
-        style: {
-          marginTop: 10,
-          paddingTop: 8,
-          borderTop: '1px dashed var(--dsw-alias-border-l1, #e5e8ec)',
-          gap: 6,
-        },
-      },
-        h('span', { className: 'ec-tiny ec-faint' },
-          itemHistory
-            ? `${L('已练', 'Practiced')} ${itemHistory.attempts} ${L('次', '×')}${best ? ` · ${L('最佳', 'best')} ${best}` : ''}`
-            : L('尚未练习', 'Not practiced yet')),
-        itemHistory && itemHistory.lastAt
-          ? h('span', { className: 'ec-tiny ec-faint' }, `${L('上次', 'Last')} ${fmtDate(itemHistory.lastAt, false)}`)
-          : null,
-      ),
-    );
-  }
-
-  function renderList() {
-    // 生成题已移除：阅读页只展示真题（真题数据内联在客户端，不依赖宿主重启）。
-    if (true) {
-      return h('div', null,
-        h(SectionHead, {
-          first: true,
-          title: L('真题阅读', 'Past CET-6 reading'),
-          desc: L('练习内容只保留历年真题：27 套 82 篇（选词填空 / 长篇匹配 / 仔细阅读），按真实分值本地判分。', 'Only past papers: 27 sets / 82 passages, scored with real exam weights.'),
-        }),
-        renderRealEntry(),
-      );
-    }
-    const practiced = kindItems.filter((item) => {
-      const itemHistory = ReadingHistoryOf(history, item.id);
-      return Boolean(itemHistory && itemHistory.attempts > 0);
-    }).length;
-    const rates = kindItems
-      .map((item) => ReadingHistoryOf(history, item.id))
-      .filter((itemHistory) => itemHistory && itemHistory.total > 0)
-      .map((itemHistory) => itemHistory.bestCorrect / itemHistory.total);
-    const averageBest = rates.length
-      ? Math.round((rates.reduce((sum, rate) => sum + rate, 0) / rates.length) * 100)
-      : 0;
-    const summary = kindItems.length
-      ? `${L('已练', 'Practiced')} ${practiced}/${kindItems.length}${rates.length ? ` · ${L('平均最佳', 'avg best')} ${averageBest}%` : ''}`
-      : '';
-
-    return h('div', null,
-      h(SectionHead, {
-        first: true,
-        title: L('阅读训练', 'Reading practice'),
-        desc: ReadingKindDesc(kind),
-        right: summary ? h('div', { className: 'ec-small ec-muted' }, summary) : null,
-      }),
-      h('div', { style: { marginBottom: 12 } },
-        h(Segmented, {
-          options: ReadingKindOrder.map((value) => ({ value, label: ReadingKindLabel(value) })),
-          value: kind,
-          onChange: handleKindChange,
-        }),
-      ),
-      renderRealEntry(),
-      listRequest.error && !listRequest.data
-        ? h(ErrorNotice, {
-          error: listRequest.error,
-          title: L('阅读列表加载失败', 'Failed to load reading list'),
-          onRetry: listRequest.reload,
-        })
-        : listRequest.loading && !listRequest.data
-          ? h(Loading, { label: L('加载阅读篇目…', 'Loading passages…'), rows: 3 })
-          : kindItems.length === 0
-            ? h(Empty, {
-              icon: 'reading',
-              title: L('这个题型还没有内容', 'No passages for this type yet'),
-              desc: L('请检查插件内容文件是否已安装。', 'Check that the plugin content files are installed.'),
-            })
-            : h('div', { className: 'ec-grid ec-grid-2' }, kindItems.map(renderListItem)),
-    );
-  }
-
-  // ---- article renderers -------------------------------------------------
-  function renderTranslationBlock() {
-    if (!passage || !passage.sampleTranslation) return null;
-    return h('div', { style: { marginTop: 12 } },
-      h(Btn, {
-        variant: 'ghost',
-        size: 'sm',
-        icon: showTranslation ? 'eye-off' : 'eye',
-        onClick: () => setShowTranslation((value) => !value),
-      }, showTranslation ? L('收起参考译文', 'Hide translation') : L('查看参考译文', 'Show translation')),
-      showTranslation
-        ? h('div', { className: 'ec-reading-translation' },
-          h(RichText, { text: String(passage.sampleTranslation), className: 'ec-small' }))
-        : null,
-    );
-  }
-
-  function renderBlank(n) {
-    const qid = String(n);
-    const chosen = answers[qid];
-    const detail = resultMap[qid];
-    const focused = !focusSet || focusSet.has(qid);
-    if (!focused) {
-      return h('span', { key: `blank-skip-${qid}`, className: 'ec-reading-blank is-skip' }, String(n));
-    }
-    return h('button', {
-      key: `blank-${qid}`,
-      type: 'button',
-      ref: (node) => { blankRefs.current[n] = node; },
-      className: 'ec-reading-blank',
-      'data-active': activeBlank === n ? 'true' : 'false',
-      'data-filled': ReadingIsAnswered(chosen) ? 'true' : 'false',
-      'data-state': detail ? (detail.correct ? 'ok' : 'bad') : undefined,
-      title: detail && detail.explanation ? String(detail.explanation) : L(`第 ${n} 空`, `Blank ${n}`),
-      onClick: () => handleBlankClick(n),
-    }, ReadingIsAnswered(chosen) ? (wordMap[String(chosen)] || String(chosen)) : String(n));
-  }
-
-  function renderClozeText() {
-    if (!passage) return null;
-    const source = String(passage.text || '');
-    const pattern = /\((\d+)\)_{2,}/g;
-    const nodes = [];
-    let lastIndex = 0;
-    let match = pattern.exec(source);
-    while (match) {
-      if (match.index > lastIndex) nodes.push(source.slice(lastIndex, match.index));
-      nodes.push(renderBlank(Number(match[1])));
-      lastIndex = pattern.lastIndex;
-      match = pattern.exec(source);
-    }
-    if (lastIndex < source.length) nodes.push(source.slice(lastIndex));
-    return h('div', { className: 'ec-reading-article-text' }, nodes);
-  }
-
-  function renderWordBank() {
-    if (!wordBank.length) return null;
-    const correctLetters = new Set();
-    if (result) {
-      blanks.forEach((blank) => {
-        if (blank && blank.answer !== undefined) correctLetters.add(String(blank.answer));
-      });
-    }
-    return h('div', { style: { marginTop: 14 } },
-      h(DividerLabel, { label: L('词库（A–O）', 'Word bank (A–O)') }),
-      h('div', { className: 'ec-grid ec-grid-3', style: { marginTop: 8, gap: 8 } },
-        wordBank.map((entry) => {
-          const key = String(entry.key);
-          const used = Object.keys(answers).some((qid) => String(answers[qid]) === key);
-          return h('button', {
-            key,
-            type: 'button',
-            className: 'ec-reading-word',
-            'data-used': used && !result ? 'true' : 'false',
-            'data-correct': result && correctLetters.has(key) ? 'true' : 'false',
-            disabled: Boolean(result),
-            onClick: () => pickWord(key),
-          },
-            h('span', { className: 'ec-reading-word-key' }, key),
-            h('span', { style: { flex: '1 1 auto', minWidth: 0 } }, String(entry.word || '')),
-            used && !result ? h(Icon, { name: 'check', size: 12, style: { color: 'var(--ec-ok)' } }) : null,
-          );
-        }),
-      ),
-      h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 6, lineHeight: 1.6 } },
-        L('先点原文中的空格，再点词库里的单词；再次点击同一空格或同一单词可清除。', 'Tap a blank, then a word. Tap the same blank or word again to clear it.')),
-    );
-  }
-
-  function renderMatchingParagraphs() {
-    return h('div', null,
-      paragraphs.map((paragraph) => h('div', { key: paragraph.id, className: 'ec-reading-para' },
-        h('div', { style: { flex: '0 0 auto', marginTop: 1 } }, h(Pill, { tone: 'brand' }, String(paragraph.id))),
-        h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
-          h(RichText, { text: String(paragraph.text || ''), className: 'ec-small', style: { lineHeight: 1.8 } })),
-      )),
-    );
-  }
-
-  function renderArticle() {
-    if (!passage) return null;
-    const title = kindOfPassage === 'careful'
-      ? L('文章', 'Passage')
-      : kindOfPassage === 'cloze'
-        ? L('原文', 'Passage')
-        : L('段落 A–J', 'Paragraphs A–J');
-    const subtitle = kindOfPassage === 'matching'
-      ? L('把右侧 10 条陈述与段落 A–J 匹配', 'Match the 10 statements on the right with paragraphs A–J')
-      : kindOfPassage === 'cloze'
-        ? L('从下方词库中选词填入空格', 'Choose words from the bank below to fill the blanks')
-        : null;
-    return h(Card, { title, subtitle },
-      kindOfPassage === 'careful'
-        ? h(RichText, { text: String(passage.text || '') })
-        : kindOfPassage === 'cloze'
-          ? h('div', null, renderClozeText(), renderWordBank())
-          : renderMatchingParagraphs(),
-      renderTranslationBlock(),
-    );
-  }
-
-  // ---- question panels ---------------------------------------------------
-  function renderNavCard(entries) {
-    return h('div', { className: 'ec-card', style: { marginBottom: 12 } },
-      h('div', { className: 'ec-row-between', style: { marginBottom: 8 } },
-        h('div', { className: 'ec-h3', style: { margin: 0 } }, L('答题卡', 'Answer sheet')),
-        h('div', { className: 'ec-tiny ec-muted' },
-          `${L('已答', 'Answered')} ${answeredCount}/${visibleQids.length}${flaggedCount ? ` · ${L('标记', 'flagged')} ${flaggedCount}` : ''}`),
-      ),
-      h('div', { className: 'ec-reading-nav' },
-        entries.map((entry) => {
-          const detail = resultMap[entry.qid];
-          return h('button', {
-            key: entry.qid,
-            type: 'button',
-            className: 'ec-reading-nav-btn',
-            'data-answered': ReadingIsAnswered(answers[entry.qid]) ? 'true' : 'false',
-            'data-flagged': flags[entry.qid] ? 'true' : 'false',
-            'data-result': detail ? (detail.correct ? 'ok' : 'bad') : undefined,
-            title: `${L('跳到', 'Go to')} ${entry.label}`,
-            onClick: () => jumpTo(entry.index),
-          }, entry.label);
-        }),
-      ),
-    );
-  }
-
-  function renderSubmitBlock() {
-    return h('div', { style: { marginTop: 12 } },
-      h(Btn, {
-        variant: 'primary',
-        block: true,
-        icon: 'check',
-        disabled: submitting,
-        onClick: handleSubmit,
-      }, submitting ? L('提交中…', 'Submitting…') : L('提交答案', 'Submit answers')),
-      h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 6, textAlign: 'center' } },
-        L('提交后立即判分并计入练习记录。', 'Submitted answers are scored instantly and saved to your history.')),
-    );
-  }
-
-  function renderCarefulPanel() {
-    const entries = [];
-    const nodes = [];
-    questions.forEach((question, index) => {
-      const qid = String(question.id);
-      if (focusSet && !focusSet.has(qid)) return;
-      entries.push({ qid, index, label: index + 1 });
-      const detail = resultMap[qid];
-      nodes.push(h('div', {
-        key: qid,
-        ref: (node) => { questionRefs.current[index] = node; },
-        className: 'ec-card',
-        style: { marginTop: 0 },
-      },
-        h('div', { className: 'ec-row-between', style: { marginBottom: 8 } },
-          h('div', { className: 'ec-row', style: { gap: 6 } },
-            h(Pill, { tone: 'brand' }, `Q${index + 1}`),
-            ReadingIsAnswered(answers[qid])
-              ? h(Pill, { tone: 'ok' }, L('已答', 'Answered'))
-              : h(Pill, { tone: 'warn' }, L('未答', 'Open')),
-            flags[qid] ? h(Pill, { tone: 'warn' }, L('已标记', 'Flagged')) : null,
-          ),
-          renderFlagButton(qid),
-        ),
-        h('div', { style: { fontWeight: 560, lineHeight: 1.7, margin: '0 0 10px' } }, String(question.stem || '')),
-        h(QuestionOptions, {
-          options: Array.isArray(question.options) ? question.options : [],
-          value: ReadingIsAnswered(answers[qid]) ? answers[qid] : '',
-          onChange: (value) => setAnswer(qid, value),
-          revealed: Boolean(detail),
-          answer: detail ? detail.answer : question.answer,
-          disabled: Boolean(result),
-        }),
-      ));
-    });
-    return h('div', null,
-      entries.length > 1 ? renderNavCard(entries) : null,
-      h('div', { className: 'ec-list', style: { gap: 10 } }, nodes),
-      focusSet
-        ? h('div', { className: 'ec-row', style: { marginTop: 10, gap: 8 } },
-          h(Pill, { tone: 'warn' }, L(`错题重练：${entries.length} 题`, `Wrong-only: ${entries.length}`)),
-          h(Btn, { variant: 'ghost', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('回到全套', 'Back to full set')),
-        )
-        : null,
-      result ? null : renderSubmitBlock(),
-    );
-  }
-
-  function renderSlot(blank) {
-    const qid = String(blank.n);
-    const chosen = answers[qid];
-    const detail = resultMap[qid];
-    return h('div', {
-      key: qid,
-      className: 'ec-reading-slot-row',
-      'data-active': activeBlank === Number(blank.n) ? 'true' : 'false',
-      'data-filled': ReadingIsAnswered(chosen) ? 'true' : 'false',
-    },
-      h('button', {
-        type: 'button',
-        className: 'ec-reading-slot',
-        title: detail && detail.explanation ? String(detail.explanation) : undefined,
-        onClick: () => handleBlankClick(Number(blank.n)),
-      },
-        h('span', { className: 'ec-reading-slot-no' }, String(blank.n)),
-        h('span', {
-          style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-        }, ReadingIsAnswered(chosen) ? (wordMap[String(chosen)] || String(chosen)) : L('未填', 'empty')),
-        detail
-          ? h(Icon, {
-            name: detail.correct ? 'check' : 'x',
-            size: 13,
-            style: { color: detail.correct ? 'var(--ec-ok)' : 'var(--ec-bad)', flex: '0 0 auto' },
-          })
-          : null,
-      ),
-      renderFlagButton(qid),
-    );
-  }
-
-  function renderClozePanel() {
-    const visibleBlanks = blanks.filter((blank) => !focusSet || focusSet.has(String(blank.n)));
-    return h('div', null,
-      h('div', { className: 'ec-card', style: { marginBottom: 12 } },
-        h('div', { className: 'ec-row-between', style: { marginBottom: 8 } },
-          h('div', { className: 'ec-h3', style: { margin: 0 } }, L('答题卡', 'Answer sheet')),
-          h('div', { className: 'ec-tiny ec-muted' },
-            `${L('已填', 'Filled')} ${answeredCount}/${visibleQids.length}${flaggedCount ? ` · ${L('标记', 'flagged')} ${flaggedCount}` : ''}`),
-        ),
-        h('div', { className: 'ec-reading-slotgrid' }, visibleBlanks.map((blank) => renderSlot(blank))),
-        h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 8 } },
-          L('点击编号可在原文中定位该空；点击原文空格也可激活。', 'Tap a number to locate the blank in the passage; blanks in the passage are clickable too.')),
-      ),
-      focusSet
-        ? h('div', { className: 'ec-row', style: { gap: 8 } },
-          h(Pill, { tone: 'warn' }, L(`错题重练：${visibleQids.length} 题`, `Wrong-only: ${visibleQids.length}`)),
-          h(Btn, { variant: 'ghost', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('回到全套', 'Back to full set')),
-        )
-        : null,
-      result ? null : renderSubmitBlock(),
-    );
-  }
-
-  function renderMatchingPanel() {
-    const entries = [];
-    const nodes = [];
-    statements.forEach((statement, index) => {
-      const qid = String(statement.n);
-      if (focusSet && !focusSet.has(qid)) return;
-      entries.push({ qid, index, label: statement.n });
-      const detail = resultMap[qid];
-      nodes.push(h('div', {
-        key: qid,
-        ref: (node) => { questionRefs.current[index] = node; },
-        className: 'ec-card',
-        style: { marginTop: 0 },
-      },
-        h('div', { className: 'ec-row-between', style: { marginBottom: 6 } },
-          h('div', { className: 'ec-row', style: { gap: 6 } },
-            h(Pill, { tone: 'brand' }, `Q${statement.n}`),
-            ReadingIsAnswered(answers[qid])
-              ? h(Pill, { tone: 'ok' }, L('已匹配', 'Matched'))
-              : h(Pill, { tone: 'warn' }, L('未匹配', 'Open')),
-            flags[qid] ? h(Pill, { tone: 'warn' }, L('已标记', 'Flagged')) : null,
-          ),
-          renderFlagButton(qid),
-        ),
-        h('div', { style: { lineHeight: 1.7, margin: '0 0 9px' } }, String(statement.text || '')),
-        h('div', { className: 'ec-row', style: { gap: 8 } },
-          h('select', {
-            className: 'ec-select',
-            value: ReadingIsAnswered(answers[qid]) ? answers[qid] : '',
-            disabled: Boolean(result),
-            style: { width: 200, maxWidth: '100%' },
-            onChange: (event) => setAnswer(qid, event.target.value),
-          },
-            h('option', { value: '' }, L('选择段落', 'Choose paragraph')),
-            paragraphs.map((paragraph) => h('option', { key: paragraph.id, value: paragraph.id }, `${paragraph.id}`)),
-          ),
-          detail
-            ? h('span', {
-              className: 'ec-small',
-              style: { color: detail.correct ? 'var(--ec-ok)' : 'var(--ec-bad)' },
-            }, detail.correct ? L('匹配正确', 'Correct') : `${L('正确答案', 'Answer')} ${answerText(detail.answer)}`)
-            : null,
-        ),
-      ));
-    });
-    return h('div', null,
-      entries.length > 1 ? renderNavCard(entries) : null,
-      h('div', { className: 'ec-list', style: { gap: 10 } }, nodes),
-      focusSet
-        ? h('div', { className: 'ec-row', style: { marginTop: 10, gap: 8 } },
-          h(Pill, { tone: 'warn' }, L(`错题重练：${entries.length} 题`, `Wrong-only: ${entries.length}`)),
-          h(Btn, { variant: 'ghost', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('回到全套', 'Back to full set')),
-        )
-        : null,
-      result ? null : renderSubmitBlock(),
-    );
-  }
-
-  function renderQuestionsPanel() {
-    if (!passage) return null;
-    if (kindOfPassage === 'cloze') return renderClozePanel();
-    if (kindOfPassage === 'matching') return renderMatchingPanel();
-    return renderCarefulPanel();
-  }
-
-  // ---- result summary ----------------------------------------------------
-  function renderDetailRow(detail) {
-    const qid = String(detail.qid);
-    const expected = detail.answer !== undefined ? detail.answer : (entryMap[qid] ? entryMap[qid].answer : '');
-    return h('div', {
-      key: qid,
-      className: 'ec-reading-detail',
-      'data-correct': detail.correct ? 'true' : 'false',
-    },
-      h('div', { className: 'ec-row-between', style: { gap: 8 } },
-        h('div', { className: 'ec-row', style: { gap: 6 } },
-          h('span', { className: 'ec-small', style: { fontWeight: 620 } }, questionLabel(qid)),
-          h(Pill, { tone: detail.correct ? 'ok' : 'bad' }, detail.correct ? L('正确', 'Correct') : L('错误', 'Wrong')),
-        ),
-        h('div', { className: 'ec-tiny ec-muted' },
-          h('span', null, `${L('你的答案', 'Your answer')} `),
-          h('span', { className: 'ec-mono' }, answerText(detail.your)),
-          h('span', { style: { margin: '0 6px' } }, '·'),
-          h('span', null, `${L('正确答案', 'Answer')} `),
-          h('span', { className: 'ec-mono' }, answerText(expected)),
-        ),
-      ),
-      detail.explanation
-        ? h('div', { className: 'ec-small ec-muted', style: { marginTop: 5, lineHeight: 1.7 } }, String(detail.explanation))
-        : null,
-    );
-  }
-
-  function renderResult() {
-    if (!result) return null;
-    const total = Number(result.total) || 0;
-    const correct = Number(result.correct) || 0;
-    const percent = Math.round(percentOf(correct, total || 1));
-    const details = Array.isArray(result.details) ? result.details : [];
-    const shown = showWrongOnly ? details.filter((detail) => !detail.correct) : details;
-    const focused = Boolean(focusSet);
-    return h('div', {
-      className: 'ec-card',
-      style: {
-        marginBottom: 14,
-        borderColor: result.fromLocal
-          ? 'color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f5a623) 45%, transparent)'
-          : undefined,
-      },
-    },
-      h('div', { className: 'ec-row-between', style: { gap: 12, marginBottom: 8, alignItems: 'flex-start' } },
-        h('div', { className: 'ec-row', style: { gap: 12, alignItems: 'center' } },
-          h(Ring, {
-            value: correct,
-            total: total || 1,
-            size: 60,
-            stroke: 7,
-            tone: percent >= 60 ? 'ok' : 'bad',
-            label: `${percent}%`,
-          }),
-          h('div', { style: { minWidth: 0 } },
-            h('div', { className: 'ec-h2', style: { margin: 0 } },
-              focused ? L('错题重练结果', 'Wrong-only result') : L('本次成绩', 'Your score')),
-            h('div', { className: 'ec-small ec-muted' },
-              `${correct} / ${total} ${L('题正确', 'correct')} · ${L('用时', 'time')} ${fmtDuration(result.seconds || 0)}`),
-            result.record && Number(result.record.attempts)
-              ? h('div', { className: 'ec-tiny ec-faint' },
-                `${L('累计练习', 'Attempts')} ${Number(result.record.attempts)} · ${L('最佳', 'best')} ${Number(result.record.bestCorrect) || 0}/${Number(result.record.total) || total}`)
-              : null,
-            result.fromLocal
-              ? h('div', { className: 'ec-tiny', style: { color: 'var(--dsw-alias-state-warn-primary, #b26a00)', marginTop: 2 } },
-                L('后端提交失败，本次成绩由本地判分生成。', 'Backend submit failed — graded locally.'))
-              : null,
-          ),
-        ),
-        h('div', { className: 'ec-row', style: { gap: 6, justifyContent: 'flex-end' } },
-          details.length && wrongCount
-            ? h(Btn, {
-              variant: 'ghost',
-              size: 'sm',
-              icon: showWrongOnly ? 'list' : 'x',
-              onClick: () => setShowWrongOnly((value) => !value),
-            }, showWrongOnly ? L('查看全部', 'Show all') : L(`只看错题 (${wrongCount})`, `Wrong only (${wrongCount})`))
-            : null,
-          passage && passage.sampleTranslation
-            ? h(Btn, {
-              variant: 'ghost',
-              size: 'sm',
-              icon: 'translate',
-              onClick: () => setShowTranslation((value) => !value),
-            }, showTranslation ? L('收起译文', 'Hide translation') : L('参考译文', 'Translation'))
-            : null,
-          h(Btn, { variant: 'outline', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('重做', 'Retry')),
-          wrongCount && !focused
-            ? h(Btn, { variant: 'primary', size: 'sm', icon: 'target', onClick: handleWrongOnlyPractice },
-              L('错题重练', 'Wrong-only'))
-            : null,
-        ),
-      ),
-      h(ProgressBar, { value: correct, total: total || 1, tone: percent >= 60 ? 'ok' : 'bad', style: { marginBottom: 12 } }),
-      h(DividerLabel, { label: `${L('逐题解析', 'Question review')} · ${shown.length}/${details.length}` }),
-      h('div', null, shown.map(renderDetailRow)),
-      shown.length === 0
-        ? h('div', { className: 'ec-small ec-muted', style: { marginTop: 8 } },
-          details.length ? L('没有错题，全部正确。', 'No wrong answers — all correct.') : L('没有可解析的题目。', 'No questions to review.'))
-        : null,
-    );
-  }
-
-  // ---- detail header -----------------------------------------------------
-  function renderTimerBox() {
-    if (!passage) return null;
-    const urgent = timer.seconds <= 60 && !result;
-    return h('div', {
-      className: 'ec-reading-timerbox',
-      'data-urgent': urgent ? 'true' : 'false',
-      title: `${L('建议时长', 'Suggested time')} ${Math.round(totalSeconds / 60)} ${L('分钟', 'min')}`,
-    },
-      h(Icon, { name: 'timer', size: 14, style: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)' } }),
-      h('span', { className: 'ec-timer', 'data-urgent': urgent ? 'true' : 'false' }, fmtClock(timer.seconds)),
-      result
-        ? null
-        : h(Btn, {
-          variant: 'ghost',
-          size: 'sm',
-          icon: timer.running ? 'pause' : 'play',
-          title: timer.running ? L('暂停计时', 'Pause timer') : L('继续计时', 'Resume timer'),
-          onClick: toggleTimer,
-        }),
-      timer.seconds === 0 && !result ? h(Pill, { tone: 'warn' }, L('时间到', 'Time up')) : null,
-    );
-  }
-
-  function renderDetailHeader() {
-    const title = (passage && passage.title) || (selected && selected.title) || L('阅读练习', 'Reading practice');
-    const minutes = Number((passage && passage.minutes) || (selected && selected.minutes)) || 0;
-    const words = Number((passage && passage.wordCount) || (selected && selected.wordCount)) || 0;
-    const questionCount = passage ? passageEntries.length : Number(selected && selected.questionCount) || 0;
-    return h('div', { className: 'ec-row-between', style: { gap: 10, marginBottom: 12, alignItems: 'flex-start' } },
-      h('div', { className: 'ec-row', style: { gap: 8, alignItems: 'flex-start', minWidth: 0 } },
-        h(Btn, { variant: 'ghost', size: 'sm', icon: 'arrow-left', onClick: backToList }, L('返回', 'Back')),
-        h('div', { style: { minWidth: 0 } },
-          h('div', { className: 'ec-h2', style: { lineHeight: 1.45 } }, String(title)),
-          h('div', { className: 'ec-row', style: { gap: 6, marginTop: 2 } },
-            h(Pill, { tone: 'brand' }, ReadingKindLabel(kindOfPassage)),
-            minutes ? h(Pill, undefined, `${L('建议', 'Suggested')} ${minutes} ${L('分钟', 'min')}`) : null,
-            words ? h('span', { className: 'ec-tiny ec-muted' }, `${words} ${L('词', 'words')}`) : null,
-            questionCount ? h('span', { className: 'ec-tiny ec-muted' }, `${questionCount} ${L('题', 'questions')}`) : null,
-            historyInfo && historyInfo.attempts > 0
-              ? h('span', { className: 'ec-tiny ec-muted' }, `${L('最佳', 'Best')} ${historyInfo.bestCorrect}/${historyInfo.total}`)
-              : null,
-          ),
-        ),
-      ),
-      h('div', { className: 'ec-row', style: { gap: 8, justifyContent: 'flex-end' } },
-        renderTimerBox(),
-        result
-          ? h(Btn, { variant: 'outline', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('重做', 'Retry'))
-          : h('div', { className: 'ec-row', style: { gap: 8 } },
-            h(Btn, {
-              variant: 'ghost',
-              size: 'sm',
-              icon: 'x',
-              disabled: submitting || answeredCount === 0,
-              onClick: clearAllAnswers,
-            }, L('清空', 'Clear')),
-            h(Btn, {
-              variant: 'primary',
-              size: 'sm',
-              icon: 'check',
-              disabled: submitting,
-              onClick: handleSubmit,
-            }, submitting ? L('提交中…', 'Submitting…') : L('提交', 'Submit')),
-          ),
-      ),
-    );
-  }
-
-  function renderConfirmSubmit() {
-    if (!confirmSubmit) return null;
-    return h(Modal, {
-      title: L('还有未作答的题目', 'Unanswered questions'),
-      subtitle: L('未作答的题目会按错误计入，但仍可继续作答。', 'Unanswered questions count as wrong, but you can keep working.'),
-      onClose: () => setConfirmSubmit(null),
-      footer: [
-        h(Btn, { key: 'cancel', variant: 'ghost', onClick: () => setConfirmSubmit(null) }, L('继续作答', 'Keep working')),
-        h(Btn, { key: 'submit', variant: 'primary', icon: 'check', onClick: submitAnswers }, L('仍然提交', 'Submit anyway')),
-      ],
-    },
-      h('div', { className: 'ec-small ec-muted' },
-        L(`还有 ${confirmSubmit.count} 道题未作答，确定现在提交吗？`, `${confirmSubmit.count} question(s) are still unanswered. Submit anyway?`)),
-    );
-  }
-
-
-  // ---- real exam reading -------------------------------------------------
-  function openRealList() {
     setReal({ status: 'list', filter: 'all', sectionId: null, answers: {}, result: null, focusBlank: null });
     setRealAi(null);
-    setSelected(null);
   }
-
   function exitReal() {
     setReal(null);
     setRealAi(null);
-    setSelected(null);
   }
-
   function realStart(sectionId) {
-    const found = ReadingRealSections.find((entry) => entry.section.id === sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === sectionId);
     if (!found) return;
     const saved = ReadingRealProgressRead(sectionId);
     const savedStartedAt = saved ? Number(saved.startedAt) || 0 : 0;
@@ -10589,28 +7194,23 @@ function ReadingView(props) {
       focusBlank: null,
     });
     setRealAi(null);
-    setSelected(null);
     if (saved) toast(L('已恢复上次未交卷的作答', 'Restored your previous attempt'), 'info');
   }
-
   function realBackToList() {
     if (!real || !real.sectionId) return;
     ReadingRealProgressWrite(real.sectionId, real.answers || {}, real.startedAt);
     setRealConfirm(false);
     setReal(Object.assign({}, real, { status: 'list', sectionId: null, answers: {}, startedAt: null, result: null, focusBlank: null }));
   }
-
   function requestRealBack() {
     if (!real) return;
     const answered = Object.keys(real.answers || {}).filter((key) => real.answers[key]).length;
     if (answered > 0) { setRealConfirm(true); return; }
     realBackToList();
   }
-
   function realSetFilter(filter) {
     setReal((previous) => (previous ? Object.assign({}, previous, { filter }) : previous));
   }
-
   function realSetAnswer(key, value) {
     setReal((previous) => {
       if (!previous) return previous;
@@ -10622,14 +7222,12 @@ function ReadingView(props) {
       return Object.assign({}, previous, { answers: nextAnswers });
     });
   }
-
   function realSetFocus(n) {
     setReal((previous) => (previous ? Object.assign({}, previous, { focusBlank: previous.focusBlank === n ? null : n }) : previous));
   }
-
   function realPickWord(letter) {
     if (!real || !real.sectionId) return;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return;
     const nums = found.section.qnums || [];
     if (!nums.length) return;
@@ -10640,10 +7238,9 @@ function ReadingView(props) {
     ReadingRealProgressWrite(real.sectionId, nextAnswers, real.startedAt);
     setReal(Object.assign({}, real, { answers: nextAnswers, focusBlank: nextFocus != null ? nextFocus : null }));
   }
-
   function realSubmit() {
     if (!real || real.status !== 'running' || !real.sectionId) return;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return;
     const section = found.section;
     const details = [];
@@ -10717,7 +7314,6 @@ function ReadingView(props) {
       toast(L('今日长篇匹配任务已完成 ✓', 'Today\'s matching task is done ✓'), 'success');
     }
   }
-
   function realStudy(sectionId) {
     setReal((previous) => (previous ? Object.assign({}, previous, { status: 'study', sectionId }) : previous));
     setRealStudyWords(ReadingRealStudyWordsRead(sectionId));
@@ -10726,7 +7322,6 @@ function ReadingView(props) {
       ? { sectionId, status: 'done', data: cached.data, at: Number(cached.at) || Date.now(), model: String(cached.model || ''), partial: false }
       : { sectionId, status: 'idle' });
   }
-
   function realStudyBack() {
     setReal((previous) => {
       if (!previous) return previous;
@@ -10734,7 +7329,6 @@ function ReadingView(props) {
       return Object.assign({}, previous, { status: 'list', sectionId: null, answers: {}, startedAt: null, result: null, focusBlank: null });
     });
   }
-
   function realStudyWordAdded(word, context) {
     const key = String(word || '').trim().toLowerCase();
     if (!key || !real || !real.sectionId) return;
@@ -10747,7 +7341,6 @@ function ReadingView(props) {
       return next;
     });
   }
-
   function realStudyFinish() {
     if (!real || !real.sectionId) return;
     const studySeconds = Math.max(0, Math.round((Date.now() - Number(real.startedAt || Date.now())) / 1000));
@@ -10755,10 +7348,9 @@ function ReadingView(props) {
     setReal((previous) => (previous ? Object.assign({}, previous, { status: 'result' }) : previous));
     toast(L('精读完成，已记录', 'Intensive reading finished'), 'success');
   }
-
   function realAiAsk() {
     if (!real || !real.sectionId) return;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return;
     const aiInfo = props.ai || null;
     if (aiInfo && aiInfo.available === false) {
@@ -10802,7 +7394,6 @@ function ReadingView(props) {
       setRealAi({ sectionId, status: 'done', data, at, model: String((props.ai && props.ai.model) || ''), partial: ok.length < chunks.length });
     });
   }
-
   function renderRealAiCard(aiState) {
     const aiInfo = props.ai || null;
     const available = !aiInfo || aiInfo.available !== false;
@@ -10892,17 +7483,19 @@ function ReadingView(props) {
       className: 'ec-reading-ai-card',
     }, body);
   }
-
   function renderRealEntry() {
-    const total = ReadingRealSections.length;
+    const loaded = ReadingRealSections().length;
+    const total = loaded || Number(props.realSummary && props.realSummary.readingSections) || 0;
     if (!total) return null;
-    const done = ReadingRealSections.filter((entry) => realHistory[entry.section.id]).length;
-    const plan = ReadingRealPlan(realHistory);
-    const dailyTask = plan.careful.due && plan.careful.item
+    const done = loaded
+      ? ReadingRealSections().filter((entry) => realHistory[entry.section.id]).length
+      : Object.keys(realHistory).length;
+    const plan = loaded ? ReadingRealPlan(realHistory) : null;
+    const dailyTask = plan && plan.careful.due && plan.careful.item
       ? plan.careful.item
-      : (plan.matching.due && plan.matching.item ? plan.matching.item : null);
+      : (plan && plan.matching.due && plan.matching.item ? plan.matching.item : null);
     const dailyLabel = dailyTask
-      ? (plan.careful.due && plan.careful.item && dailyTask.section.id === plan.careful.item.section.id
+      ? (plan && plan.careful.due && plan.careful.item && dailyTask.section.id === plan.careful.item.section.id
         ? L('开始今日仔细阅读', 'Start today\'s careful reading')
         : L('开始今日长篇匹配', 'Start matching task'))
       : L('今日任务已完成', 'Today\'s plan is done');
@@ -10928,7 +7521,6 @@ function ReadingView(props) {
       ),
     );
   }
-
   function renderRealDailyPlan() {
     const plan = ReadingRealPlan(realHistory);
     const readMap = ReadingRealReadMap();
@@ -10971,20 +7563,19 @@ function ReadingView(props) {
       right: h(Pill, { tone: 'ok' }, `${L('本周精读', 'Intensive this week')} ${weekCount} ${L('篇', 'sections')}`),
     }, h('div', { className: 'ec-reading-plan' }, rows));
   }
-
   function renderRealList() {
     const readMap = ReadingRealReadMap();
     const filter = (real && real.filter) || 'all';
     const shown = filter === 'all'
       ? ReadingRealSections
-      : ReadingRealSections.filter((entry) => entry.section.kind === filter);
+      : ReadingRealSections().filter((entry) => entry.section.kind === filter);
     const groups = [];
     shown.forEach((entry) => {
       const last = groups[groups.length - 1];
       if (!last || last.paper.id !== entry.paper.id) groups.push({ paper: entry.paper, items: [entry] });
       else last.items.push(entry);
     });
-    const done = ReadingRealSections.filter((entry) => realHistory[entry.section.id]).length;
+    const done = ReadingRealSections().filter((entry) => realHistory[entry.section.id]).length;
     return h('div', null,
       h(SectionHead, {
         first: true,
@@ -10994,7 +7585,7 @@ function ReadingView(props) {
       }),
       renderRealDailyPlan(),
       h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap', margin: '12px 0' } },
-        h(Pill, { tone: 'brand' }, `${ReadingRealSections.length} ${L('篇', 'sections')}`),
+        h(Pill, { tone: 'brand' }, `${ReadingRealSections().length} ${L('篇', 'sections')}`),
         h(Pill, { tone: 'ok' }, `${L('已练', 'Done')} ${done}`),
         h(Pill, null, L('数据来源：astrbot_plugin_cet6（AGPL-3.0）', 'Source: astrbot_plugin_cet6 (AGPL-3.0)')),
       ),
@@ -11051,7 +7642,6 @@ function ReadingView(props) {
         ),
     );
   }
-
   function renderRealCloze(section) {
     const parts = Array.isArray(section.parts) ? section.parts : [];
     const focus = real ? real.focusBlank : null;
@@ -11085,7 +7675,6 @@ function ReadingView(props) {
       ),
     );
   }
-
   function renderRealBlank(n) {
     const answers = (real && real.answers) || {};
     const value = answers[String(n)];
@@ -11096,7 +7685,6 @@ function ReadingView(props) {
       onClick: () => realSetFocus(n),
     }, value ? String(value) : `(${n})`);
   }
-
   function renderRealMatching(section) {
     const paragraphs = section.paragraphs || [];
     const statements = section.statements || [];
@@ -11132,7 +7720,6 @@ function ReadingView(props) {
       ),
     );
   }
-
   function renderRealCareful(section) {
     const questions = section.questions || [];
     const answers = (real && real.answers) || {};
@@ -11159,10 +7746,9 @@ function ReadingView(props) {
       ),
     );
   }
-
   function renderRealRunning() {
     if (!real || !real.sectionId) return null;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return null;
     const section = found.section;
     const total = ReadingRealQuestionCount(section);
@@ -11211,20 +7797,18 @@ function ReadingView(props) {
         : null,
     );
   }
-
   function requestRealSubmit() {
     if (!real || !real.sectionId) return;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return;
     const total = ReadingRealQuestionCount(found.section);
     const answered = Object.keys(real.answers || {}).filter((key) => real.answers[key]).length;
     if (answered < total) { setRealConfirm(true); return; }
     realSubmit();
   }
-
   function renderRealStudy() {
     if (!real || !real.sectionId) return null;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return null;
     const section = found.section;
     const words = realStudyWords || {};
@@ -11305,11 +7889,10 @@ function ReadingView(props) {
       ),
     );
   }
-
   function renderRealResult() {
     const store = real || {};
     const result = store.result;
-    const found = result ? ReadingRealSections.find((entry) => entry.section.id === result.sectionId) : null;
+    const found = result ? ReadingRealSections().find((entry) => entry.section.id === result.sectionId) : null;
     if (!result || !found) {
       return h('div', null,
         h(SectionHead, { first: true, title: L('真题阅读结果', 'Real reading result'), desc: L('这次没有可显示的成绩。', 'No result to show for this attempt.') }),
@@ -11406,110 +7989,76 @@ function ReadingView(props) {
           'In intensive reading: select a word to look it up and add it; the sentence is saved and shown on review cards.')),
     );
   }
-
-  // ---- detail view -------------------------------------------------------
-  function renderDetail() {
-    return h('div', null,
-      renderDetailHeader(),
-      detailRequest.error && !passage
-        ? h(ErrorNotice, {
-          error: detailRequest.error,
-          title: L('文章加载失败', 'Failed to load passage'),
-          onRetry: detailRequest.reload,
-        })
-        : !passage
-          ? h(Loading, { label: L('加载文章…', 'Loading passage…'), rows: 6 })
-          : h('div', null,
-            result ? renderResult() : null,
-            focusSet
-              ? h('div', { className: 'ec-row', style: { gap: 8, marginBottom: 10 } },
-                h(Pill, { tone: 'warn' }, L(`错题重练模式：只显示 ${visibleQids.length} 道错题`, `Wrong-only mode: ${visibleQids.length} question(s)`)),
-                h(Btn, { variant: 'ghost', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('退出错题模式', 'Exit wrong-only mode')),
-              )
-              : null,
-            h('div', { className: 'ec-split ec-split-2', style: { alignItems: 'start' } },
-              h('div', { style: { minWidth: 0 } }, renderArticle()),
-              h('div', { style: { minWidth: 0 } }, renderQuestionsPanel()),
-            ),
-            renderConfirmSubmit(),
-          ),
-    );
-  }
-
   if (real) {
     if (real.status === 'study') return renderRealStudy();
     if (real.status === 'result') return renderRealResult();
     if (real.status === 'running') return renderRealRunning();
     return renderRealList();
   }
-  return selected ? renderDetail() : renderList();
+  return renderRealEntry();
 }
 
     // ===== views/65-shadowing.js =============================================
-// ===== Shadowing (鹦鹉学舌) =====
-// Practice the bilingual speech draft sentence by sentence: listen to the
-// standard TTS pronunciation, record your own take, replay it, compare the
-// duration (and transcription similarity when the browser supports speech
-// recognition), then move on. Recordings live in this page session only;
-// completion progress is saved in localStorage.
-
 const SHADOWING_SCRIPT_ID = 'stocks-gambling-v3';
 const SHADOWING_RATE_KEY = 'shadowing-rate';
 const SHADOWING_SHOW_ZH_KEY = 'shadowing-show-zh';
-
-const SHADOWING_SECTION_META = (SHADOWING_SCRIPT.sections || []).map(function mapSection(section, sectionIndex) {
-  return {
-    id: section.id,
-    title: section.title,
-    time: section.time || '',
-    index: sectionIndex,
-    total: section.kind === 'qa' ? section.sentences.length : section.sentences.length,
-  };
-});
-
-const SHADOWING_UNITS = [];
-(SHADOWING_SCRIPT.sections || []).forEach(function flattenSection(section, sectionIndex) {
-  (section.sentences || []).forEach(function flattenSentence(sentence, sentenceIndex) {
-    SHADOWING_UNITS.push({
-      id: sentence.id,
-      en: sentence.en,
-      zh: sentence.zh || '',
-      zhAll: sentence.zhAll || '',
-      zhShared: sentence.zhShared === true,
-      notes: sentence.notes || [],
-      cues: sentence.cues || [],
-      words: sentence.words || String(sentence.en || '').split(/\s+/).filter(Boolean).length,
-      estimatedSeconds: sentence.estimatedSeconds || 0,
-      sectionId: section.id,
-      sectionTitle: section.title,
-      sectionTime: section.time || '',
-      sectionIndex,
-      indexInSection: sentenceIndex,
-      sectionTotal: (section.sentences || []).length,
+let SHADOWING_SCRIPT = { sections: [], counts: {} };
+let SHADOWING_SECTION_META = [];
+let SHADOWING_UNITS = [];
+let SHADOWING_READY = false;
+/** Build the per-sentence index from the Host payload (once). */
+function ShadowingPrepare(script) {
+  if (SHADOWING_READY || !script || !Array.isArray(script.sections)) return SHADOWING_READY;
+  SHADOWING_SCRIPT = script;
+  SHADOWING_SECTION_META = script.sections.map(function mapSection(section, sectionIndex) {
+    return {
+      id: section.id,
+      title: section.title,
+      time: section.time || '',
+      index: sectionIndex,
+      total: section.sentences.length,
+    };
+  });
+  SHADOWING_UNITS = [];
+  script.sections.forEach(function flattenSection(section, sectionIndex) {
+    (section.sentences || []).forEach(function flattenSentence(sentence, sentenceIndex) {
+      SHADOWING_UNITS.push({
+        id: sentence.id,
+        en: sentence.en,
+        zh: sentence.zh || '',
+        zhAll: sentence.zhAll || '',
+        zhShared: sentence.zhShared === true,
+        notes: sentence.notes || [],
+        cues: sentence.cues || [],
+        words: sentence.words || String(sentence.en || '').split(/\s+/).filter(Boolean).length,
+        estimatedSeconds: sentence.estimatedSeconds || 0,
+        sectionId: section.id,
+        sectionTitle: section.title,
+        sectionTime: section.time || '',
+        sectionIndex,
+        indexInSection: sentenceIndex,
+        sectionTotal: (section.sentences || []).length,
+      });
     });
   });
-});
-
-SHADOWING_UNITS.forEach(function attachNav(unit, index) {
-  unit.number = index + 1;
-  unit.prevId = index > 0 ? SHADOWING_UNITS[index - 1].id : '';
-  unit.nextId = index < SHADOWING_UNITS.length - 1 ? SHADOWING_UNITS[index + 1].id : '';
-});
-
-const SHADOWING_TOTAL_SENTENCES = SHADOWING_UNITS.length;
-
+  SHADOWING_UNITS.forEach(function attachNav(unit, index) {
+    unit.number = index + 1;
+    unit.prevId = index > 0 ? SHADOWING_UNITS[index - 1].id : '';
+    unit.nextId = index < SHADOWING_UNITS.length - 1 ? SHADOWING_UNITS[index + 1].id : '';
+  });
+  SHADOWING_READY = true;
+  return true;
+}
 function ShadowingUnitOf(id) {
   return SHADOWING_UNITS.find(function findUnit(unit) {
     return unit.id === id;
   }) || null;
 }
-
 function ShadowingSectionOfId(sectionId) {
   return SHADOWING_SECTION_META.find(function findMeta(meta) {
     return meta.id === sectionId;
   }) || null;
 }
-
 function ShadowingDoneRead() {
   const raw = RealPracticeShadowingDone(SHADOWING_SCRIPT_ID);
   const set = new Set();
@@ -11518,7 +8067,6 @@ function ShadowingDoneRead() {
   });
   return set;
 }
-
 function ShadowingDoneWrite(set) {
   const known = RealPracticeShadowingDone(SHADOWING_SCRIPT_ID);
   const add = Array.from(set).filter(function isNew(id) { return !known.has(id); });
@@ -11530,7 +8078,6 @@ function ShadowingDoneWrite(set) {
   RealPracticeSaveShadowing({ scriptId: SHADOWING_SCRIPT_ID, add, seconds })
     .catch(function ignoreSaveError() {});
 }
-
 function ShadowingNormalizeTokens(text) {
   return String(text || '')
     .toLowerCase()
@@ -11538,7 +8085,6 @@ function ShadowingNormalizeTokens(text) {
     .split(/\s+/)
     .filter(Boolean);
 }
-
 /** Word-level LCS ratio between the target sentence and the ASR transcript. */
 function ShadowingTranscriptionScore(target, recognized) {
   const targetTokens = ShadowingNormalizeTokens(target);
@@ -11562,7 +8108,6 @@ function ShadowingTranscriptionScore(target, recognized) {
   const denominator = Math.max(targetTokens.length, heardTokens.length);
   return Math.round((correct / denominator) * 100);
 }
-
 function ShadowingDurationLabel(totalSeconds) {
   const value = Math.max(0, Math.round(Number(totalSeconds) || 0));
   if (value < 60) return value + ' 秒';
@@ -11570,19 +8115,17 @@ function ShadowingDurationLabel(totalSeconds) {
   const seconds = value % 60;
   return minutes + ' 分 ' + pad2(seconds) + ' 秒';
 }
-
 function ShadowingWordsLabel(words) {
   const value = Number(words) || 0;
   return value + ' 词';
 }
-
 const SHADOWING_AUDIO_MEDIA_BASE = API_BASE + '/media/listening/';
-
 /** URLs of the pre-generated standard-pronunciation MP3s for a sentence, or null. */
 function ShadowingLocalAudioUrls(unitId) {
   try {
-    if (typeof SHADOWING_AUDIO === 'undefined' || !SHADOWING_AUDIO || !SHADOWING_AUDIO.units) return null;
-    const entry = SHADOWING_AUDIO.units[unitId];
+    const audio = RealDataGet('shadowingAudio');
+    if (!audio || !audio.units) return null;
+    const entry = audio.units[unitId];
     if (!entry || !Array.isArray(entry.parts) || entry.parts.length === 0) return null;
     return entry.parts.map(function toAudioUrl(part) {
       return SHADOWING_AUDIO_MEDIA_BASE + encodeURIComponent(String(part));
@@ -11591,11 +8134,9 @@ function ShadowingLocalAudioUrls(unitId) {
     return null;
   }
 }
-
 function ShadowingView(props) {
   const { toast, L, settings } = props;
   useLocaleRevision(props.locale);
-
   const [currentId, setCurrentId] = React.useState(SHADOWING_UNITS.length > 0 ? SHADOWING_UNITS[0].id : '');
   const [done, setDone] = React.useState(ShadowingDoneRead);
   const [rate, setRate] = React.useState(function initialRate() {
@@ -11615,7 +8156,17 @@ function ShadowingView(props) {
   const [recognitionActive, setRecognitionActive] = React.useState(false);
   const [clips, setClips] = React.useState({});
   const [message, setMessage] = React.useState('');
-
+  const scriptRequest = useRealData('shadowing');
+  const [ready, setReady] = React.useState(SHADOWING_READY);
+  useRealData('shadowingAudio');
+  React.useEffect(function prepareShadowingScript() {
+    if (ready || !scriptRequest.data) return;
+    if (!ShadowingPrepare(scriptRequest.data)) return;
+    setDone(ShadowingDoneRead());
+    setCurrentId(SHADOWING_UNITS.length > 0 ? SHADOWING_UNITS[0].id : '');
+    setExpandedSectionId(SHADOWING_SECTION_META.length > 0 ? SHADOWING_SECTION_META[0].id : '');
+    setReady(true);
+  }, [scriptRequest.data, ready]);
   const mountedRef = React.useRef(true);
   const recorderRef = React.useRef(null);
   const recognitionRef = React.useRef(null);
@@ -11626,15 +8177,11 @@ function ShadowingView(props) {
   const clipUrlsRef = React.useRef({});
   const mineAudioRef = React.useRef(null);
   const standardAudioRef = React.useRef(null);
-  // Generation tokens: invalidating them makes any pending mic authorization
-  // or in-flight audio chain a no-op, preventing stale closures from acting
-  // on a different sentence after the user navigated or hit stop.
   const recordSeqRef = React.useRef(0);
   const playSeqRef = React.useRef(0);
   const setMessageSafe = React.useCallback(function setMessageSafely(text) {
     if (mountedRef.current) setMessage(text || '');
   }, []);
-
   React.useEffect(function trackMount() {
     mountedRef.current = true;
     return function cleanupShadowing() {
@@ -11668,13 +8215,10 @@ function ShadowingView(props) {
       try { Speech.stopSpeaking(); } catch (error) { /* ignore */ }
     };
   }, []);
-
   React.useEffect(function persistDone() {
     ShadowingDoneWrite(done);
   }, [done]);
-
   React.useEffect(function resetOnUnitChange() {
-    // Any pending mic authorization belongs to the previous sentence; abandon it.
     recordSeqRef.current += 1;
     playSeqRef.current += 1;
     recordingUnitRef.current = '';
@@ -11695,26 +8239,22 @@ function ShadowingView(props) {
       standardAudioRef.current = null;
     }
   }, [currentId, setMessageSafe]);
-
   const unit = ShadowingUnitOf(currentId) || (SHADOWING_UNITS.length > 0 ? SHADOWING_UNITS[0] : null);
   const clip = unit ? clips[unit.id] : null;
   const doneCount = done.size;
-  const progressPercent = SHADOWING_TOTAL_SENTENCES > 0 ? Math.round((doneCount / SHADOWING_TOTAL_SENTENCES) * 100) : 0;
-
+  const progressPercent = SHADOWING_UNITS.length > 0 ? Math.round((doneCount / SHADOWING_UNITS.length) * 100) : 0;
   function stopStandardAudio() {
     if (standardAudioRef.current) {
       try { standardAudioRef.current.pause(); } catch (error) { /* ignore */ }
       standardAudioRef.current = null;
     }
   }
-
   function stopStandard() {
     playSeqRef.current += 1; // invalidate any in-flight playback chain
     stopStandardAudio();
     try { Speech.stopSpeaking(); } catch (error) { /* ignore */ }
     setSpeaking(false);
   }
-
   function speakStandardFallback() {
     if (!Speech.supported()) {
       if (mountedRef.current) setSpeaking(false);
@@ -11729,7 +8269,6 @@ function ShadowingView(props) {
         if (mountedRef.current) setSpeaking(false);
       });
   }
-
   function playStandard() {
     if (!unit) return;
     if (recording) return; // do not record the speaker into the mic clip
@@ -11785,7 +8324,6 @@ function ShadowingView(props) {
     }
     playNextPart();
   }
-
   function playMine() {
     if (!clip || !clip.url) return;
     if (recording) return;
@@ -11822,7 +8360,6 @@ function ShadowingView(props) {
       }
     }
   }
-
   function stopMine() {
     playSeqRef.current += 1; // invalidate stale onended/onerror handlers
     if (mineAudioRef.current) {
@@ -11831,7 +8368,6 @@ function ShadowingView(props) {
     }
     setPlayingMine(false);
   }
-
   function clearClip(unitId) {
     if (clipUrlsRef.current[unitId]) {
       try { URL.revokeObjectURL(clipUrlsRef.current[unitId]); } catch (error) { /* ignore */ }
@@ -11850,7 +8386,6 @@ function ShadowingView(props) {
       return next;
     });
   }
-
   function startRecording() {
     if (!unit || recording) return;
     if (recordingUnitRef.current) return; // a mic request is already pending
@@ -11929,14 +8464,11 @@ function ShadowingView(props) {
         }
       });
   }
-
   function cancelPendingRecording() {
-    // Abandon a mic request still awaiting user authorization.
     recordSeqRef.current += 1;
     if (recordingUnitRef.current) recordingUnitRef.current = '';
     setMessageSafe('');
   }
-
   function stopRecording() {
     recordSeqRef.current += 1; // stop callbacks/interval from the old take
     const handle = recorderRef.current;
@@ -12001,18 +8533,15 @@ function ShadowingView(props) {
         toast(L('录音保存失败，请重试', 'Could not save recording'), 'warn');
       });
   }
-
   function toggleRecording() {
     if (recording) {
       stopRecording();
     } else if (recordingUnitRef.current) {
-      // A mic authorization is pending: treat this tap as a cancel.
       cancelPendingRecording();
     } else {
       startRecording();
     }
   }
-
   function redoRecording() {
     if (!unit) return;
     if (recording) stopRecording();
@@ -12022,7 +8551,6 @@ function ShadowingView(props) {
     setMessage('');
     startRecording();
   }
-
   function toggleDone() {
     if (!unit) return;
     setDone(function toggleDoneSet(previous) {
@@ -12032,7 +8560,6 @@ function ShadowingView(props) {
       return next;
     });
   }
-
   function goUnit(id) {
     if (!id) return;
     const target = ShadowingUnitOf(id);
@@ -12044,12 +8571,10 @@ function ShadowingView(props) {
     setCurrentId(target.id);
     setExpandedSectionId(target.sectionId);
   }
-
   function changeRate(next) {
     setRate(next);
     writeLocal(SHADOWING_RATE_KEY, next);
   }
-
   function toggleShowZh() {
     setShowZh(function flip(previous) {
       const next = !previous;
@@ -12057,13 +8582,11 @@ function ShadowingView(props) {
       return next;
     });
   }
-
   function toggleSection(sectionId) {
     setExpandedSectionId(function toggle(current) {
       return current === sectionId ? '' : sectionId;
     });
   }
-
   React.useEffect(function bindShadowingKeys() {
     function isTypingTarget(target) {
       if (!target) return false;
@@ -12106,11 +8629,12 @@ function ShadowingView(props) {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [unit, playingMine, recording, rate, showZh, clips, done]);
-
+  if (!ready) {
+    return h('div', null, h(Loading, { label: L('正在加载跟读稿…', 'Loading the shadowing script…'), rows: 3 }));
+  }
   if (!unit) {
     return h('div', null, h(Empty, { icon: 'mic', title: L('还没有演讲稿', 'No script yet'), desc: L('运行 node scripts/build-shadowing.mjs 生成跟读数据', 'Run the build script to generate data') }));
   }
-
   function renderHeader() {
     return h(Card, { className: 'ec-shadow-head' },
       h('div', { className: 'ec-shadow-head-main' },
@@ -12118,14 +8642,14 @@ function ShadowingView(props) {
         h('div', { className: 'ec-shadow-title' }, SHADOWING_SCRIPT.title),
         h('div', { className: 'ec-shadow-sub' },
           (SHADOWING_SCRIPT.subtitle || L('中英对照演讲稿', 'Bilingual speech draft')) + ' · ' +
-            SHADOWING_SECTION_META.length + ' 段 · ' + SHADOWING_TOTAL_SENTENCES + ' 句 · 约 ' +
+            SHADOWING_SECTION_META.length + ' 段 · ' + SHADOWING_UNITS.length + ' 句 · 约 ' +
             (SHADOWING_SCRIPT.counts && SHADOWING_SCRIPT.counts.estimatedMinutes ? SHADOWING_SCRIPT.counts.estimatedMinutes : '10') + ' 分钟'),
       ),
       h('div', { className: 'ec-shadow-progress' },
         h('div', { className: 'ec-shadow-progress-top' },
-          h('div', null, h('span', { className: 'ec-shadow-progress-num' }, doneCount), h('span', { className: 'ec-shadow-progress-total' }, ' / ' + SHADOWING_TOTAL_SENTENCES + ' 句完成')),
+          h('div', null, h('span', { className: 'ec-shadow-progress-num' }, doneCount), h('span', { className: 'ec-shadow-progress-total' }, ' / ' + SHADOWING_UNITS.length + ' 句完成')),
           h('div', { className: 'ec-shadow-progress-pct' }, progressPercent + '%')),
-        h(ProgressBar, { value: doneCount, total: SHADOWING_TOTAL_SENTENCES, tone: progressPercent >= 100 ? 'ok' : 'brand' }),
+        h(ProgressBar, { value: doneCount, total: SHADOWING_UNITS.length, tone: progressPercent >= 100 ? 'ok' : 'brand' }),
         h('div', { className: 'ec-shadow-toolbar' },
           h(Segmented, {
             options: [{ value: 0.8, label: '慢速 0.8x' }, { value: 1, label: '正常 1.0x' }],
@@ -12138,14 +8662,13 @@ function ShadowingView(props) {
       ),
     );
   }
-
   function renderCurrent() {
     const suggestedSeconds = unit.estimatedSeconds || Math.max(1, Math.round((unit.words / 100) * 60));
     const overCue = clip ? clip.seconds > suggestedSeconds * 1.8 : false;
     return h(Card, { className: 'ec-shadow-current' },
       h('div', { className: 'ec-shadow-current-head' },
         h('div', { className: 'ec-shadow-current-meta' },
-          h(Pill, { tone: 'brand' }, L('第 ' + unit.number + ' / ' + SHADOWING_TOTAL_SENTENCES + ' 句', 'Sentence ' + unit.number + ' of ' + SHADOWING_TOTAL_SENTENCES)),
+          h(Pill, { tone: 'brand' }, L('第 ' + unit.number + ' / ' + SHADOWING_UNITS.length + ' 句', 'Sentence ' + unit.number + ' of ' + SHADOWING_UNITS.length)),
           h('span', { className: 'ec-small ec-muted' }, unit.sectionTitle + (unit.sectionTime ? ' · ' + unit.sectionTime : '')),
         ),
         h('div', { className: 'ec-shadow-current-actions' },
@@ -12219,7 +8742,6 @@ function ShadowingView(props) {
       ),
     );
   }
-
   function renderSections() {
     return h(Card, { title: L('全部段落', 'All sections'), subtitle: L('点击句子快速跳转；已录音的句子会打勾', 'Tap a sentence to jump; recorded ones are checked') },
       h('div', { className: 'ec-shadow-sections' },
@@ -12263,7 +8785,6 @@ function ShadowingView(props) {
       ),
     );
   }
-
   function renderTips() {
     return h(Card, { title: L('怎么练', 'How to practice'), subtitle: L('建议每句 3 遍：听 → 读 → 录音比对', 'Three takes per sentence: listen → read → record & compare') },
       h(Bullets, {
@@ -12277,7 +8798,6 @@ function ShadowingView(props) {
       }),
     );
   }
-
   return h('div', { className: 'ec-shadow' },
     renderHeader(),
     renderCurrent(),
@@ -12285,7 +8805,6 @@ function ShadowingView(props) {
     renderTips(),
   );
 }
-
 CSS_CHUNKS.push(`
 .ec-shadow { display: flex; flex-direction: column; gap: 16px; }
 .ec-shadow-head { background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ec-brand) 9%, transparent), transparent 60%), var(--ec-surface); }
@@ -12344,13 +8863,6 @@ CSS_CHUNKS.push(`
 `);
 
     // ===== views/80-settings.js ==============================================
-// ===== SettingsView：学习设置 / 备考设置 / 使用指南 / 数据管理 / 关于 =====
-// 由 scripts/build-client.mjs 拼入 Client 的单一 factory 闭包：
-// 禁止 import/export/JSX/require/第三方库/顶层 await/顶层副作用；顶层只允许
-// 声明与 CSS_CHUNKS.push；其它顶层标识符一律带 Settings 前缀，避免撞名。
-// 网络只走 props.api；持久化设置走 POST /settings；本地数据走 /data/export、
-// /data/import、/data/reset；唯一允许的 DOM 创建是导出时下载用的 <a> 标签。
-
 CSS_CHUNKS.push(`
 .ec-settings-row {
   display: flex;
@@ -12405,13 +8917,7 @@ CSS_CHUNKS.push(`
   line-height: 1.8;
 }
 `);
-
-// ---------------------------------------------------------------------------
-// 常量与纯函数（全部 Settings 前缀，与其它视图共享同一闭包）
-// ---------------------------------------------------------------------------
-
 const SettingsVersion = '0.1.0';
-
 /** Human-readable client bundle build id (injected by scripts/build-client.mjs). */
 function SettingsBuildLabel() {
   try {
@@ -12432,7 +8938,6 @@ const SettingsRateOptions = [
   { value: 0.95, label: '0.95×' },
   { value: 1.1, label: '1.1×' },
 ];
-
 /** 默认考试日期：当年 12 月第二个周六（CET-6 笔试惯例），已过则顺延（与宿主端一致）。 */
 function SettingsDefaultExamDate() {
   const now = new Date();
@@ -12440,7 +8945,6 @@ function SettingsDefaultExamDate() {
   const key = SettingsCetExamDateOf(year);
   return ymd(now) > key ? SettingsCetExamDateOf(year + 1) : key;
 }
-
 function SettingsCetExamDateOf(year) {
   let saturdays = 0;
   for (let day = 1; day <= 31; day += 1) {
@@ -12453,13 +8957,11 @@ function SettingsCetExamDateOf(year) {
   }
   return `${year}-12-12`;
 }
-
 function SettingsClampInt(value, fallback, min, max) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return fallback;
   return Math.round(clampNumber(numeric, min, max));
 }
-
 function SettingsSame(a, b) {
   try {
     return JSON.stringify(a) === JSON.stringify(b);
@@ -12467,7 +8969,6 @@ function SettingsSame(a, b) {
     return false;
   }
 }
-
 /** 0.8 / 0.95 / 1.1 三档，非法值回退到 0.95。 */
 function SettingsNormalizeSettings(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
@@ -12484,7 +8985,6 @@ function SettingsNormalizeSettings(raw) {
     soundEffects: source.soundEffects !== false,
   };
 }
-
 /** 备考设置的规范化：日期必须 YYYY-MM-DD，数字按界面范围收敛。 */
 function SettingsNormalizeProfile(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
@@ -12497,7 +8997,6 @@ function SettingsNormalizeProfile(raw) {
     dailyMinutes: SettingsClampInt(source.dailyMinutes, 45, 10, 180),
   };
 }
-
 /** 表单草稿：数字字段保存为字符串，方便受控输入。 */
 function SettingsDraftProfile(profile) {
   const normalized = SettingsNormalizeProfile(profile);
@@ -12509,21 +9008,18 @@ function SettingsDraftProfile(profile) {
     dailyMinutes: String(normalized.dailyMinutes),
   };
 }
-
 function SettingsDaysLeft(today, examDate) {
   if (typeof today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
   if (typeof examDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(examDate)) return null;
   const diff = daysBetween(today, examDate);
   return Number.isFinite(diff) ? diff : null;
 }
-
 function SettingsDateAfter(days) {
   const offset = Number(days);
   const base = new Date();
   if (Number.isFinite(offset)) base.setDate(base.getDate() + offset);
   return ymd(base);
 }
-
 /** Speech.voices() 可能为空（Chromium 异步加载语音列表），全部防御性处理。 */
 function SettingsVoiceOptions() {
   try {
@@ -12535,7 +9031,6 @@ function SettingsVoiceOptions() {
     return [];
   }
 }
-
 /** api.get('/data/export') 正常返回 state 本身；这里兼容信封/嵌套形式。 */
 function SettingsExportState(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
@@ -12544,21 +9039,13 @@ function SettingsExportState(raw) {
   if (raw.state && typeof raw.state === 'object') return raw.state;
   return raw;
 }
-
 function SettingsCountOf(state, field) {
   if (!state || typeof state !== 'object') return 0;
   const value = state[field];
   if (!value || typeof value !== 'object' || Array.isArray(value)) return 0;
   return Object.keys(value).length;
 }
-
-
-// ---------------------------------------------------------------------------
-// SettingsView
-// ---------------------------------------------------------------------------
-
 const SettingsLocalKeepOnReset = new Set(['appearance', 'tab']);
-
 function SettingsLocalSnapshot() {
   const out = {};
   try {
@@ -12572,7 +9059,6 @@ function SettingsLocalSnapshot() {
   }
   return out;
 }
-
 function SettingsLocalRestore(map) {
   if (!map || typeof map !== 'object') return 0;
   let restored = 0;
@@ -12583,7 +9069,6 @@ function SettingsLocalRestore(map) {
         window.localStorage.setItem(key, String(map[key]));
         restored += 1;
       } catch (error) {
-        // skip entries that cannot be written
       }
     });
   } catch (error) {
@@ -12591,7 +9076,6 @@ function SettingsLocalRestore(map) {
   }
   return restored;
 }
-
 function SettingsLocalClear() {
   try {
     const keys = [];
@@ -12603,14 +9087,11 @@ function SettingsLocalClear() {
     }
     keys.forEach((key) => window.localStorage.removeItem(key));
   } catch (error) {
-    // best-effort cleanup
   }
 }
-
 function SettingsView(props) {
   const api = props.api;
   const ai = props.ai && typeof props.ai === 'object' ? props.ai : { available: false, model: '' };
-
   const [draftSettings, setDraftSettings] = React.useState(() => SettingsNormalizeSettings(props.settings));
   const [draftProfile, setDraftProfile] = React.useState(() => SettingsDraftProfile(props.profile));
   const [savingSettings, setSavingSettings] = React.useState(false);
@@ -12628,8 +9109,6 @@ function SettingsView(props) {
   const profileTouchedRef = React.useRef(false);
   const settingsEditSeqRef = React.useRef(0);
   const profileEditSeqRef = React.useRef(0);
-
-  // props 刷新后把草稿同步成服务端最新值；用户有未保存编辑时不覆盖草稿。
   React.useEffect(() => {
     if (settingsTouchedRef.current) return;
     setDraftSettings(SettingsNormalizeSettings(props.settings));
@@ -12638,11 +9117,7 @@ function SettingsView(props) {
     if (profileTouchedRef.current) return;
     setDraftProfile(SettingsDraftProfile(props.profile));
   }, [props.profile]);
-
   const voices = React.useMemo(() => SettingsVoiceOptions(), [voiceNonce]);
-
-  // Voice lists load asynchronously in Chromium; refresh the list twice so the
-  // user can pick a local voice without pressing Refresh manually.
   React.useEffect(function loadVoicesLater() {
     const first = window.setTimeout(() => setVoiceNonce((value) => value + 1), 600);
     const second = window.setTimeout(() => setVoiceNonce((value) => value + 1), 2500);
@@ -12654,24 +9129,19 @@ function SettingsView(props) {
   const settingsDirty = !SettingsSame(SettingsNormalizeSettings(draftSettings), SettingsNormalizeSettings(props.settings));
   const profileDirty = !SettingsSame(SettingsNormalizeProfile(draftProfile), SettingsNormalizeProfile(props.profile));
   const storeSettings = props.settings && typeof props.settings === 'object' ? props.settings : {};
-
   function reloadBootstrap() {
     if (typeof props.reload === 'function') props.reload();
   }
-
   function updateSettings(patch) {
     settingsTouchedRef.current = true;
     settingsEditSeqRef.current += 1;
     setDraftSettings((previous) => ({ ...previous, ...patch }));
   }
-
   function updateProfile(patch) {
     profileTouchedRef.current = true;
     profileEditSeqRef.current += 1;
     setDraftProfile((previous) => ({ ...previous, ...patch }));
   }
-
-  // ---- 学习设置 ----
   async function saveSettings() {
     if (savingSettings) return;
     const next = SettingsNormalizeSettings(draftSettings);
@@ -12694,7 +9164,6 @@ function SettingsView(props) {
       setSavingSettings(false);
     }
   }
-
   function speakTest() {
     if (typeof Speech === 'undefined' || !Speech || typeof Speech.speak !== 'function' || !Speech.supported()) {
       toast(L('当前浏览器不支持语音合成', 'Speech synthesis is not supported in this browser'), 'warn');
@@ -12712,8 +9181,6 @@ function SettingsView(props) {
       });
     }
   }
-
-  // ---- 备考设置 ----
   async function saveProfile() {
     if (savingProfile) return;
     const next = SettingsNormalizeProfile(draftProfile);
@@ -12740,8 +9207,6 @@ function SettingsView(props) {
       setSavingProfile(false);
     }
   }
-
-  // ---- 数据管理 ----
   async function exportData() {
     if (exporting) return;
     setExporting(true);
@@ -12766,8 +9231,6 @@ function SettingsView(props) {
       setExporting(false);
     }
   }
-
-  // 导出 Anki 兼容 CSV：word,phonetic,translation,tags（UTF-8 BOM，Excel/Anki 均可直接读）。
   async function exportAnkiCsv() {
     if (exportingAnki) return;
     setExportingAnki(true);
@@ -12816,21 +9279,17 @@ function SettingsView(props) {
       setExportingAnki(false);
     }
   }
-
   function pickImportFile() {
     const input = fileRef.current;
     if (!input) return;
     input.value = '';
     input.click();
   }
-
   async function handleImportFile(event) {
     const input = event && event.target;
     const file = input && input.files && input.files[0];
     if (!file) return;
     try {
-      // Guard against huge files freezing the main thread and against the 2MB
-      // request body cap on the host import endpoint.
       if (file.size > 2 * 1024 * 1024) {
         toast(L('备份文件超过 2MB，无法导入。', 'Backup file exceeds 2MB and cannot be imported.'), 'error');
         return;
@@ -12839,8 +9298,6 @@ function SettingsView(props) {
       const parsed = JSON.parse(text);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('invalid shape');
       const state = SettingsExportState(parsed);
-      // Reject arbitrary JSON objects: importing {} would wipe all learning
-      // data once the host normalizer fills in defaults.
       const requiredKeys = ['words', 'days', 'profile', 'settings'];
       const looksLikeBackup = state && typeof state === 'object' && !Array.isArray(state)
         && requiredKeys.some((key) => Object.prototype.hasOwnProperty.call(state, key))
@@ -12866,22 +9323,15 @@ function SettingsView(props) {
       if (input) input.value = '';
     }
   }
-
   async function importData() {
     if (!pendingImport || importing) return;
     setImporting(true);
     try {
-      // Strip the browser-only snapshot before uploading; the host state
-      // schema has no clientLocal field and the bundle must stay under 2MB.
       const { clientLocal, ...stateForServer } = pendingImport.state;
       const result = await api.post('/data/import', { state: stateForServer });
       const words = Number(result && result.words) || pendingImport.words;
-      // Import is a full replace, so clear local records first, then restore
-      // exactly what the backup carried (避免新旧本机记录混合).
       SettingsLocalClear();
       const restoredLocal = SettingsLocalRestore(pendingImport.clientLocal || clientLocal);
-      // Clear unsaved drafts so the sync effect adopts the freshly imported data
-      // instead of a stale old draft clobbering it on the next save.
       settingsTouchedRef.current = false;
       profileTouchedRef.current = false;
       setDraftSettings(SettingsNormalizeSettings(props.settings));
@@ -12900,7 +9350,6 @@ function SettingsView(props) {
       setImporting(false);
     }
   }
-
   async function resetData() {
     if (resetting) return;
     setResetting(true);
@@ -12925,15 +9374,12 @@ function SettingsView(props) {
       setResetting(false);
     }
   }
-
-  // ---- 渲染小工具 ----
   function renderSaveBadge(dirty) {
     return dirty
       ? h('span', { className: 'ec-tiny', style: { color: 'var(--dsw-alias-state-warn-primary, #b26a00)' } },
         L('未保存', 'Unsaved'))
       : h('span', { className: 'ec-tiny ec-faint' }, L('已同步', 'Saved'));
   }
-
   function renderToggleRow(key, title, hint) {
     return h('div', { key, className: 'ec-settings-row' },
       h('div', { className: 'ec-settings-toggle' },
@@ -12946,7 +9392,6 @@ function SettingsView(props) {
       }),
     );
   }
-
   function renderLearningCard() {
     const voiceHint = voices.length
       ? L('用于单词发音；优先选「本地」语音，网络语音首次发声可能等较久。可先试听再保存。', 'Used for word pronunciation. Prefer a “local” voice — network voices can be slow on first use. Test before saving.')
@@ -13002,7 +9447,6 @@ function SettingsView(props) {
         : null,
     );
   }
-
   function renderProfileCard() {
     const daysLeft = SettingsDaysLeft(props.today, draftProfile.examDate);
     const dateHint = daysLeft === null
@@ -13080,7 +9524,6 @@ function SettingsView(props) {
         : null,
     );
   }
-
   function renderGuideCard() {
     const guide = [
       L('词汇：先完成今日到期复习，再学新词；搜索基于 ECDICT 词库，可随时加入生词本。', 'Vocabulary: clear due reviews first, then learn new words; search is powered by the local ECDICT dictionary.'),
@@ -13095,7 +9538,6 @@ function SettingsView(props) {
       subtitle: L('一分钟了解英语教练的玩法', 'A one-minute overview of English Coach'),
     }, h(Bullets, { items: guide }));
   }
-
   function renderDataCard() {
     return h(Card, {
       title: L('数据管理', 'Data'),
@@ -13168,13 +9610,11 @@ function SettingsView(props) {
       }),
     );
   }
-
   function renderAboutCard() {
-    const realReadingPapers = (typeof REAL_READING_DATA === 'object' && REAL_READING_DATA && Array.isArray(REAL_READING_DATA.papers)) ? REAL_READING_DATA.papers.length : 0;
-    const realListeningPapers = (typeof REAL_LISTENING_BANK === 'object' && REAL_LISTENING_BANK && Array.isArray(REAL_LISTENING_BANK.papers)) ? REAL_LISTENING_BANK.papers.length : 0;
-    const realReadingSections = (typeof REAL_READING_DATA === 'object' && REAL_READING_DATA && Array.isArray(REAL_READING_DATA.papers))
-      ? REAL_READING_DATA.papers.reduce(function (sum, paper) { return sum + (Array.isArray(paper.sections) ? paper.sections.length : 0); }, 0)
-      : 0;
+    const realSummary = props.realSummary || {};
+    const realReadingPapers = Number(realSummary.readingPapers) || 0;
+    const realListeningPapers = Number(realSummary.listeningPapers) || 0;
+    const realReadingSections = Number(realSummary.readingSections) || 0;
     const content = [
       { key: 'real-sections', zh: '真题阅读', en: 'Past reading', unitZh: '篇', unitEn: 'passages', count: realReadingSections },
       { key: 'real-papers', zh: '真题套数', en: 'Past sets', unitZh: '套', unitEn: 'sets', count: realReadingPapers },
@@ -13223,7 +9663,6 @@ function SettingsView(props) {
       ),
     );
   }
-
   function renderImportModal() {
     if (!pendingImport) return null;
     return h(Modal, {
@@ -13263,7 +9702,6 @@ function SettingsView(props) {
       ),
     );
   }
-
   function renderResetModal() {
     if (!confirmReset) return null;
     return h(Modal, {
@@ -13293,11 +9731,9 @@ function SettingsView(props) {
       ),
     );
   }
-
   const examDaysLeft = props.examInfo && Number.isFinite(Number(props.examInfo.daysLeft))
     ? Number(props.examInfo.daysLeft)
     : null;
-
   return h('div', null,
     h(SectionHead, {
       first: true,
@@ -13366,35 +9802,7 @@ function SettingsView(props) {
           StatsSkillRows: typeof StatsSkillRows === 'function' ? StatsSkillRows : null,
         },
         data: {
-          realReading: typeof REAL_READING_DATA !== 'undefined' && REAL_READING_DATA
-            ? {
-              papers: (REAL_READING_DATA.papers || []).length,
-              sections: (REAL_READING_DATA.papers || []).reduce((sum, paper) => sum + ((paper.sections || []).length), 0),
-            }
-            : null,
-          realListeningAnswers: typeof REAL_LISTENING_ANSWERS !== 'undefined' && REAL_LISTENING_ANSWERS
-            ? Object.keys(REAL_LISTENING_ANSWERS.answers || {}).length
-            : 0,
-          answerManifest: typeof REAL_LISTENING_ANSWER_MANIFEST !== 'undefined' && REAL_LISTENING_ANSWER_MANIFEST
-            ? {
-              papers: Object.keys(REAL_LISTENING_ANSWER_MANIFEST.papers || {}).length,
-              counts: REAL_LISTENING_ANSWER_MANIFEST.counts || null,
-              conflicting: Object.values(REAL_LISTENING_ANSWER_MANIFEST.papers || {}).filter((entry) => entry && entry.confidence === 'conflicting').length,
-              unverified: Object.values(REAL_LISTENING_ANSWER_MANIFEST.papers || {}).filter((entry) => entry && entry.confidence === 'unverified').length,
-            }
-            : null,
-          realListeningBank: typeof REAL_LISTENING_BANK !== 'undefined' && REAL_LISTENING_BANK
-            ? { papers: Object.keys(REAL_LISTENING_BANK).length }
-            : null,
-          shadowingAudio: typeof SHADOWING_AUDIO !== 'undefined' && SHADOWING_AUDIO
-            ? {
-              units: Object.keys(SHADOWING_AUDIO.units || {}).length,
-              parts: Object.keys(SHADOWING_AUDIO.units || {}).reduce((sum, key) => {
-                const entry = SHADOWING_AUDIO.units[key];
-                return sum + ((entry && entry.parts) ? entry.parts.length : 0);
-              }, 0),
-            }
-            : null,
+          onDemand: typeof REAL_DATA_PATHS === 'object' && REAL_DATA_PATHS ? Object.keys(REAL_DATA_PATHS).length : 0,
         },
       };
     }

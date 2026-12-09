@@ -255,6 +255,14 @@ function createClientContext(React) {
 }
 
 // --------------------------------------------------------------- mock props
+function readJsonFile(name) {
+  try {
+    return JSON.parse(readFileSync(join(PKG_ROOT, 'data', name), 'utf8'));
+  } catch (error) {
+    return null;
+  }
+}
+
 function buildMockProps(locale) {
   const profile = {
     examDate: '2026-12-19',
@@ -344,9 +352,22 @@ function buildMockProps(locale) {
       get: async (path) => {
         if (path === '/data/export') return exportState;
         if (path === '/exam/history') return examHistory;
+        if (path === '/data/real-reading') return readJsonFile('real-reading.json');
+        if (path === '/data/listening-bank') return readJsonFile('listening-bank.json');
+        if (path === '/data/listening-answers') return readJsonFile('listening-answers.json');
+        if (path === '/data/listening-overrides') return readJsonFile('real-listening-answers.json');
+        if (path === '/data/shadowing') return readJsonFile('shadowing.json');
+        if (path === '/data/shadowing-audio') return readJsonFile('shadowing-audio.json');
         return null;
       },
       post: async () => null,
+    },
+    realSummary: {
+      readingPapers: 27,
+      readingSections: 82,
+      listeningPapers: 27,
+      shadowingSections: 13,
+      shadowingSentences: 124,
     },
     bootstrap,
     stats,
@@ -593,32 +614,61 @@ function main() {
     }
   }
 
-  // --- bundled real-exam data ---------------------------------------------
+  // --- on-demand real-exam data (loaded from disk, not from the bundle) ----
   const data = internals.data || {};
-  if (!data.realReading || data.realReading.sections < 60 || data.realReading.papers < 10) {
-    fail(`real reading data missing or too small: ${JSON.stringify(data.realReading)}`);
+  if (!data.onDemand || data.onDemand < 5) {
+    fail(`on-demand data map missing: ${JSON.stringify(data)}`);
   } else {
-    pass(`real reading data: ${data.realReading.papers} papers / ${data.realReading.sections} sections`);
+    pass(`on-demand data endpoints: ${data.onDemand}`);
   }
-  if (!data.realListeningBank || data.realListeningBank.papers < 20) {
-    fail(`bundled listening bank missing or too small: ${JSON.stringify(data.realListeningBank)}`);
+  const readJson = (name) => {
+    try {
+      return JSON.parse(readFileSync(join(PKG_ROOT, 'data', name), 'utf8'));
+    } catch (error) {
+      return null;
+    }
+  };
+  const realReading = readJson('real-reading.json');
+  const readingPapers = realReading && Array.isArray(realReading.papers) ? realReading.papers : [];
+  const readingSections = readingPapers.reduce((sum, paper) => sum + ((paper.sections || []).length), 0);
+  if (readingSections < 60 || readingPapers.length < 10) {
+    fail(`real reading data missing or too small: ${readingPapers.length} papers / ${readingSections} sections`);
   } else {
-    pass(`real listening bank: ${data.realListeningBank.papers} papers (offline)`);
+    pass(`real reading data: ${readingPapers.length} papers / ${readingSections} sections`);
   }
-  if (!data.realListeningAnswers || data.realListeningAnswers < 10) {
-    fail(`real listening answer overrides missing: ${data.realListeningAnswers}`);
+  const listeningBank = readJson('listening-bank.json');
+  const listeningPapers = listeningBank ? Object.keys(listeningBank).filter((key) => key.charAt(0) !== '_').length : 0;
+  if (listeningPapers < 20) {
+    fail(`listening bank missing or too small: ${listeningPapers} papers`);
   } else {
-    pass(`real listening answers: ${data.realListeningAnswers} papers`);
+    pass(`real listening bank: ${listeningPapers} papers (on demand)`);
   }
-  if (!data.answerManifest || data.answerManifest.papers < 20) {
-    fail(`listening answer manifest missing or too small: ${JSON.stringify(data.answerManifest)}`);
+  const overrides = readJson('real-listening-answers.json');
+  const overrideCount = overrides && overrides.answers ? Object.keys(overrides.answers).length : 0;
+  if (overrideCount < 10) {
+    fail(`real listening answer overrides missing: ${overrideCount}`);
   } else {
-    pass(`listening answer manifest: ${data.answerManifest.papers} papers (${data.answerManifest.conflicting} disputed, ${data.answerManifest.unverified} unverified)`);
+    pass(`real listening answers: ${overrideCount} papers`);
   }
-  if (!data.shadowingAudio || data.shadowingAudio.units < 100 || data.shadowingAudio.parts < data.shadowingAudio.units) {
-    fail(`pre-generated shadowing audio manifest missing or too small: ${JSON.stringify(data.shadowingAudio)}`);
+  const manifest = readJson('listening-answers.json');
+  const manifestPapers = manifest && manifest.papers ? Object.keys(manifest.papers).length : 0;
+  if (manifestPapers < 20) {
+    fail(`listening answer manifest missing or too small: ${manifestPapers}`);
   } else {
-    pass(`shadowing standard audio: ${data.shadowingAudio.units} sentences / ${data.shadowingAudio.parts} mp3 parts (local)`);
+    const entries = Object.values(manifest.papers || {}).filter(Boolean);
+    const conflicting = entries.filter((entry) => entry.confidence === 'conflicting').length;
+    const unverified = entries.filter((entry) => entry.confidence === 'unverified').length;
+    pass(`listening answer manifest: ${manifestPapers} papers (${conflicting} disputed, ${unverified} unverified)`);
+  }
+  const shadowingAudio = readJson('shadowing-audio.json');
+  const audioUnits = shadowingAudio && shadowingAudio.units ? Object.keys(shadowingAudio.units).length : 0;
+  const audioParts = shadowingAudio && shadowingAudio.units
+    ? Object.values(shadowingAudio.units).reduce((sum, entry) => sum + ((entry && entry.parts) ? entry.parts.length : 0), 0)
+    : 0;
+  if (audioUnits < 100 || audioParts < audioUnits) {
+    fail(`pre-generated shadowing audio manifest missing or too small: ${audioUnits} units / ${audioParts} parts`);
+  } else {
+    pass(`shadowing standard audio: ${audioUnits} sentences / ${audioParts} mp3 parts (local)`);
   }
 
   // --- stats chart helpers -------------------------------------------------

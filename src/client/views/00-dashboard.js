@@ -1,6 +1,6 @@
 // ===== DashboardView — overview =====
 // The overview tab aggregates everything the App already loaded via
-// /bootstrap (stats / profile / words / contentSummary) into: four KPI cards,
+// /bootstrap (stats / profile / words / realSummary) into: four KPI cards,
 // the daily-goal ring + progress bars, the learning entry points, vocabulary
 // totals, a 14-day heatmap and rule-based suggestions. The only extra request
 // is GET /activity?limit=8 for the recent activity feed.
@@ -299,27 +299,12 @@ function DashboardRealAccuracy() {
   return result;
 }
 
-const DASH_READING_SECTIONS = (function () {
-  const data = typeof REAL_READING_DATA === 'object' && REAL_READING_DATA ? REAL_READING_DATA : null;
-  if (data && data.counts && Number.isFinite(Number(data.counts.sections))) return Number(data.counts.sections);
-  if (data && Array.isArray(data.papers)) {
-    return data.papers.reduce((sum, paper) => sum + ((paper.sections || []).length), 0);
-  }
-  return 0;
-})();
-
-const DASH_LISTENING_PAPERS = (function () {
-  const bank = typeof REAL_LISTENING_BANK === 'object' && REAL_LISTENING_BANK ? REAL_LISTENING_BANK : null;
-  if (bank && Array.isArray(bank.papers)) return bank.papers.length;
-  return 0;
-})();
-
 function DashboardView(props) {
   const api = props.api;
   const stats = props.stats;
   const profile = props.profile || {};
   const wordsInfo = props.wordsInfo || { total: 0, counts: {} };
-  const contentSummary = props.contentSummary || {};
+  const realSummary = props.realSummary || {};
   const go = props.go;
   const today = props.today || ymd(new Date());
   const [radarNonce, setRadarNonce] = React.useState(0);
@@ -532,8 +517,8 @@ function DashboardView(props) {
   ];
 
   const skills = [
-    { tab: 'listening', icon: 'headphones', zh: '真题听力', en: 'Past listening', count: DASH_LISTENING_PAPERS, unitZh: '套', unitEn: 'papers' },
-    { tab: 'reading', icon: 'reading', zh: '真题阅读', en: 'Past reading', count: DASH_READING_SECTIONS, unitZh: '篇', unitEn: 'sections' },
+    { tab: 'listening', icon: 'headphones', zh: '真题听力', en: 'Past listening', count: realSummary.listeningPapers || 0, unitZh: '套', unitEn: 'papers' },
+    { tab: 'reading', icon: 'reading', zh: '真题阅读', en: 'Past reading', count: realSummary.readingSections || 0, unitZh: '篇', unitEn: 'sections' },
   ];
 
   const suggestions = buildSuggestions();

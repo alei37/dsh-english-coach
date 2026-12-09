@@ -292,152 +292,8 @@ const ReadingKindDescs = {
   matching: ['2 篇长文 · 10 条陈述匹配段落 A–J · 建议 15 分钟', '2 long passages · match 10 statements to paragraphs A–J · about 15 minutes'],
 };
 
-function ReadingKindLabel(kind) {
-  const pair = ReadingKindLabels[kind] || ReadingKindLabels.careful;
-  return L(pair[0], pair[1]);
-}
-
-function ReadingNormalizeKind(value) {
-  return ReadingKindOrder.indexOf(value) >= 0 ? value : 'careful';
-}
-
-function ReadingKindDesc(kind) {
-  const pair = ReadingKindDescs[kind] || ReadingKindDescs.careful;
-  return L(pair[0], pair[1]);
-}
-
-function ReadingKindOfItem(item) {
-  return ReadingNormalizeKind(item && item.kind);
-}
-
-function ReadingIsAnswered(value) {
-  return value !== undefined && value !== null && String(value).trim() !== '';
-}
-
-function ReadingHistoryOf(history, id) {
-  const source = history && typeof history === 'object' ? history : {};
-  const entry = source[id];
-  if (!entry || typeof entry !== 'object') return null;
-  const attempts = Number(entry.attempts) || 0;
-  const total = Number(entry.total) || 0;
-  const bestCorrect = Number(entry.bestCorrect) || 0;
-  return {
-    attempts,
-    total,
-    bestCorrect,
-    lastAt: typeof entry.lastAt === 'string' ? entry.lastAt : '',
-    lastSeconds: Number(entry.lastSeconds) || 0,
-  };
-}
-
-/** Suggested countdown length in seconds (at least half a minute). */
-function ReadingSecondsOf(passage) {
-  if (!passage) return 0;
-  const minutes = Number(passage.minutes);
-  return Math.max(60, Math.round((Number.isFinite(minutes) && minutes > 0 ? minutes : 10) * 60));
-}
-
-/** Flatten a passage into [{qid, index, answer, explanation}] for grading. */
-function ReadingQuestionsOf(passage, kind) {
-  if (!passage) return [];
-  if (kind === 'cloze') {
-    return (passage.blanks || [])
-      .slice()
-      .sort((a, b) => (Number(a.n) || 0) - (Number(b.n) || 0))
-      .map((blank, index) => ({
-        qid: String(blank.n),
-        index,
-        answer: blank.answer,
-        explanation: blank.explanation,
-      }));
-  }
-  if (kind === 'matching') {
-    return (passage.statements || [])
-      .slice()
-      .sort((a, b) => (Number(a.n) || 0) - (Number(b.n) || 0))
-      .map((statement, index) => ({
-        qid: String(statement.n),
-        index,
-        answer: statement.answer,
-        explanation: statement.explanation,
-      }));
-  }
-  return (passage.questions || []).map((question, index) => ({
-    qid: String(question.id),
-    index,
-    answer: question.answer,
-    explanation: question.explanation,
-  }));
-}
-
-/** Grade locally from the passage (GET /reading/:id includes answer/explanation). */
-function ReadingLocalResult(passage, kind, answers) {
-  const value = answers && typeof answers === 'object' ? answers : {};
-  const details = ReadingQuestionsOf(passage, kind).map((entry) => {
-    const raw = value[entry.qid];
-    const your = ReadingIsAnswered(raw) ? raw : '';
-    const expected = entry.answer === undefined || entry.answer === null ? '' : entry.answer;
-    return {
-      qid: entry.qid,
-      correct: your !== '' && String(your) === String(expected),
-      your,
-      answer: expected,
-      explanation: entry.explanation,
-    };
-  });
-  const correctCount = details.filter((detail) => detail.correct).length;
-  return {
-    correct: correctCount,
-    total: details.length,
-    score: percentOf(correctCount, details.length),
-    details,
-  };
-}
-
-/** Prefer the host result, but fall back to (or narrow to) the local grading. */
-function ReadingDisplayResult(apiPayload, local, focusQids) {
-  const focus = Array.isArray(focusQids) && focusQids.length ? focusQids.map((qid) => String(qid)) : null;
-  if (focus) {
-    const set = new Set(focus);
-    const details = local.details.filter((detail) => set.has(String(detail.qid)));
-    const correctCount = details.filter((detail) => detail.correct).length;
-    return {
-      correct: correctCount,
-      total: details.length,
-      score: percentOf(correctCount, details.length),
-      details,
-      record: apiPayload && apiPayload.record ? apiPayload.record : null,
-    };
-  }
-  if (!apiPayload || typeof apiPayload !== 'object') return local;
-  const rawDetails = Array.isArray(apiPayload.details) ? apiPayload.details : null;
-  const details = rawDetails && rawDetails.length ? rawDetails : local.details;
-  const correctCount = Number.isFinite(Number(apiPayload.correct))
-    ? Number(apiPayload.correct)
-    : details.filter((detail) => detail.correct).length;
-  const total = Number.isFinite(Number(apiPayload.total)) ? Number(apiPayload.total) : details.length;
-  return {
-    correct: correctCount,
-    total,
-    score: apiPayload.score,
-    details,
-    record: apiPayload.record || null,
-  };
-}
-
-function ReadingElapsedSeconds(totalSeconds, secondsLeft) {
-  const total = Math.max(0, Number(totalSeconds) || 0);
-  const left = Math.max(0, Number(secondsLeft) || 0);
-  return Math.max(0, Math.min(total, total - left));
-}
-
 // ---------------------------------------------------------------------------
-// ReadingView
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// Real exam reading (真题阅读) — bundled offline data, graded on the client
+// Real exam reading (真题阅读) — Host-loaded data, graded on the client
 // ---------------------------------------------------------------------------
 
 const ReadingRealKindOrder = ['cloze', 'matching', 'careful'];
@@ -447,15 +303,16 @@ const ReadingRealKindMeta = {
   careful: { zh: '仔细阅读', en: 'Careful reading', weight: 14.2, targetSeconds: 540 },
 };
 
-const ReadingRealSections = (() => {
+/** Real reading sections from the on-demand Host payload (empty until loaded). */
+function ReadingRealSections() {
   const out = [];
-  const data = typeof REAL_READING_DATA !== 'undefined' && REAL_READING_DATA ? REAL_READING_DATA : null;
+  const data = RealDataGet('reading');
   if (!data || !Array.isArray(data.papers)) return out;
   data.papers.forEach((paper) => {
     (paper.sections || []).forEach((section) => { out.push({ section, paper }); });
   });
   return out;
-})();
+}
 
 function ReadingRealKindLabel(kind) {
   const meta = ReadingRealKindMeta[kind];
@@ -539,11 +396,9 @@ function ReadingRealScoreText(score) {
   return value % 1 === 0 ? String(value) : value.toFixed(1);
 }
 
-const ReadingRealSectionIndex = (() => {
-  const index = {};
-  ReadingRealSections.forEach((entry) => { index[entry.section.id] = entry; });
-  return index;
-})();
+function ReadingRealEntry(sectionId) {
+  return ReadingRealSections().find((entry) => entry.section.id === sectionId) || null;
+}
 
 
 function ReadingRealReadMap() {
@@ -714,7 +569,7 @@ function ReadingRealPlan(history) {
   const doneToday = { cloze: false, matching: false, careful: false };
   const lastAt = { cloze: 0, matching: 0, careful: 0 };
   Object.keys(history || {}).forEach((id) => {
-    const entry = ReadingRealSectionIndex[id];
+    const entry = ReadingRealEntry(id);
     if (!entry) return;
     const record = history[id] || {};
     const at = Number(record.lastAt) || 0;
@@ -722,7 +577,7 @@ function ReadingRealPlan(history) {
     if (at && fmtDate(at, false) === today) doneToday[entry.section.kind] = true;
   });
   const pick = (kind) => {
-    const all = ReadingRealSections.filter((entry) => entry.section.kind === kind);
+    const all = ReadingRealSections().filter((entry) => entry.section.kind === kind);
     if (!all.length) return null;
     const fresh = all.filter((entry) => !history[entry.section.id]);
     if (fresh.length) return fresh[0];
@@ -794,95 +649,30 @@ CSS_CHUNKS.push(`
 
 function ReadingView(props) {
   const api = props.api;
+  const toast = props.toast;
+  const reload = props.reload;
+  const realSummary = props.realSummary || {};
 
-  // ---- state -------------------------------------------------------------
-  const [kind, setKind] = React.useState(() => ReadingNormalizeKind(readLocal('reading-kind', 'careful')));
-  const [selected, setSelected] = React.useState(null);
-  const [answers, setAnswers] = React.useState({});
-  const [flags, setFlags] = React.useState({});
-  const [activeBlank, setActiveBlank] = React.useState(1);
-  const [result, setResult] = React.useState(null);
-  const [submitting, setSubmitting] = React.useState(false);
-  const [confirmSubmit, setConfirmSubmit] = React.useState(null);
-  const [showTranslation, setShowTranslation] = React.useState(false);
-  const [showWrongOnly, setShowWrongOnly] = React.useState(false);
-  const [focusQids, setFocusQids] = React.useState(null);
   const [real, setReal] = React.useState(null);
   const [realHistory, setRealHistory] = React.useState(ReadingRealHistoryRead);
   const [realStudyWords, setRealStudyWords] = React.useState({});
   const [realAi, setRealAi] = React.useState(null);
   const [realConfirm, setRealConfirm] = React.useState(false);
-
-  const timer = useTimer(0);
   const realNow = useNow(1000, Boolean(real && real.status === 'running'));
   const realAiNow = useNow(1000, Boolean(realAi && realAi.status === 'loading'));
-  const questionRefs = React.useRef([]);
-  const blankRefs = React.useRef({});
 
-  const selectedId = selected ? selected.id : null;
-  const selectedIdRef = React.useRef(null);
-  selectedIdRef.current = selectedId;
-  const submitSeqRef = React.useRef(0);
+  // The reading payload is no longer bundled: fetch it when this tab opens.
+  const [realDataRev, setRealDataRev] = React.useState(0);
+  React.useEffect(function loadRealReadingData() {
+    if (RealDataGet('reading')) return undefined;
+    let alive = true;
+    RealDataLoad('reading').then(function loaded() { if (alive) setRealDataRev((value) => value + 1); }).catch(function ignore() {});
+    return function cleanup() { alive = false; };
+  }, []);
+  void realDataRev;
 
-  // ---- data --------------------------------------------------------------
-  const listRequest = useApi('/reading/list', []);
-  const detailRequest = useApi(
-    selectedId ? `/reading/${encodeURIComponent(selectedId)}` : null,
-    [selectedId],
-    { initial: null },
-  );
-
-  const rawPassage = detailRequest.data;
-  const passage = rawPassage && (!selectedId || rawPassage.id === selectedId) ? rawPassage : null;
-  const kindOfPassage = selected ? ReadingKindOfItem(selected) : kind;
-
-  const items = (listRequest.data && listRequest.data.items) || [];
-  const history = (listRequest.data && listRequest.data.history) || {};
-  const kindItems = items.filter((item) => ReadingKindOfItem(item) === kind);
-
-  const questions = (passage && passage.questions) || [];
-  const blanks = (passage && kindOfPassage === 'cloze' && Array.isArray(passage.blanks)
-    ? passage.blanks.slice().sort((a, b) => (Number(a.n) || 0) - (Number(b.n) || 0))
-    : []);
-  const wordBank = passage && kindOfPassage === 'cloze' && Array.isArray(passage.wordBank) ? passage.wordBank : [];
-  const paragraphs = passage && kindOfPassage === 'matching' && Array.isArray(passage.paragraphs) ? passage.paragraphs : [];
-  const statements = (passage && kindOfPassage === 'matching' && Array.isArray(passage.statements)
-    ? passage.statements.slice().sort((a, b) => (Number(a.n) || 0) - (Number(b.n) || 0))
-    : []);
-
-  const wordMap = {};
-  wordBank.forEach((entry) => {
-    if (entry && entry.key !== undefined) wordMap[String(entry.key)] = entry.word || '';
-  });
-
-  const passageEntries = ReadingQuestionsOf(passage, kindOfPassage);
-  const entryMap = {};
-  passageEntries.forEach((entry) => { entryMap[String(entry.qid)] = entry; });
-
-  const allQids = passageEntries.map((entry) => String(entry.qid));
-  const focusSet = focusQids && focusQids.length ? new Set(focusQids.map((qid) => String(qid))) : null;
-  const visibleQids = allQids.filter((qid) => !focusSet || focusSet.has(String(qid)));
-  const answeredCount = visibleQids.filter((qid) => ReadingIsAnswered(answers[qid])).length;
-  const flaggedCount = visibleQids.filter((qid) => Boolean(flags[qid])).length;
-
-  const resultMap = {};
-  if (result && Array.isArray(result.details)) {
-    result.details.forEach((detail) => {
-      if (detail && detail.qid !== undefined) resultMap[String(detail.qid)] = detail;
-    });
-  }
-  const wrongCount = result && Array.isArray(result.details)
-    ? result.details.filter((detail) => !detail.correct).length
-    : 0;
-
-  const totalSeconds = ReadingSecondsOf(passage);
-  const elapsedSeconds = ReadingElapsedSeconds(totalSeconds, timer.seconds);
-  const historyInfo = selected ? ReadingHistoryOf(history, selected.id) : null;
-
-  // Real-exam reading timer: wall-clock count-up from the attempt start (also
-  // restored from an unfinished draft), compared with the suggested time.
   const realRunningEntry = real && real.sectionId
-    ? ReadingRealSections.find((entry) => entry.section.id === real.sectionId)
+    ? ReadingRealSections().find((entry) => entry.section.id === real.sectionId)
     : null;
   const realTargetSeconds = realRunningEntry ? ReadingRealTargetSeconds(realRunningEntry.section.kind) : 540;
   const realStartedAt = real && real.startedAt ? Number(real.startedAt) : 0;
@@ -891,925 +681,24 @@ function ReadingView(props) {
     ? Math.max(0, Math.round((realNowMs - realStartedAt) / 1000))
     : (real && real.result && Number(real.result.seconds) > 0 ? Math.round(Number(real.result.seconds)) : 0);
 
-  // ---- lifecycle ---------------------------------------------------------
-  React.useEffect(() => {
-    if (!passage) return undefined;
-    const seconds = ReadingSecondsOf(passage);
-    timer.reset(seconds);
-    timer.start(seconds);
-    setAnswers({});
-    setFlags({});
-    setResult(null);
-    setFocusQids(null);
-    setShowWrongOnly(false);
-    setShowTranslation(false);
-    setConfirmSubmit(null);
-    setActiveBlank(1);
-    return () => timer.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [passage]);
-
-  // ---- small actions -----------------------------------------------------
-  function handleKindChange(next) {
-    const value = ReadingNormalizeKind(next);
-    setKind(value);
-    writeLocal('reading-kind', value);
-  }
-
-  function openItem(item) {
-    if (!item) return;
-    const nextKind = ReadingKindOfItem(item);
-    setKind(nextKind);
-    writeLocal('reading-kind', nextKind);
-    setSelected(item);
-    setAnswers({});
-    setFlags({});
-    setResult(null);
-    setFocusQids(null);
-    setShowWrongOnly(false);
-    setShowTranslation(false);
-    setConfirmSubmit(null);
-    setActiveBlank(1);
-    setSubmitting(false);
-  }
-
-  function backToList() {
-    timer.stop();
-    setSubmitting(false);
-    setSelected(null);
-    setAnswers({});
-    setFlags({});
-    setResult(null);
-    setFocusQids(null);
-    setShowWrongOnly(false);
-    setShowTranslation(false);
-    setConfirmSubmit(null);
-    setActiveBlank(1);
-  }
-
-  function setAnswer(qid, value) {
-    const key = String(qid);
-    setAnswers((previous) => {
-      const next = { ...previous };
-      if (!ReadingIsAnswered(value)) delete next[key];
-      else next[key] = value;
-      return next;
-    });
-  }
-
-  function clearAnswer(qid) {
-    const key = String(qid);
-    setAnswers((previous) => {
-      if (!ReadingIsAnswered(previous[key])) return previous;
-      const next = { ...previous };
-      delete next[key];
-      return next;
-    });
-  }
-
-  function clearAllAnswers() {
-    setAnswers({});
-    if (kindOfPassage === 'cloze') setActiveBlank(1);
-  }
-
-  function toggleFlag(qid) {
-    const key = String(qid);
-    setFlags((previous) => {
-      const next = { ...previous };
-      if (next[key]) delete next[key];
-      else next[key] = true;
-      return next;
-    });
-  }
-
-  function jumpTo(index) {
-    const node = questionRefs.current[index];
-    if (node && typeof node.scrollIntoView === 'function') {
-      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }
-
-  function handleBlankClick(n) {
-    const qid = String(n);
-    if (result) {
-      const detail = resultMap[qid];
-      if (detail && detail.explanation) toast(String(detail.explanation), 'info');
-      return;
-    }
-    if (activeBlank === n && ReadingIsAnswered(answers[qid])) {
-      clearAnswer(qid);
-      return;
-    }
-    setActiveBlank(n);
-    const node = blankRefs.current[n];
-    if (node && typeof node.scrollIntoView === 'function') {
-      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }
-
-  function pickWord(key) {
-    if (result) return;
-    const n = Number(activeBlank) || 1;
-    const qid = String(n);
-    if (String(answers[qid]) === String(key)) {
-      clearAnswer(qid);
-      return;
-    }
-    const next = { ...answers };
-    Object.keys(next).forEach((otherQid) => {
-      if (String(next[otherQid]) === String(key)) delete next[otherQid];
-    });
-    next[qid] = key;
-    setAnswers(next);
-    const order = blanks.map((blank) => Number(blank.n)).filter((value) => Number.isFinite(value));
-    const index = order.indexOf(n);
-    for (let step = 1; step <= order.length; step += 1) {
-      const candidate = order[(index + step) % order.length];
-      if (!ReadingIsAnswered(next[String(candidate)])) {
-        setActiveBlank(candidate);
-        break;
-      }
-    }
-  }
-
-  function toggleTimer() {
-    if (!passage) return;
-    if (timer.running) {
-      timer.stop();
-      return;
-    }
-    if (timer.seconds <= 0) {
-      timer.reset(totalSeconds);
-      timer.start(totalSeconds);
-      return;
-    }
-    timer.start();
-  }
-
-  function handleRetry() {
-    timer.reset(totalSeconds);
-    timer.start(totalSeconds);
-    setAnswers({});
-    setFlags({});
-    setResult(null);
-    setFocusQids(null);
-    setShowWrongOnly(false);
-    setConfirmSubmit(null);
-    setActiveBlank(1);
-  }
-
-  function handleWrongOnlyPractice() {
-    if (!result || !Array.isArray(result.details)) return;
-    const wrong = result.details
-      .filter((detail) => !detail.correct && detail.qid !== undefined)
-      .map((detail) => String(detail.qid));
-    if (!wrong.length) return;
-    timer.reset(totalSeconds);
-    timer.start(totalSeconds);
-    setAnswers({});
-    setFlags({});
-    setResult(null);
-    setFocusQids(wrong);
-    setShowWrongOnly(false);
-    setConfirmSubmit(null);
-    setActiveBlank(1);
-    toast(L(`开始错题重练（${wrong.length} 题）`, `Wrong-only practice (${wrong.length} questions)`), 'info');
-  }
-
-  function handleSubmit() {
-    if (!passage || submitting || result) return;
-    const unanswered = visibleQids.filter((qid) => !ReadingIsAnswered(answers[qid])).length;
-    if (unanswered > 0) {
-      setConfirmSubmit({ count: unanswered });
-      return;
-    }
-    submitAnswers();
-  }
-
-  async function submitAnswers() {
-    if (!passage || submitting) return;
-    const submitId = String(passage.id);
-    const submitSeq = submitSeqRef.current + 1;
-    submitSeqRef.current = submitSeq;
-    setConfirmSubmit(null);
-    setSubmitting(true);
-    const submitted = {};
-    visibleQids.forEach((qid) => {
-      if (ReadingIsAnswered(answers[qid])) submitted[qid] = answers[qid];
-    });
-    const seconds = elapsedSeconds;
-    const local = ReadingLocalResult(passage, kindOfPassage, submitted);
-    let payload = null;
-    let fromLocal = false;
-    let submitError = null;
+  async function openRealList() {
     try {
-      try {
-        payload = await api.post('/reading/submit', {
-          id: passage.id,
-          answers: submitted,
-          seconds,
-        });
-      } catch (error) {
-        fromLocal = true;
-        submitError = error;
-      }
-      // 提交期间可能已返回列表或切换文章：丢弃旧回包，避免成绩串台/冻结新计时器。
-      if (String(selectedIdRef.current) !== submitId) return;
-      if (submitError) {
-        toast(`${describeError(submitError)} · ${L('本次使用本地判分', 'graded locally this time')}`, 'warn');
-      }
-      const display = ReadingDisplayResult(payload, local, focusQids);
-      timer.stop();
-      setResult({ ...display, seconds, fromLocal });
-      setShowWrongOnly(false);
-      if (typeof props.reload === 'function') props.reload();
-      listRequest.reload();
-      if (!fromLocal) {
-        toast(
-          focusSet
-            ? L('错题重练已提交', 'Wrong-only practice submitted')
-            : L('已提交，成绩已记录', 'Submitted — score saved'),
-          'success',
-        );
-      }
-    } finally {
-      // 只重置本次请求自己的 submitting，旧请求晚到不得清掉新请求的状态。
-      if (submitSeqRef.current === submitSeq) setSubmitting(false);
+      await RealDataLoad('reading');
+    } catch (error) {
+      toast(describeError(error), 'error');
+      return;
     }
-  }
-
-  // ---- shared label rendering -------------------------------------------
-  function answerText(value) {
-    if (!ReadingIsAnswered(value)) return L('未作答', '—');
-    const raw = String(value);
-    if (kindOfPassage === 'cloze' && wordMap[raw]) return `${raw} · ${wordMap[raw]}`;
-    return raw;
-  }
-
-  function questionLabel(qid) {
-    const key = String(qid);
-    const entry = entryMap[key];
-    if (kindOfPassage === 'careful') return entry && entry.index !== undefined ? `Q${entry.index + 1}` : key;
-    if (kindOfPassage === 'cloze') return L(`空 ${key}`, `Blank ${key}`);
-    return L(`第 ${key} 题`, `Q${key}`);
-  }
-
-  function renderFlagButton(qid) {
-    const key = String(qid);
-    return h('button', {
-      type: 'button',
-      className: 'ec-reading-flag',
-      'data-active': flags[key] ? 'true' : 'false',
-      title: flags[key] ? L('取消标记', 'Remove flag') : L('标记本题，稍后回看', 'Flag this question for review'),
-      'aria-label': flags[key] ? L('取消标记', 'Remove flag') : L('标记本题', 'Flag question'),
-      onClick: () => toggleFlag(key),
-    }, h(Icon, { name: 'star', size: 14 }));
-  }
-
-  // ---- list view ---------------------------------------------------------
-  function renderListItem(item) {
-    const itemKind = ReadingKindOfItem(item);
-    const itemHistory = ReadingHistoryOf(history, item.id);
-    const best = itemHistory && itemHistory.total > 0 ? `${itemHistory.bestCorrect}/${itemHistory.total}` : '';
-    return h('div', {
-      key: item.id,
-      role: 'button',
-      tabIndex: 0,
-      className: 'ec-card ec-reading-card',
-      onClick: () => openItem(item),
-      onKeyDown: (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          openItem(item);
-        }
-      },
-    },
-      h('div', { className: 'ec-row-between', style: { alignItems: 'flex-start', gap: 10 } },
-        h('div', { style: { minWidth: 0, flex: '1 1 auto' } },
-          h('div', { className: 'ec-h3', style: { marginBottom: 7, lineHeight: 1.45 } }, item.title || L('未命名文章', 'Untitled passage')),
-          h('div', { className: 'ec-row', style: { gap: 6 } },
-            h(Pill, { tone: 'brand' }, ReadingKindLabel(itemKind)),
-            h('span', { className: 'ec-tiny ec-muted' }, `${Number(item.wordCount) || 0} ${L('词', 'words')}`),
-            h('span', { className: 'ec-tiny ec-muted' }, `${Number(item.minutes) || 0} ${L('分钟', 'min')}`),
-            h('span', { className: 'ec-tiny ec-muted' }, `${Number(item.questionCount) || 0} ${L('题', 'questions')}`),
-          ),
-        ),
-        h(Icon, { name: 'arrow-right', size: 16, style: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)', marginTop: 4, flex: '0 0 auto' } }),
-      ),
-      h('div', {
-        className: 'ec-row-between',
-        style: {
-          marginTop: 10,
-          paddingTop: 8,
-          borderTop: '1px dashed var(--dsw-alias-border-l1, #e5e8ec)',
-          gap: 6,
-        },
-      },
-        h('span', { className: 'ec-tiny ec-faint' },
-          itemHistory
-            ? `${L('已练', 'Practiced')} ${itemHistory.attempts} ${L('次', '×')}${best ? ` · ${L('最佳', 'best')} ${best}` : ''}`
-            : L('尚未练习', 'Not practiced yet')),
-        itemHistory && itemHistory.lastAt
-          ? h('span', { className: 'ec-tiny ec-faint' }, `${L('上次', 'Last')} ${fmtDate(itemHistory.lastAt, false)}`)
-          : null,
-      ),
-    );
-  }
-
-  function renderList() {
-    // 生成题已移除：阅读页只展示真题（真题数据内联在客户端，不依赖宿主重启）。
-    if (true) {
-      return h('div', null,
-        h(SectionHead, {
-          first: true,
-          title: L('真题阅读', 'Past CET-6 reading'),
-          desc: L('练习内容只保留历年真题：27 套 82 篇（选词填空 / 长篇匹配 / 仔细阅读），按真实分值本地判分。', 'Only past papers: 27 sets / 82 passages, scored with real exam weights.'),
-        }),
-        renderRealEntry(),
-      );
-    }
-    const practiced = kindItems.filter((item) => {
-      const itemHistory = ReadingHistoryOf(history, item.id);
-      return Boolean(itemHistory && itemHistory.attempts > 0);
-    }).length;
-    const rates = kindItems
-      .map((item) => ReadingHistoryOf(history, item.id))
-      .filter((itemHistory) => itemHistory && itemHistory.total > 0)
-      .map((itemHistory) => itemHistory.bestCorrect / itemHistory.total);
-    const averageBest = rates.length
-      ? Math.round((rates.reduce((sum, rate) => sum + rate, 0) / rates.length) * 100)
-      : 0;
-    const summary = kindItems.length
-      ? `${L('已练', 'Practiced')} ${practiced}/${kindItems.length}${rates.length ? ` · ${L('平均最佳', 'avg best')} ${averageBest}%` : ''}`
-      : '';
-
-    return h('div', null,
-      h(SectionHead, {
-        first: true,
-        title: L('阅读训练', 'Reading practice'),
-        desc: ReadingKindDesc(kind),
-        right: summary ? h('div', { className: 'ec-small ec-muted' }, summary) : null,
-      }),
-      h('div', { style: { marginBottom: 12 } },
-        h(Segmented, {
-          options: ReadingKindOrder.map((value) => ({ value, label: ReadingKindLabel(value) })),
-          value: kind,
-          onChange: handleKindChange,
-        }),
-      ),
-      renderRealEntry(),
-      listRequest.error && !listRequest.data
-        ? h(ErrorNotice, {
-          error: listRequest.error,
-          title: L('阅读列表加载失败', 'Failed to load reading list'),
-          onRetry: listRequest.reload,
-        })
-        : listRequest.loading && !listRequest.data
-          ? h(Loading, { label: L('加载阅读篇目…', 'Loading passages…'), rows: 3 })
-          : kindItems.length === 0
-            ? h(Empty, {
-              icon: 'reading',
-              title: L('这个题型还没有内容', 'No passages for this type yet'),
-              desc: L('请检查插件内容文件是否已安装。', 'Check that the plugin content files are installed.'),
-            })
-            : h('div', { className: 'ec-grid ec-grid-2' }, kindItems.map(renderListItem)),
-    );
-  }
-
-  // ---- article renderers -------------------------------------------------
-  function renderTranslationBlock() {
-    if (!passage || !passage.sampleTranslation) return null;
-    return h('div', { style: { marginTop: 12 } },
-      h(Btn, {
-        variant: 'ghost',
-        size: 'sm',
-        icon: showTranslation ? 'eye-off' : 'eye',
-        onClick: () => setShowTranslation((value) => !value),
-      }, showTranslation ? L('收起参考译文', 'Hide translation') : L('查看参考译文', 'Show translation')),
-      showTranslation
-        ? h('div', { className: 'ec-reading-translation' },
-          h(RichText, { text: String(passage.sampleTranslation), className: 'ec-small' }))
-        : null,
-    );
-  }
-
-  function renderBlank(n) {
-    const qid = String(n);
-    const chosen = answers[qid];
-    const detail = resultMap[qid];
-    const focused = !focusSet || focusSet.has(qid);
-    if (!focused) {
-      return h('span', { key: `blank-skip-${qid}`, className: 'ec-reading-blank is-skip' }, String(n));
-    }
-    return h('button', {
-      key: `blank-${qid}`,
-      type: 'button',
-      ref: (node) => { blankRefs.current[n] = node; },
-      className: 'ec-reading-blank',
-      'data-active': activeBlank === n ? 'true' : 'false',
-      'data-filled': ReadingIsAnswered(chosen) ? 'true' : 'false',
-      'data-state': detail ? (detail.correct ? 'ok' : 'bad') : undefined,
-      title: detail && detail.explanation ? String(detail.explanation) : L(`第 ${n} 空`, `Blank ${n}`),
-      onClick: () => handleBlankClick(n),
-    }, ReadingIsAnswered(chosen) ? (wordMap[String(chosen)] || String(chosen)) : String(n));
-  }
-
-  function renderClozeText() {
-    if (!passage) return null;
-    const source = String(passage.text || '');
-    const pattern = /\((\d+)\)_{2,}/g;
-    const nodes = [];
-    let lastIndex = 0;
-    let match = pattern.exec(source);
-    while (match) {
-      if (match.index > lastIndex) nodes.push(source.slice(lastIndex, match.index));
-      nodes.push(renderBlank(Number(match[1])));
-      lastIndex = pattern.lastIndex;
-      match = pattern.exec(source);
-    }
-    if (lastIndex < source.length) nodes.push(source.slice(lastIndex));
-    return h('div', { className: 'ec-reading-article-text' }, nodes);
-  }
-
-  function renderWordBank() {
-    if (!wordBank.length) return null;
-    const correctLetters = new Set();
-    if (result) {
-      blanks.forEach((blank) => {
-        if (blank && blank.answer !== undefined) correctLetters.add(String(blank.answer));
-      });
-    }
-    return h('div', { style: { marginTop: 14 } },
-      h(DividerLabel, { label: L('词库（A–O）', 'Word bank (A–O)') }),
-      h('div', { className: 'ec-grid ec-grid-3', style: { marginTop: 8, gap: 8 } },
-        wordBank.map((entry) => {
-          const key = String(entry.key);
-          const used = Object.keys(answers).some((qid) => String(answers[qid]) === key);
-          return h('button', {
-            key,
-            type: 'button',
-            className: 'ec-reading-word',
-            'data-used': used && !result ? 'true' : 'false',
-            'data-correct': result && correctLetters.has(key) ? 'true' : 'false',
-            disabled: Boolean(result),
-            onClick: () => pickWord(key),
-          },
-            h('span', { className: 'ec-reading-word-key' }, key),
-            h('span', { style: { flex: '1 1 auto', minWidth: 0 } }, String(entry.word || '')),
-            used && !result ? h(Icon, { name: 'check', size: 12, style: { color: 'var(--ec-ok)' } }) : null,
-          );
-        }),
-      ),
-      h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 6, lineHeight: 1.6 } },
-        L('先点原文中的空格，再点词库里的单词；再次点击同一空格或同一单词可清除。', 'Tap a blank, then a word. Tap the same blank or word again to clear it.')),
-    );
-  }
-
-  function renderMatchingParagraphs() {
-    return h('div', null,
-      paragraphs.map((paragraph) => h('div', { key: paragraph.id, className: 'ec-reading-para' },
-        h('div', { style: { flex: '0 0 auto', marginTop: 1 } }, h(Pill, { tone: 'brand' }, String(paragraph.id))),
-        h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
-          h(RichText, { text: String(paragraph.text || ''), className: 'ec-small', style: { lineHeight: 1.8 } })),
-      )),
-    );
-  }
-
-  function renderArticle() {
-    if (!passage) return null;
-    const title = kindOfPassage === 'careful'
-      ? L('文章', 'Passage')
-      : kindOfPassage === 'cloze'
-        ? L('原文', 'Passage')
-        : L('段落 A–J', 'Paragraphs A–J');
-    const subtitle = kindOfPassage === 'matching'
-      ? L('把右侧 10 条陈述与段落 A–J 匹配', 'Match the 10 statements on the right with paragraphs A–J')
-      : kindOfPassage === 'cloze'
-        ? L('从下方词库中选词填入空格', 'Choose words from the bank below to fill the blanks')
-        : null;
-    return h(Card, { title, subtitle },
-      kindOfPassage === 'careful'
-        ? h(RichText, { text: String(passage.text || '') })
-        : kindOfPassage === 'cloze'
-          ? h('div', null, renderClozeText(), renderWordBank())
-          : renderMatchingParagraphs(),
-      renderTranslationBlock(),
-    );
-  }
-
-  // ---- question panels ---------------------------------------------------
-  function renderNavCard(entries) {
-    return h('div', { className: 'ec-card', style: { marginBottom: 12 } },
-      h('div', { className: 'ec-row-between', style: { marginBottom: 8 } },
-        h('div', { className: 'ec-h3', style: { margin: 0 } }, L('答题卡', 'Answer sheet')),
-        h('div', { className: 'ec-tiny ec-muted' },
-          `${L('已答', 'Answered')} ${answeredCount}/${visibleQids.length}${flaggedCount ? ` · ${L('标记', 'flagged')} ${flaggedCount}` : ''}`),
-      ),
-      h('div', { className: 'ec-reading-nav' },
-        entries.map((entry) => {
-          const detail = resultMap[entry.qid];
-          return h('button', {
-            key: entry.qid,
-            type: 'button',
-            className: 'ec-reading-nav-btn',
-            'data-answered': ReadingIsAnswered(answers[entry.qid]) ? 'true' : 'false',
-            'data-flagged': flags[entry.qid] ? 'true' : 'false',
-            'data-result': detail ? (detail.correct ? 'ok' : 'bad') : undefined,
-            title: `${L('跳到', 'Go to')} ${entry.label}`,
-            onClick: () => jumpTo(entry.index),
-          }, entry.label);
-        }),
-      ),
-    );
-  }
-
-  function renderSubmitBlock() {
-    return h('div', { style: { marginTop: 12 } },
-      h(Btn, {
-        variant: 'primary',
-        block: true,
-        icon: 'check',
-        disabled: submitting,
-        onClick: handleSubmit,
-      }, submitting ? L('提交中…', 'Submitting…') : L('提交答案', 'Submit answers')),
-      h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 6, textAlign: 'center' } },
-        L('提交后立即判分并计入练习记录。', 'Submitted answers are scored instantly and saved to your history.')),
-    );
-  }
-
-  function renderCarefulPanel() {
-    const entries = [];
-    const nodes = [];
-    questions.forEach((question, index) => {
-      const qid = String(question.id);
-      if (focusSet && !focusSet.has(qid)) return;
-      entries.push({ qid, index, label: index + 1 });
-      const detail = resultMap[qid];
-      nodes.push(h('div', {
-        key: qid,
-        ref: (node) => { questionRefs.current[index] = node; },
-        className: 'ec-card',
-        style: { marginTop: 0 },
-      },
-        h('div', { className: 'ec-row-between', style: { marginBottom: 8 } },
-          h('div', { className: 'ec-row', style: { gap: 6 } },
-            h(Pill, { tone: 'brand' }, `Q${index + 1}`),
-            ReadingIsAnswered(answers[qid])
-              ? h(Pill, { tone: 'ok' }, L('已答', 'Answered'))
-              : h(Pill, { tone: 'warn' }, L('未答', 'Open')),
-            flags[qid] ? h(Pill, { tone: 'warn' }, L('已标记', 'Flagged')) : null,
-          ),
-          renderFlagButton(qid),
-        ),
-        h('div', { style: { fontWeight: 560, lineHeight: 1.7, margin: '0 0 10px' } }, String(question.stem || '')),
-        h(QuestionOptions, {
-          options: Array.isArray(question.options) ? question.options : [],
-          value: ReadingIsAnswered(answers[qid]) ? answers[qid] : '',
-          onChange: (value) => setAnswer(qid, value),
-          revealed: Boolean(detail),
-          answer: detail ? detail.answer : question.answer,
-          disabled: Boolean(result),
-        }),
-      ));
-    });
-    return h('div', null,
-      entries.length > 1 ? renderNavCard(entries) : null,
-      h('div', { className: 'ec-list', style: { gap: 10 } }, nodes),
-      focusSet
-        ? h('div', { className: 'ec-row', style: { marginTop: 10, gap: 8 } },
-          h(Pill, { tone: 'warn' }, L(`错题重练：${entries.length} 题`, `Wrong-only: ${entries.length}`)),
-          h(Btn, { variant: 'ghost', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('回到全套', 'Back to full set')),
-        )
-        : null,
-      result ? null : renderSubmitBlock(),
-    );
-  }
-
-  function renderSlot(blank) {
-    const qid = String(blank.n);
-    const chosen = answers[qid];
-    const detail = resultMap[qid];
-    return h('div', {
-      key: qid,
-      className: 'ec-reading-slot-row',
-      'data-active': activeBlank === Number(blank.n) ? 'true' : 'false',
-      'data-filled': ReadingIsAnswered(chosen) ? 'true' : 'false',
-    },
-      h('button', {
-        type: 'button',
-        className: 'ec-reading-slot',
-        title: detail && detail.explanation ? String(detail.explanation) : undefined,
-        onClick: () => handleBlankClick(Number(blank.n)),
-      },
-        h('span', { className: 'ec-reading-slot-no' }, String(blank.n)),
-        h('span', {
-          style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-        }, ReadingIsAnswered(chosen) ? (wordMap[String(chosen)] || String(chosen)) : L('未填', 'empty')),
-        detail
-          ? h(Icon, {
-            name: detail.correct ? 'check' : 'x',
-            size: 13,
-            style: { color: detail.correct ? 'var(--ec-ok)' : 'var(--ec-bad)', flex: '0 0 auto' },
-          })
-          : null,
-      ),
-      renderFlagButton(qid),
-    );
-  }
-
-  function renderClozePanel() {
-    const visibleBlanks = blanks.filter((blank) => !focusSet || focusSet.has(String(blank.n)));
-    return h('div', null,
-      h('div', { className: 'ec-card', style: { marginBottom: 12 } },
-        h('div', { className: 'ec-row-between', style: { marginBottom: 8 } },
-          h('div', { className: 'ec-h3', style: { margin: 0 } }, L('答题卡', 'Answer sheet')),
-          h('div', { className: 'ec-tiny ec-muted' },
-            `${L('已填', 'Filled')} ${answeredCount}/${visibleQids.length}${flaggedCount ? ` · ${L('标记', 'flagged')} ${flaggedCount}` : ''}`),
-        ),
-        h('div', { className: 'ec-reading-slotgrid' }, visibleBlanks.map((blank) => renderSlot(blank))),
-        h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 8 } },
-          L('点击编号可在原文中定位该空；点击原文空格也可激活。', 'Tap a number to locate the blank in the passage; blanks in the passage are clickable too.')),
-      ),
-      focusSet
-        ? h('div', { className: 'ec-row', style: { gap: 8 } },
-          h(Pill, { tone: 'warn' }, L(`错题重练：${visibleQids.length} 题`, `Wrong-only: ${visibleQids.length}`)),
-          h(Btn, { variant: 'ghost', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('回到全套', 'Back to full set')),
-        )
-        : null,
-      result ? null : renderSubmitBlock(),
-    );
-  }
-
-  function renderMatchingPanel() {
-    const entries = [];
-    const nodes = [];
-    statements.forEach((statement, index) => {
-      const qid = String(statement.n);
-      if (focusSet && !focusSet.has(qid)) return;
-      entries.push({ qid, index, label: statement.n });
-      const detail = resultMap[qid];
-      nodes.push(h('div', {
-        key: qid,
-        ref: (node) => { questionRefs.current[index] = node; },
-        className: 'ec-card',
-        style: { marginTop: 0 },
-      },
-        h('div', { className: 'ec-row-between', style: { marginBottom: 6 } },
-          h('div', { className: 'ec-row', style: { gap: 6 } },
-            h(Pill, { tone: 'brand' }, `Q${statement.n}`),
-            ReadingIsAnswered(answers[qid])
-              ? h(Pill, { tone: 'ok' }, L('已匹配', 'Matched'))
-              : h(Pill, { tone: 'warn' }, L('未匹配', 'Open')),
-            flags[qid] ? h(Pill, { tone: 'warn' }, L('已标记', 'Flagged')) : null,
-          ),
-          renderFlagButton(qid),
-        ),
-        h('div', { style: { lineHeight: 1.7, margin: '0 0 9px' } }, String(statement.text || '')),
-        h('div', { className: 'ec-row', style: { gap: 8 } },
-          h('select', {
-            className: 'ec-select',
-            value: ReadingIsAnswered(answers[qid]) ? answers[qid] : '',
-            disabled: Boolean(result),
-            style: { width: 200, maxWidth: '100%' },
-            onChange: (event) => setAnswer(qid, event.target.value),
-          },
-            h('option', { value: '' }, L('选择段落', 'Choose paragraph')),
-            paragraphs.map((paragraph) => h('option', { key: paragraph.id, value: paragraph.id }, `${paragraph.id}`)),
-          ),
-          detail
-            ? h('span', {
-              className: 'ec-small',
-              style: { color: detail.correct ? 'var(--ec-ok)' : 'var(--ec-bad)' },
-            }, detail.correct ? L('匹配正确', 'Correct') : `${L('正确答案', 'Answer')} ${answerText(detail.answer)}`)
-            : null,
-        ),
-      ));
-    });
-    return h('div', null,
-      entries.length > 1 ? renderNavCard(entries) : null,
-      h('div', { className: 'ec-list', style: { gap: 10 } }, nodes),
-      focusSet
-        ? h('div', { className: 'ec-row', style: { marginTop: 10, gap: 8 } },
-          h(Pill, { tone: 'warn' }, L(`错题重练：${entries.length} 题`, `Wrong-only: ${entries.length}`)),
-          h(Btn, { variant: 'ghost', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('回到全套', 'Back to full set')),
-        )
-        : null,
-      result ? null : renderSubmitBlock(),
-    );
-  }
-
-  function renderQuestionsPanel() {
-    if (!passage) return null;
-    if (kindOfPassage === 'cloze') return renderClozePanel();
-    if (kindOfPassage === 'matching') return renderMatchingPanel();
-    return renderCarefulPanel();
-  }
-
-  // ---- result summary ----------------------------------------------------
-  function renderDetailRow(detail) {
-    const qid = String(detail.qid);
-    const expected = detail.answer !== undefined ? detail.answer : (entryMap[qid] ? entryMap[qid].answer : '');
-    return h('div', {
-      key: qid,
-      className: 'ec-reading-detail',
-      'data-correct': detail.correct ? 'true' : 'false',
-    },
-      h('div', { className: 'ec-row-between', style: { gap: 8 } },
-        h('div', { className: 'ec-row', style: { gap: 6 } },
-          h('span', { className: 'ec-small', style: { fontWeight: 620 } }, questionLabel(qid)),
-          h(Pill, { tone: detail.correct ? 'ok' : 'bad' }, detail.correct ? L('正确', 'Correct') : L('错误', 'Wrong')),
-        ),
-        h('div', { className: 'ec-tiny ec-muted' },
-          h('span', null, `${L('你的答案', 'Your answer')} `),
-          h('span', { className: 'ec-mono' }, answerText(detail.your)),
-          h('span', { style: { margin: '0 6px' } }, '·'),
-          h('span', null, `${L('正确答案', 'Answer')} `),
-          h('span', { className: 'ec-mono' }, answerText(expected)),
-        ),
-      ),
-      detail.explanation
-        ? h('div', { className: 'ec-small ec-muted', style: { marginTop: 5, lineHeight: 1.7 } }, String(detail.explanation))
-        : null,
-    );
-  }
-
-  function renderResult() {
-    if (!result) return null;
-    const total = Number(result.total) || 0;
-    const correct = Number(result.correct) || 0;
-    const percent = Math.round(percentOf(correct, total || 1));
-    const details = Array.isArray(result.details) ? result.details : [];
-    const shown = showWrongOnly ? details.filter((detail) => !detail.correct) : details;
-    const focused = Boolean(focusSet);
-    return h('div', {
-      className: 'ec-card',
-      style: {
-        marginBottom: 14,
-        borderColor: result.fromLocal
-          ? 'color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f5a623) 45%, transparent)'
-          : undefined,
-      },
-    },
-      h('div', { className: 'ec-row-between', style: { gap: 12, marginBottom: 8, alignItems: 'flex-start' } },
-        h('div', { className: 'ec-row', style: { gap: 12, alignItems: 'center' } },
-          h(Ring, {
-            value: correct,
-            total: total || 1,
-            size: 60,
-            stroke: 7,
-            tone: percent >= 60 ? 'ok' : 'bad',
-            label: `${percent}%`,
-          }),
-          h('div', { style: { minWidth: 0 } },
-            h('div', { className: 'ec-h2', style: { margin: 0 } },
-              focused ? L('错题重练结果', 'Wrong-only result') : L('本次成绩', 'Your score')),
-            h('div', { className: 'ec-small ec-muted' },
-              `${correct} / ${total} ${L('题正确', 'correct')} · ${L('用时', 'time')} ${fmtDuration(result.seconds || 0)}`),
-            result.record && Number(result.record.attempts)
-              ? h('div', { className: 'ec-tiny ec-faint' },
-                `${L('累计练习', 'Attempts')} ${Number(result.record.attempts)} · ${L('最佳', 'best')} ${Number(result.record.bestCorrect) || 0}/${Number(result.record.total) || total}`)
-              : null,
-            result.fromLocal
-              ? h('div', { className: 'ec-tiny', style: { color: 'var(--dsw-alias-state-warn-primary, #b26a00)', marginTop: 2 } },
-                L('后端提交失败，本次成绩由本地判分生成。', 'Backend submit failed — graded locally.'))
-              : null,
-          ),
-        ),
-        h('div', { className: 'ec-row', style: { gap: 6, justifyContent: 'flex-end' } },
-          details.length && wrongCount
-            ? h(Btn, {
-              variant: 'ghost',
-              size: 'sm',
-              icon: showWrongOnly ? 'list' : 'x',
-              onClick: () => setShowWrongOnly((value) => !value),
-            }, showWrongOnly ? L('查看全部', 'Show all') : L(`只看错题 (${wrongCount})`, `Wrong only (${wrongCount})`))
-            : null,
-          passage && passage.sampleTranslation
-            ? h(Btn, {
-              variant: 'ghost',
-              size: 'sm',
-              icon: 'translate',
-              onClick: () => setShowTranslation((value) => !value),
-            }, showTranslation ? L('收起译文', 'Hide translation') : L('参考译文', 'Translation'))
-            : null,
-          h(Btn, { variant: 'outline', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('重做', 'Retry')),
-          wrongCount && !focused
-            ? h(Btn, { variant: 'primary', size: 'sm', icon: 'target', onClick: handleWrongOnlyPractice },
-              L('错题重练', 'Wrong-only'))
-            : null,
-        ),
-      ),
-      h(ProgressBar, { value: correct, total: total || 1, tone: percent >= 60 ? 'ok' : 'bad', style: { marginBottom: 12 } }),
-      h(DividerLabel, { label: `${L('逐题解析', 'Question review')} · ${shown.length}/${details.length}` }),
-      h('div', null, shown.map(renderDetailRow)),
-      shown.length === 0
-        ? h('div', { className: 'ec-small ec-muted', style: { marginTop: 8 } },
-          details.length ? L('没有错题，全部正确。', 'No wrong answers — all correct.') : L('没有可解析的题目。', 'No questions to review.'))
-        : null,
-    );
-  }
-
-  // ---- detail header -----------------------------------------------------
-  function renderTimerBox() {
-    if (!passage) return null;
-    const urgent = timer.seconds <= 60 && !result;
-    return h('div', {
-      className: 'ec-reading-timerbox',
-      'data-urgent': urgent ? 'true' : 'false',
-      title: `${L('建议时长', 'Suggested time')} ${Math.round(totalSeconds / 60)} ${L('分钟', 'min')}`,
-    },
-      h(Icon, { name: 'timer', size: 14, style: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)' } }),
-      h('span', { className: 'ec-timer', 'data-urgent': urgent ? 'true' : 'false' }, fmtClock(timer.seconds)),
-      result
-        ? null
-        : h(Btn, {
-          variant: 'ghost',
-          size: 'sm',
-          icon: timer.running ? 'pause' : 'play',
-          title: timer.running ? L('暂停计时', 'Pause timer') : L('继续计时', 'Resume timer'),
-          onClick: toggleTimer,
-        }),
-      timer.seconds === 0 && !result ? h(Pill, { tone: 'warn' }, L('时间到', 'Time up')) : null,
-    );
-  }
-
-  function renderDetailHeader() {
-    const title = (passage && passage.title) || (selected && selected.title) || L('阅读练习', 'Reading practice');
-    const minutes = Number((passage && passage.minutes) || (selected && selected.minutes)) || 0;
-    const words = Number((passage && passage.wordCount) || (selected && selected.wordCount)) || 0;
-    const questionCount = passage ? passageEntries.length : Number(selected && selected.questionCount) || 0;
-    return h('div', { className: 'ec-row-between', style: { gap: 10, marginBottom: 12, alignItems: 'flex-start' } },
-      h('div', { className: 'ec-row', style: { gap: 8, alignItems: 'flex-start', minWidth: 0 } },
-        h(Btn, { variant: 'ghost', size: 'sm', icon: 'arrow-left', onClick: backToList }, L('返回', 'Back')),
-        h('div', { style: { minWidth: 0 } },
-          h('div', { className: 'ec-h2', style: { lineHeight: 1.45 } }, String(title)),
-          h('div', { className: 'ec-row', style: { gap: 6, marginTop: 2 } },
-            h(Pill, { tone: 'brand' }, ReadingKindLabel(kindOfPassage)),
-            minutes ? h(Pill, undefined, `${L('建议', 'Suggested')} ${minutes} ${L('分钟', 'min')}`) : null,
-            words ? h('span', { className: 'ec-tiny ec-muted' }, `${words} ${L('词', 'words')}`) : null,
-            questionCount ? h('span', { className: 'ec-tiny ec-muted' }, `${questionCount} ${L('题', 'questions')}`) : null,
-            historyInfo && historyInfo.attempts > 0
-              ? h('span', { className: 'ec-tiny ec-muted' }, `${L('最佳', 'Best')} ${historyInfo.bestCorrect}/${historyInfo.total}`)
-              : null,
-          ),
-        ),
-      ),
-      h('div', { className: 'ec-row', style: { gap: 8, justifyContent: 'flex-end' } },
-        renderTimerBox(),
-        result
-          ? h(Btn, { variant: 'outline', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('重做', 'Retry'))
-          : h('div', { className: 'ec-row', style: { gap: 8 } },
-            h(Btn, {
-              variant: 'ghost',
-              size: 'sm',
-              icon: 'x',
-              disabled: submitting || answeredCount === 0,
-              onClick: clearAllAnswers,
-            }, L('清空', 'Clear')),
-            h(Btn, {
-              variant: 'primary',
-              size: 'sm',
-              icon: 'check',
-              disabled: submitting,
-              onClick: handleSubmit,
-            }, submitting ? L('提交中…', 'Submitting…') : L('提交', 'Submit')),
-          ),
-      ),
-    );
-  }
-
-  function renderConfirmSubmit() {
-    if (!confirmSubmit) return null;
-    return h(Modal, {
-      title: L('还有未作答的题目', 'Unanswered questions'),
-      subtitle: L('未作答的题目会按错误计入，但仍可继续作答。', 'Unanswered questions count as wrong, but you can keep working.'),
-      onClose: () => setConfirmSubmit(null),
-      footer: [
-        h(Btn, { key: 'cancel', variant: 'ghost', onClick: () => setConfirmSubmit(null) }, L('继续作答', 'Keep working')),
-        h(Btn, { key: 'submit', variant: 'primary', icon: 'check', onClick: submitAnswers }, L('仍然提交', 'Submit anyway')),
-      ],
-    },
-      h('div', { className: 'ec-small ec-muted' },
-        L(`还有 ${confirmSubmit.count} 道题未作答，确定现在提交吗？`, `${confirmSubmit.count} question(s) are still unanswered. Submit anyway?`)),
-    );
-  }
-
-
-  // ---- real exam reading -------------------------------------------------
-  function openRealList() {
     setReal({ status: 'list', filter: 'all', sectionId: null, answers: {}, result: null, focusBlank: null });
     setRealAi(null);
-    setSelected(null);
   }
 
   function exitReal() {
     setReal(null);
     setRealAi(null);
-    setSelected(null);
   }
 
   function realStart(sectionId) {
-    const found = ReadingRealSections.find((entry) => entry.section.id === sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === sectionId);
     if (!found) return;
     const saved = ReadingRealProgressRead(sectionId);
     const savedStartedAt = saved ? Number(saved.startedAt) || 0 : 0;
@@ -1826,7 +715,6 @@ function ReadingView(props) {
       focusBlank: null,
     });
     setRealAi(null);
-    setSelected(null);
     if (saved) toast(L('已恢复上次未交卷的作答', 'Restored your previous attempt'), 'info');
   }
 
@@ -1866,7 +754,7 @@ function ReadingView(props) {
 
   function realPickWord(letter) {
     if (!real || !real.sectionId) return;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return;
     const nums = found.section.qnums || [];
     if (!nums.length) return;
@@ -1880,7 +768,7 @@ function ReadingView(props) {
 
   function realSubmit() {
     if (!real || real.status !== 'running' || !real.sectionId) return;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return;
     const section = found.section;
     const details = [];
@@ -1995,7 +883,7 @@ function ReadingView(props) {
 
   function realAiAsk() {
     if (!real || !real.sectionId) return;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return;
     const aiInfo = props.ai || null;
     if (aiInfo && aiInfo.available === false) {
@@ -2131,15 +1019,18 @@ function ReadingView(props) {
   }
 
   function renderRealEntry() {
-    const total = ReadingRealSections.length;
+    const loaded = ReadingRealSections().length;
+    const total = loaded || Number(props.realSummary && props.realSummary.readingSections) || 0;
     if (!total) return null;
-    const done = ReadingRealSections.filter((entry) => realHistory[entry.section.id]).length;
-    const plan = ReadingRealPlan(realHistory);
-    const dailyTask = plan.careful.due && plan.careful.item
+    const done = loaded
+      ? ReadingRealSections().filter((entry) => realHistory[entry.section.id]).length
+      : Object.keys(realHistory).length;
+    const plan = loaded ? ReadingRealPlan(realHistory) : null;
+    const dailyTask = plan && plan.careful.due && plan.careful.item
       ? plan.careful.item
-      : (plan.matching.due && plan.matching.item ? plan.matching.item : null);
+      : (plan && plan.matching.due && plan.matching.item ? plan.matching.item : null);
     const dailyLabel = dailyTask
-      ? (plan.careful.due && plan.careful.item && dailyTask.section.id === plan.careful.item.section.id
+      ? (plan && plan.careful.due && plan.careful.item && dailyTask.section.id === plan.careful.item.section.id
         ? L('开始今日仔细阅读', 'Start today\'s careful reading')
         : L('开始今日长篇匹配', 'Start matching task'))
       : L('今日任务已完成', 'Today\'s plan is done');
@@ -2214,14 +1105,14 @@ function ReadingView(props) {
     const filter = (real && real.filter) || 'all';
     const shown = filter === 'all'
       ? ReadingRealSections
-      : ReadingRealSections.filter((entry) => entry.section.kind === filter);
+      : ReadingRealSections().filter((entry) => entry.section.kind === filter);
     const groups = [];
     shown.forEach((entry) => {
       const last = groups[groups.length - 1];
       if (!last || last.paper.id !== entry.paper.id) groups.push({ paper: entry.paper, items: [entry] });
       else last.items.push(entry);
     });
-    const done = ReadingRealSections.filter((entry) => realHistory[entry.section.id]).length;
+    const done = ReadingRealSections().filter((entry) => realHistory[entry.section.id]).length;
     return h('div', null,
       h(SectionHead, {
         first: true,
@@ -2231,7 +1122,7 @@ function ReadingView(props) {
       }),
       renderRealDailyPlan(),
       h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap', margin: '12px 0' } },
-        h(Pill, { tone: 'brand' }, `${ReadingRealSections.length} ${L('篇', 'sections')}`),
+        h(Pill, { tone: 'brand' }, `${ReadingRealSections().length} ${L('篇', 'sections')}`),
         h(Pill, { tone: 'ok' }, `${L('已练', 'Done')} ${done}`),
         h(Pill, null, L('数据来源：astrbot_plugin_cet6（AGPL-3.0）', 'Source: astrbot_plugin_cet6 (AGPL-3.0)')),
       ),
@@ -2399,7 +1290,7 @@ function ReadingView(props) {
 
   function renderRealRunning() {
     if (!real || !real.sectionId) return null;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return null;
     const section = found.section;
     const total = ReadingRealQuestionCount(section);
@@ -2451,7 +1342,7 @@ function ReadingView(props) {
 
   function requestRealSubmit() {
     if (!real || !real.sectionId) return;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return;
     const total = ReadingRealQuestionCount(found.section);
     const answered = Object.keys(real.answers || {}).filter((key) => real.answers[key]).length;
@@ -2461,7 +1352,7 @@ function ReadingView(props) {
 
   function renderRealStudy() {
     if (!real || !real.sectionId) return null;
-    const found = ReadingRealSections.find((entry) => entry.section.id === real.sectionId);
+    const found = ReadingRealSections().find((entry) => entry.section.id === real.sectionId);
     if (!found) return null;
     const section = found.section;
     const words = realStudyWords || {};
@@ -2546,7 +1437,7 @@ function ReadingView(props) {
   function renderRealResult() {
     const store = real || {};
     const result = store.result;
-    const found = result ? ReadingRealSections.find((entry) => entry.section.id === result.sectionId) : null;
+    const found = result ? ReadingRealSections().find((entry) => entry.section.id === result.sectionId) : null;
     if (!result || !found) {
       return h('div', null,
         h(SectionHead, { first: true, title: L('真题阅读结果', 'Real reading result'), desc: L('这次没有可显示的成绩。', 'No result to show for this attempt.') }),
@@ -2645,39 +1536,11 @@ function ReadingView(props) {
   }
 
   // ---- detail view -------------------------------------------------------
-  function renderDetail() {
-    return h('div', null,
-      renderDetailHeader(),
-      detailRequest.error && !passage
-        ? h(ErrorNotice, {
-          error: detailRequest.error,
-          title: L('文章加载失败', 'Failed to load passage'),
-          onRetry: detailRequest.reload,
-        })
-        : !passage
-          ? h(Loading, { label: L('加载文章…', 'Loading passage…'), rows: 6 })
-          : h('div', null,
-            result ? renderResult() : null,
-            focusSet
-              ? h('div', { className: 'ec-row', style: { gap: 8, marginBottom: 10 } },
-                h(Pill, { tone: 'warn' }, L(`错题重练模式：只显示 ${visibleQids.length} 道错题`, `Wrong-only mode: ${visibleQids.length} question(s)`)),
-                h(Btn, { variant: 'ghost', size: 'sm', icon: 'rotate', onClick: handleRetry }, L('退出错题模式', 'Exit wrong-only mode')),
-              )
-              : null,
-            h('div', { className: 'ec-split ec-split-2', style: { alignItems: 'start' } },
-              h('div', { style: { minWidth: 0 } }, renderArticle()),
-              h('div', { style: { minWidth: 0 } }, renderQuestionsPanel()),
-            ),
-            renderConfirmSubmit(),
-          ),
-    );
-  }
-
   if (real) {
     if (real.status === 'study') return renderRealStudy();
     if (real.status === 'result') return renderRealResult();
     if (real.status === 'running') return renderRealRunning();
     return renderRealList();
   }
-  return selected ? renderDetail() : renderList();
+  return renderRealEntry();
 }

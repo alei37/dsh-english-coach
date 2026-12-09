@@ -27,11 +27,7 @@ const OUT = resolve(ROOT, 'client.js');
 
 const PARTS = [
   'parts/10-shared.js',
-  'parts/15-real-data.js',
-  'parts/16-listening-data.js',
-  'parts/17-shadowing-data.js',
-  'parts/18-shadowing-audio.js',
-  'parts/19-listening-answers.js',
+  'parts/12-real-data.js',
   'parts/20-api.js',
   'parts/25-real-practice.js',
   'parts/30-hooks.js',
@@ -166,6 +162,37 @@ async function exists(path) {
   }
 }
 
+/**
+ * Drop full-line comments and blank lines from a client source.
+ *
+ * The bundle is plain concatenated code (no source map), so keeping comment
+ * blocks only inflates parse time. Lines inside template literals are kept:
+ * a cheap backtick-parity tracker distinguishes CSS/markup text from code.
+ */
+function compactSource(source) {
+  const out = [];
+  let inTemplate = false;
+  for (const line of source.split('\n')) {
+    const trimmed = line.trim();
+    if (!inTemplate && trimmed.startsWith('//')) continue;
+    if (trimmed === '') continue;
+    out.push(line);
+    let escaped = false;
+    for (const char of line) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (char === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (char === '`') inTemplate = !inTemplate;
+    }
+  }
+  return out.join('\n');
+}
+
 async function readSource(relative) {
   const path = resolve(SRC, relative);
   if (!(await exists(path))) {
@@ -210,7 +237,7 @@ async function main() {
 
   const files = [...parts, ...views].map((item) => item.relative);
   const body = [...parts, ...views]
-    .map((item) => `\n    // ===== ${item.relative} ${'='.repeat(Math.max(4, 66 - item.relative.length))}\n${item.source.trimEnd()}\n`)
+    .map((item) => `\n    // ===== ${item.relative} ${'='.repeat(Math.max(4, 66 - item.relative.length))}\n${compactSource(item.source).trimEnd()}\n`)
     .join('');
 
   const availableViews = views.map((item) => VIEW_COMPONENTS[item.relative]).filter(Boolean);
@@ -228,35 +255,7 @@ ${availableViews.map((name) => `    if (typeof ${name} === 'function') TEST_VIEW
           StatsSkillRows: typeof StatsSkillRows === 'function' ? StatsSkillRows : null,
         },
         data: {
-          realReading: typeof REAL_READING_DATA !== 'undefined' && REAL_READING_DATA
-            ? {
-              papers: (REAL_READING_DATA.papers || []).length,
-              sections: (REAL_READING_DATA.papers || []).reduce((sum, paper) => sum + ((paper.sections || []).length), 0),
-            }
-            : null,
-          realListeningAnswers: typeof REAL_LISTENING_ANSWERS !== 'undefined' && REAL_LISTENING_ANSWERS
-            ? Object.keys(REAL_LISTENING_ANSWERS.answers || {}).length
-            : 0,
-          answerManifest: typeof REAL_LISTENING_ANSWER_MANIFEST !== 'undefined' && REAL_LISTENING_ANSWER_MANIFEST
-            ? {
-              papers: Object.keys(REAL_LISTENING_ANSWER_MANIFEST.papers || {}).length,
-              counts: REAL_LISTENING_ANSWER_MANIFEST.counts || null,
-              conflicting: Object.values(REAL_LISTENING_ANSWER_MANIFEST.papers || {}).filter((entry) => entry && entry.confidence === 'conflicting').length,
-              unverified: Object.values(REAL_LISTENING_ANSWER_MANIFEST.papers || {}).filter((entry) => entry && entry.confidence === 'unverified').length,
-            }
-            : null,
-          realListeningBank: typeof REAL_LISTENING_BANK !== 'undefined' && REAL_LISTENING_BANK
-            ? { papers: Object.keys(REAL_LISTENING_BANK).length }
-            : null,
-          shadowingAudio: typeof SHADOWING_AUDIO !== 'undefined' && SHADOWING_AUDIO
-            ? {
-              units: Object.keys(SHADOWING_AUDIO.units || {}).length,
-              parts: Object.keys(SHADOWING_AUDIO.units || {}).reduce((sum, key) => {
-                const entry = SHADOWING_AUDIO.units[key];
-                return sum + ((entry && entry.parts) ? entry.parts.length : 0);
-              }, 0),
-            }
-            : null,
+          onDemand: typeof REAL_DATA_PATHS === 'object' && REAL_DATA_PATHS ? Object.keys(REAL_DATA_PATHS).length : 0,
         },
       };
     }
