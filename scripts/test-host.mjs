@@ -942,7 +942,7 @@ test('routes: POST /words/audio-prefetch 返回批量预热结果', async () => 
   assert.equal(res.status, 200);
   assert.equal(res.json.data.available, true);
   assert.equal(res.json.data.requested, 2);
-  assert.equal(res.json.data.cached, 1);
+  assert.equal(res.json.data.background, true);
 });
 
 test('routes: 真题数据按需返回并支持 ETag 304', async () => {
