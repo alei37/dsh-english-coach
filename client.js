@@ -20,7 +20,7 @@
  *   views/65-shadowing.js
  *   views/80-settings.js
  *
- * Built at 2026-12-09T01:48:24.854Z
+ * Built at 2026-12-09T14:09:06.513Z
  */
 
 window.__ModuleLoader__.load({
@@ -29,7 +29,7 @@ window.__ModuleLoader__.load({
     'use strict';
     const React = require('react');
     const h = React.createElement;
-    const BUILD_ID = "2026-12-09T01:48:24.852Z";
+    const BUILD_ID = "2026-12-09T14:09:06.513Z";
     try { window.__dshEnglishCoachBuild = BUILD_ID; } catch (error) {}
 
     // ===== parts/10-shared.js ================================================

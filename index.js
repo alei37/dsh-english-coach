@@ -112,11 +112,6 @@ export function apply(ctx, config) {
 
   const store = createStore(dataDir);
   const wordAudio = createWordAudio({ dir: join(dataDir, 'word-audio'), logger });
-  try {
-    store.load();
-  } catch (error) {
-    logger.error('failed to load state.json:', error && error.message);
-  }
 
   const srs = createSrs();
   const content = createContent(settings.contentDir);
@@ -135,7 +130,7 @@ export function apply(ctx, config) {
 
   // AI is optional: it appears only after both the llm and default-model
   // services are ready, and the UI degrades gracefully without it.
-  ctx.inject(['llm', 'agentDefaultModel'], (aiCtx) => {
+  const disposeAiInject = ctx.inject(['llm', 'agentDefaultModel'], (aiCtx) => {
     try {
       aiModule = createAi({
         llm: aiCtx.get('llm'),
@@ -147,6 +142,10 @@ export function apply(ctx, config) {
       logger.warn('AI setup failed:', error && error.message);
     }
   });
+  if (typeof disposeAiInject === 'function') disposers.push(disposeAiInject);
+  // The AI facade is read lazily by routes/tools; clear it when the plugin is
+  // unloaded so a reload never keeps a stale llm/model reference alive.
+  disposers.push(() => { aiModule = null; });
 
   ctx.inject(['webServer'], (httpCtx) => {
     const webServer = httpCtx.get('webServer');

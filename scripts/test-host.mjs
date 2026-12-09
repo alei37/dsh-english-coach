@@ -266,8 +266,69 @@ function makeFakeContent() {
     reading: { careful: ['rc-test'], cloze: [], matching: [] },
   };
   const listOf = (items) => items;
+  const realReading = {
+    papers: [
+      {
+        id: '2024_06_1',
+        title: '2024.06 第1套',
+        year: 2024,
+        month: '06',
+        setIndex: 1,
+        sections: [
+          {
+            id: 'rc-test',
+            kind: 'careful',
+            passage: 'First paragraph of the test passage.',
+            questions: [1, 2, 3, 4, 5].map((n) => ({
+              n,
+              stem: `Question ${n}?`,
+              options: ['A', 'B', 'C', 'D'].map((key) => ({ key, text: `Option ${key} ${n}` })),
+              answer: 'A',
+            })),
+          },
+          {
+            id: 'rz-test',
+            kind: 'cloze',
+            parts: [{ t: 'Some text ' }, { n: 1 }, { t: ' and more ' }, { n: 2 }],
+            wordBank: 'AB'.split('').map((key) => ({ key, word: `word${key}` })),
+            answers: { 1: 'A', 2: 'B' },
+          },
+          {
+            id: 'rm-test',
+            kind: 'matching',
+            paragraphs: 'AB'.split('').map((key) => ({ key, text: `Paragraph ${key}` })),
+            statements: [{ n: 1, text: 'Statement one.' }, { n: 2, text: 'Statement two.' }],
+            answers: { 1: 'A', 2: 'B' },
+          },
+        ],
+      },
+    ],
+  };
+  const realListening = {
+    '2024_06_1': {
+      meta: { year: '2024', month: '06', set_num: '1', mp3_file: 'cet6_2024_06_1.mp3' },
+      sections: {
+        A: {
+          questions: [1, 2, 3, 4].map((n) => ({
+            q_num: n,
+            options: { A: `Listen ${n} A`, B: `Listen ${n} B`, C: `Listen ${n} C`, D: `Listen ${n} D` },
+          })),
+        },
+      },
+      answers: Object.fromEntries([1, 2, 3, 4].map((n) => [n, 'A'])),
+    },
+  };
+  const shadowing = {
+    title: 'Test Shadowing Script',
+    sections: [{ id: 'sec-1', title: 'Slide 1', sentences: [{ en: 'Good morning, everyone.', zh: '大家早上好。' }] }],
+  };
   return {
     summary: () => ({ reading: 3, listening: 1, writing: 1, translation: 1, speaking: 1, exam: 2 }),
+    realReading: () => realReading,
+    realListening: () => realListening,
+    listeningAnswers: () => ({ answers: {} }),
+    shadowing: () => shadowing,
+    shadowingAudio: () => ({ units: {} }),
     reading: {
       list: () =>
         listOf([
@@ -1386,7 +1447,7 @@ test('tools: english_review_due / english_progress 返回结构与渲染', async
 
 test('tools: english_practice 返回练习且不含答案', async () => {
   const definition = toolByName('english_practice');
-  const value = await definition.execute({ kind: 'reading' });
+  const value = await definition.execute({ kind: 'reading', subtype: 'careful' });
   assert.equal(value.kind, 'reading');
   assert.equal(value.id, 'rc-test');
   assert.equal(value.questions.length, 5);
@@ -1395,19 +1456,25 @@ test('tools: english_practice 返回练习且不含答案', async () => {
   assert.ok(value.material.includes('First paragraph'));
   assert.deepEqual(JSON.parse(JSON.stringify(value)), value);
   const blocks = definition.output.render({ kind: 'reading' }, value);
-  assert.ok(blocks[0].text.includes('Test Passage'));
-  await assert.rejects(() => definition.execute({ kind: 'math' }), /kind 必须是/);
+  assert.ok(blocks[0].text.includes('2024.06'));
 
-  const writing = await definition.execute({ kind: 'writing' });
-  assert.equal(writing.kind, 'writing');
-  assert.ok(writing.instructions.includes('Write an essay'));
+  const cloze = await definition.execute({ kind: 'reading', id: 'rz-test' });
+  assert.equal(cloze.questions.length, 2);
+  assert.ok(cloze.material.includes('(1)____'));
+
+  await assert.rejects(() => definition.execute({ kind: 'math' }), /kind 必须是/);
+  await assert.rejects(() => definition.execute({ kind: 'writing' }), /已下线/);
+
   const listening = await definition.execute({ kind: 'listening' });
+  assert.equal(listening.kind, 'listening');
   assert.equal(listening.questions.length, 4);
-  assert.ok(listening.material.includes('M: Hello there.'));
-  const translation = await definition.execute({ kind: 'translation' });
-  assert.ok(translation.material.includes('中国茶文化'));
-  const speaking = await definition.execute({ kind: 'speaking' });
-  assert.equal(speaking.kind, 'speaking');
+  assert.equal(listening.audio, 'cet6_2024_06_1.mp3');
+  assert.equal(JSON.stringify(listening).includes('answers'), false);
+
+  const shadowing = await definition.execute({ kind: 'shadowing' });
+  assert.equal(shadowing.kind, 'shadowing');
+  assert.ok(shadowing.material.includes('Good morning'));
+  assert.ok(shadowing.material.includes('大家早上好'));
 });
 
 // ============================================================
