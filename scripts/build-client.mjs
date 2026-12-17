@@ -271,6 +271,22 @@ ${availableViews.map((name) => `    if (typeof ${name} === 'function') TEST_VIEW
         shadowing: {
           prepare: typeof ShadowingPrepare === 'function' ? ShadowingPrepare : null,
         },
+        drafts: {
+          key: typeof OutDraftKey === 'function' ? OutDraftKey : null,
+          promptId: typeof OutDraftPromptId === 'function' ? OutDraftPromptId : null,
+          hash: typeof OutDraftHash === 'function' ? OutDraftHash : null,
+          read: typeof OutDraftRead === 'function' ? OutDraftRead : null,
+          write: typeof OutDraftWrite === 'function' ? OutDraftWrite : null,
+          clear: typeof OutDraftClear === 'function' ? OutDraftClear : null,
+          slotKey: typeof OutDraftSlotKey === 'function' ? OutDraftSlotKey : null,
+          slotWrite: typeof OutDraftSlotWrite === 'function' ? OutDraftSlotWrite : null,
+          slotRead: typeof OutDraftSlotRead === 'function' ? OutDraftSlotRead : null,
+          resumeLatest: typeof OutDraftResumeLatest === 'function' ? OutDraftResumeLatest : null,
+        },
+        dailyFlow: {
+          build: typeof DailyFlowBuild === 'function' ? DailyFlowBuild : null,
+          cta: typeof DailyFlowCta === 'function' ? DailyFlowCta : null,
+        },
       };
     }
 `;

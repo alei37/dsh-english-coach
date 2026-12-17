@@ -50,6 +50,57 @@ CSS_CHUNKS.push(`
 .ec-out-trend-kind { font-size: 12.5px; font-weight: 600; min-width: 42px; }
 .ec-out-trend-score { font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .ec-out-trend-when { margin-left: auto; }
+/* --- 输出能力诊断（雅思 0–9 / 六级 15 分制分项条） --- */
+.ec-out-diag { display: flex; flex-direction: column; gap: 16px; }
+.ec-out-diag-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ec-out-diag-block + .ec-out-diag-block { padding-top: 14px; border-top: 1px solid var(--ec-border); }
+.ec-out-diag-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ec-out-diag-head-title { font-size: 12px; font-weight: 650; letter-spacing: .02em; color: var(--ec-text-2); }
+.ec-out-diag-legend {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11.5px; color: var(--ec-text-3); white-space: nowrap;
+}
+.ec-out-diag-legend-line { display: inline-block; width: 2px; height: 11px; border-radius: 2px; background: var(--ec-text-3); }
+.ec-out-diag-group { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ec-out-diag-group-title { font-size: 11.5px; font-weight: 600; color: var(--ec-text-3); padding: 4px 0 3px; }
+.ec-out-diag-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; min-width: 0; }
+.ec-out-diag-label { flex: 0 0 auto; width: 96px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ec-out-diag-name { font-size: 12.5px; color: var(--ec-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ec-out-diag-key { font-size: 9.5px; line-height: 1.3; letter-spacing: .06em; color: var(--ec-text-3); text-transform: uppercase; }
+.ec-out-diag-track {
+  position: relative; flex: 1 1 auto; min-width: 0; height: 10px;
+  border-radius: 999px; background: var(--ec-surface-2); overflow: visible;
+}
+.ec-out-diag-fill { display: block; height: 100%; border-radius: 999px; background: var(--ec-brand); transition: width .3s ease; }
+.ec-out-diag-row[data-met="true"] .ec-out-diag-fill { background: var(--ec-ok); }
+.ec-out-diag-row[data-short="true"] .ec-out-diag-fill { background: var(--ec-bad); }
+.ec-out-diag-target {
+  position: absolute; top: -3px; bottom: -3px; width: 2px; transform: translateX(-1px);
+  border-radius: 2px; background: var(--ec-text-3); pointer-events: none;
+}
+.ec-out-diag-value {
+  flex: 0 0 64px; text-align: right; font-size: 12.5px; font-weight: 650; color: var(--ec-text);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ec-out-diag-max { font-size: 11px; font-weight: 500; color: var(--ec-text-3); }
+.ec-out-diag-count {
+  flex: 0 0 44px; text-align: right; font-size: 11.5px; color: var(--ec-text-3);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ec-out-diag-flags { flex: 0 0 44px; display: flex; justify-content: flex-end; }
+.ec-out-diag-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+@media (max-width: 720px) {
+  .ec-out-diag { gap: 14px; }
+  .ec-out-diag-row { gap: 8px; padding: 5px 0; }
+  .ec-out-diag-label { width: 74px; }
+  .ec-out-diag-name { font-size: 12px; }
+  .ec-out-diag-key { display: none; }
+  .ec-out-diag-track { height: 9px; }
+  .ec-out-diag-target { top: -2px; bottom: -2px; }
+  .ec-out-diag-value { flex-basis: 56px; font-size: 12px; }
+  .ec-out-diag-count { flex-basis: 40px; font-size: 11px; }
+  .ec-out-diag-flags { flex-basis: 42px; }
+}
 .ec-mistakes-toolbar { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .ec-mistakes-causes { display: flex; flex-wrap: wrap; gap: 6px; }
 .ec-mistakes-cause {
@@ -361,6 +412,9 @@ function StatsLocalDaily() {
 // Keep the last successful snapshot so switching tabs re-renders instantly
 // instead of flashing a full-page loading state on every visit.
 let StatsViewCache = null;
+// Same idea for the diagnosis card: keep the last history snapshot so the card
+// does not blink through its empty state when the stats tab is reopened.
+let StatsDiagnosisCache = null;
 
 /** 输出训练（写作/翻译/口语）的分项均值与最近记录，用于定位短板维度。 */
 function StatsOutputTrend(items) {
@@ -388,6 +442,312 @@ function StatsOutputTrend(items) {
     }))
     .sort((a, b) => a.avg / a.max - b.avg / b.max);
   return { rows: list.slice(0, 8), dims };
+}
+
+// --- 输出能力诊断 -----------------------------------------------------------
+// 第二张输出卡：把最近 20 次写作 / 口语 / 翻译批改按评分维度求均值，按备考
+// 轨道分块（雅思 0–9 官方四项 / 六级 15 分制），并把低于目标的分项标成短板。
+// 只读历史记录：不发请求、不改接口契约、和上面的趋势卡并存。
+
+/** 评分维度中英文名（与官方评分标准一一对应）。 */
+const STATS_DIAG_LABELS = {
+  TR: ['任务回应', 'Task Response'],
+  TA: ['任务回应', 'Task Achievement'],
+  CC: ['连贯衔接', 'Coherence & Cohesion'],
+  LR: ['词汇资源', 'Lexical Resource'],
+  GRA: ['语法多样', 'Grammatical Range'],
+  FC: ['流利连贯', 'Fluency & Coherence'],
+  P: ['发音', 'Pronunciation'],
+  content: ['内容', 'Content'],
+  organization: ['结构', 'Organization'],
+  language: ['语言', 'Language'],
+  fluency: ['流利', 'Fluency'],
+  pronunciation: ['发音', 'Pronunciation'],
+  vocabulary: ['词汇', 'Vocabulary'],
+  grammar: ['语法', 'Grammar'],
+  total: ['翻译总分', 'Translation total'],
+};
+
+/** 每个轨道 + 题型的固定展示顺序；`total` 取 scores.total，其余取 criteria。 */
+const STATS_DIAG_KEYS = {
+  'ielts:writing': ['TR', 'CC', 'LR', 'GRA'],
+  'ielts:speaking': ['FC', 'LR', 'GRA', 'P'],
+  'cet6:writing': ['content', 'organization', 'language'],
+  'cet6:translation': ['total'],
+  'cet6:speaking': ['fluency', 'pronunciation', 'vocabulary', 'grammar'],
+};
+
+/** 每块里的题型顺序：both 时雅思块在上、六级块在下。 */
+const STATS_DIAG_GROUPS = {
+  ielts: ['writing', 'speaking'],
+  cet6: ['writing', 'translation', 'speaking'],
+};
+
+const STATS_DIAG_MAX = { ielts: 9, cet6: 15 };
+
+/** 目标分缺省值（与设置页「雅思目标分」默认一致）。 */
+const STATS_DIAG_BAND_FALLBACK = 6.5;
+
+const STATS_DIAG_KIND_LABELS = {
+  writing: ['写作', 'Writing'],
+  translation: ['翻译', 'Translation'],
+  speaking: ['口语', 'Speaking'],
+};
+
+/** profile.examTrack → 'cet6' | 'ielts' | 'both'（认不出就按六级单轨）。 */
+function StatsDiagTrack(value) {
+  const text = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+  return text === 'ielts' || text === 'both' ? text : 'cet6';
+}
+
+/** 雅思目标分：profile.ieltsTargetBand || 6.5，收敛到 0–9 的刻度。 */
+function StatsDiagBand(value) {
+  const band = Number(value);
+  if (!Number.isFinite(band) || band <= 0) return STATS_DIAG_BAND_FALLBACK;
+  return clampNumber(band, 0, 9);
+}
+
+/** 一条批改记录属于哪个评分体系：mode 或 scores.scale 任一为 ielts 即雅思。 */
+function StatsDiagScaleOf(item) {
+  const scores = item && item.scores && typeof item.scores === 'object' ? item.scores : {};
+  const mode = String(item && item.mode !== null && item.mode !== undefined ? item.mode : '').trim().toLowerCase();
+  return mode === 'ielts' || scores.scale === 'ielts' ? 'ielts' : 'cet6';
+}
+
+/**
+ * 一个题型在一套评分体系内的聚合：各分项 {sum, count} + 总分均值。
+ * 只吃同一 scale 的记录，非数值分项直接跳过，所以任务1/任务2 混排也安全。
+ */
+function StatsDiagBucket(items, scale) {
+  const dims = Object.create(null);
+  const bucket = { dims, total: { sum: 0, count: 0 }, attempts: 0 };
+  for (const item of Array.isArray(items) ? items : []) {
+    if (!item || typeof item !== 'object') continue;
+    if (StatsDiagScaleOf(item) !== scale) continue;
+    bucket.attempts += 1;
+    const scores = item.scores && typeof item.scores === 'object' ? item.scores : {};
+    const criteria = scores.criteria && typeof scores.criteria === 'object' ? scores.criteria : {};
+    for (const [key, value] of Object.entries(criteria)) {
+      const score = Number(value);
+      if (!Number.isFinite(score)) continue;
+      const name = String(key);
+      const slot = dims[name] || (dims[name] = { sum: 0, count: 0 });
+      slot.sum += score;
+      slot.count += 1;
+    }
+    const total = Number(scores.total);
+    if (Number.isFinite(total) && total > 0) {
+      bucket.total.sum += total;
+      bucket.total.count += 1;
+    }
+  }
+  return bucket;
+}
+
+/**
+ * 该题型在该体系下的维度行（固定顺序），没有样本的维度不出现；
+ * 记录里多出来的已知分项（例如雅思 task1 的 TA）补在末尾，避免信息丢失。
+ */
+function StatsDiagRows(bucket, scale, kind) {
+  const keys = STATS_DIAG_KEYS[scale + ':' + kind] || [];
+  const rows = [];
+  const taken = Object.create(null);
+  const push = (key, sum, count) => {
+    if (!count) return;
+    taken[key] = true;
+    rows.push({ key, mean: sum / count, count });
+  };
+  for (const key of keys) {
+    if (key === 'total') push('total', bucket.total.sum, bucket.total.count);
+    else if (bucket.dims[key]) push(key, bucket.dims[key].sum, bucket.dims[key].count);
+  }
+  for (const key of Object.keys(bucket.dims)) {
+    if (taken[key] || !Object.prototype.hasOwnProperty.call(STATS_DIAG_LABELS, key)) continue;
+    push(key, bucket.dims[key].sum, bucket.dims[key].count);
+  }
+  return rows;
+}
+
+/** 一行横向条：名称 + 轨道（含目标竖线）+ 均值 + 样本数 (+ 短板)。 */
+function StatsDiagBar(props) {
+  const { row, scale, target, t } = props;
+  const max = STATS_DIAG_MAX[scale] || 15;
+  const withTarget = scale === 'ielts';
+  const short = withTarget && row.mean < target;
+  const met = withTarget && !short;
+  const labels = STATS_DIAG_LABELS[row.key] || [String(row.key), String(row.key)];
+  const fill = clampNumber((row.mean / max) * 100, 0, 100);
+  const targetAt = clampNumber((target / 9) * 100, 0, 100);
+  return h('div', {
+    className: 'ec-out-diag-row',
+    'data-short': short ? 'true' : undefined,
+    'data-met': met ? 'true' : undefined,
+  },
+    h('div', { className: 'ec-out-diag-label', title: `${labels[0]} · ${row.key}` },
+      h('span', { className: 'ec-out-diag-name' }, t(labels[0], labels[1])),
+      h('span', { className: 'ec-out-diag-key' }, row.key),
+    ),
+    h('div', { className: 'ec-out-diag-track' },
+      h('span', { className: 'ec-out-diag-fill', style: { width: `${fill.toFixed(1)}%` } }),
+      withTarget
+        ? h('span', {
+          className: 'ec-out-diag-target',
+          style: { left: `${targetAt.toFixed(2)}%` },
+          title: t(`目标 Band ${target.toFixed(1)}`, `Target Band ${target.toFixed(1)}`),
+        })
+        : null,
+    ),
+    h('span', { className: 'ec-out-diag-value' },
+      row.mean.toFixed(1),
+      h('span', { className: 'ec-out-diag-max' }, ' / ' + max),
+    ),
+    h('span', { className: 'ec-out-diag-count' }, `${row.count} ` + t('次', '×')),
+    withTarget
+      ? h('span', { className: 'ec-out-diag-flags' }, short ? h(Pill, { tone: 'bad' }, t('短板', 'Gap')) : null)
+      : null,
+  );
+}
+
+/** 一个题型分组：有样本画条，没样本给出对应的去练习入口。 */
+function StatsDiagGroup(props) {
+  const { kind, rows, scale, target, go, t } = props;
+  const labels = STATS_DIAG_KIND_LABELS[kind] || [String(kind), String(kind)];
+  if (rows.length === 0) {
+    return h(Empty, {
+      icon: kind === 'speaking' ? 'mic' : kind === 'translation' ? 'languages' : 'pen',
+      style: { padding: '16px 12px' },
+      title: scale === 'ielts'
+        ? t(`还没有雅思${labels[0]}评分`, `No IELTS ${labels[1].toLowerCase()} score yet`)
+        : t(`还没有${labels[0]}批改记录`, `No ${labels[1].toLowerCase()} attempts yet`),
+      desc: scale === 'ielts'
+        ? t('交一次雅思卷，这里按官方四项给出均值。', 'Submit one IELTS attempt to see the four criteria averaged here.')
+        : t('交一次卷，这里按六级分项给出均值。', 'Submit one attempt to see its criteria averages here.'),
+      action: h(Btn, {
+        size: 'sm',
+        variant: 'outline',
+        icon: 'arrow-right',
+        onClick: () => go(kind),
+      }, t('去' + labels[0], 'Go to ' + labels[1])),
+    });
+  }
+  return h('div', { className: 'ec-out-diag-group' },
+    h('div', { className: 'ec-out-diag-group-title' }, t(labels[0], labels[1])),
+    rows.map((row) => h(StatsDiagBar, { key: row.key, row, scale, target, t })),
+  );
+}
+
+/** 空状态里的「去写作 / 去翻译 / 去口语」入口（第一个用主按钮）。 */
+function StatsDiagEntryButtons(props) {
+  const { kinds, go, t } = props;
+  return h('div', { className: 'ec-out-diag-empty-actions' }, kinds.map((kind, index) => {
+    const labels = STATS_DIAG_KIND_LABELS[kind] || [String(kind), String(kind)];
+    return h(Btn, {
+      key: kind,
+      size: 'sm',
+      variant: index === 0 ? 'primary' : 'outline',
+      icon: kind === 'speaking' ? 'mic' : kind === 'translation' ? 'languages' : 'pen',
+      onClick: () => go(kind),
+    }, t('去' + labels[0], 'Go to ' + labels[1]));
+  }));
+}
+
+/** 一个备考轨道整块：雅思 0–9 官方四项 / 六级 15 分制（六级不画目标线）。 */
+function StatsDiagBlock(props) {
+  const { scale, groups, target, go, t } = props;
+  const hasRows = groups.some((group) => group.rows.length > 0);
+  const head = h('div', { className: 'ec-out-diag-head' },
+    h('span', { className: 'ec-out-diag-head-title' },
+      scale === 'ielts' ? t('雅思 · 0–9 分', 'IELTS · 0–9') : t('六级 · 15 分制', 'CET-6 · 15 points')),
+    scale === 'ielts'
+      ? h('span', { className: 'ec-out-diag-legend' },
+        h('span', { className: 'ec-out-diag-legend-line' }),
+        t(`目标 Band ${target.toFixed(1)}`, `Target Band ${target.toFixed(1)}`))
+      : null,
+  );
+  if (!hasRows) {
+    const kinds = STATS_DIAG_GROUPS[scale] || [];
+    return h('div', { className: 'ec-out-diag-block', 'data-scale': scale }, head,
+      h(Empty, {
+        icon: 'chart',
+        style: { padding: '18px 12px' },
+        title: scale === 'ielts'
+          ? t('还没有雅思批改记录', 'No IELTS attempts yet')
+          : t('还没有六级批改记录', 'No CET-6 attempts yet'),
+        desc: scale === 'ielts'
+          ? t('雅思写作或口语交一次卷后，这里按官方四项给出均值。', 'Grade one IELTS writing or speaking attempt to see criteria averages.')
+          : t('写作 / 翻译 / 口语交一次卷后，这里按分项给出均值。', 'Grade one writing, translation or speaking attempt to see averages.'),
+        action: h(StatsDiagEntryButtons, { kinds, go, t }),
+      }),
+    );
+  }
+  return h('div', { className: 'ec-out-diag-block', 'data-scale': scale }, head,
+    groups.map((group) => h(StatsDiagGroup, {
+      key: group.kind,
+      kind: group.kind,
+      rows: group.rows,
+      scale,
+      target,
+      go,
+      t,
+    })),
+  );
+}
+
+/**
+ * 输出能力诊断（纯展示函数，无 state、无请求、无副作用）。
+ * props = { writing, speaking, translation, profile, track, go, L }：
+ * 三组记录由调用方取回，这里只做聚合与渲染。
+ */
+function StatsOutputDiagnosis(props) {
+  const t = typeof props.L === 'function' ? props.L : L;
+  const go = typeof props.go === 'function' ? props.go : () => {};
+  const profile = props.profile && typeof props.profile === 'object' ? props.profile : {};
+  const track = StatsDiagTrack(props.track || profile.examTrack);
+  const target = StatsDiagBand(profile.ieltsTargetBand);
+  const lists = {
+    writing: Array.isArray(props.writing) ? props.writing : [],
+    speaking: Array.isArray(props.speaking) ? props.speaking : [],
+    translation: Array.isArray(props.translation) ? props.translation : [],
+  };
+  const scales = track === 'both' ? ['ielts', 'cet6'] : [track];
+  const blocks = scales.map((scale) => ({
+    scale,
+    groups: (STATS_DIAG_GROUPS[scale] || []).map((kind) => ({
+      kind,
+      rows: StatsDiagRows(StatsDiagBucket(lists[kind], scale), scale, kind),
+    })),
+  }));
+  const hasRows = blocks.some((block) => block.groups.some((group) => group.rows.length > 0));
+  const received = lists.writing.length + lists.speaking.length + lists.translation.length;
+  const entryKinds = track === 'ielts' ? ['writing', 'speaking'] : ['writing', 'translation', 'speaking'];
+  const title = t('输出能力诊断', 'Output diagnosis');
+  const subtitle = t('最近 20 次写作 / 口语 / 翻译批改的分项均值；红色是低于目标的短板',
+    'Criteria averages across your last 20 graded attempts; red rows sit below your target.');
+
+  if (!hasRows) {
+    return h(Card, { title, subtitle },
+      h(Empty, {
+        icon: 'pen',
+        title: received > 0
+          ? t('这批记录还没有可对比的分项', 'These attempts carry no criteria yet')
+          : t('还没有输出批改记录', 'No graded output yet'),
+        desc: t('写作 / 翻译 / 口语各交一次卷，这里会按评分维度给出均值和短板。',
+          'Grade one writing, translation and speaking attempt and this card fills in.'),
+        action: h(StatsDiagEntryButtons, { kinds: entryKinds, go, t }),
+      }),
+    );
+  }
+
+  return h(Card, { title, subtitle },
+    h('div', { className: 'ec-out-diag' }, blocks.map((block) => h(StatsDiagBlock, {
+      key: block.scale,
+      scale: block.scale,
+      groups: block.groups,
+      target,
+      go,
+      t,
+    }))),
+  );
 }
 
 const STATS_MISTAKE_CAUSES = ['词汇障碍', '同义替换未识别', '长难句误解', '定位偏差', '粗心'];
@@ -531,6 +891,13 @@ function StatsMistakes(props) {
   );
 }
 
+/** `/output/history?kind=…` 的响应按固定顺序取回 → 该题型的记录数组。 */
+function StatsDiagList(pages, index) {
+  if (!Array.isArray(pages)) return [];
+  const page = pages[index];
+  return page && Array.isArray(page.items) ? page.items : [];
+}
+
 function StatsView(props) {
   const { api, stats: bootStats, go, L } = props;
   const [range, setRange] = React.useState(30);
@@ -538,6 +905,22 @@ function StatsView(props) {
   const request = useAsync(() => api.get('/data/export'), []);
   const outputRequest = useAsync(() => api.get('/output/history?limit=20'), []);
   const outputTrend = StatsOutputTrend(outputRequest.data && outputRequest.data.items);
+  // 输出能力诊断：三类记录分开取（写作 / 口语 / 翻译各 20 条），与上面的趋势卡并存。
+  const outputDiagnosisRequest = useAsync(() => Promise.all([
+    api.get('/output/history?kind=writing&limit=20'),
+    api.get('/output/history?kind=speaking&limit=20'),
+    api.get('/output/history?kind=translation&limit=20'),
+  ]), []);
+  if (outputDiagnosisRequest.data) StatsDiagnosisCache = outputDiagnosisRequest.data;
+  const diagnosisPages = outputDiagnosisRequest.data || StatsDiagnosisCache;
+  const diagnosisLists = {
+    writing: StatsDiagList(diagnosisPages, 0),
+    speaking: StatsDiagList(diagnosisPages, 1),
+    translation: StatsDiagList(diagnosisPages, 2),
+  };
+  const examTrack = (props.profile && props.profile.examTrack)
+    || (props.examInfo && props.examInfo.track)
+    || 'cet6';
   if (request.data) StatsViewCache = request.data;
   const cached = request.data || StatsViewCache;
   const loading = request.loading && !cached;
@@ -681,6 +1064,16 @@ function StatsView(props) {
             ))),
         ),
     ),
+
+    h(StatsOutputDiagnosis, {
+      writing: diagnosisLists.writing,
+      speaking: diagnosisLists.speaking,
+      translation: diagnosisLists.translation,
+      profile: props.profile || null,
+      track: examTrack,
+      go,
+      L,
+    }),
 
     h(StatsMistakes, { api, toast, go, L }),
 

@@ -276,6 +276,51 @@ CSS_CHUNKS.push(`
 }
 `);
 
+// 「左文右题」双栏骨架：真题做题页与精读页共用。≥980px 左栏 sticky 独立滚动，
+// <980px 退回单栏并关闭 sticky（左文在上、题目在下）。
+CSS_CHUNKS.push(`
+.ec-reading-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.ec-reading-split-article,
+.ec-reading-split-side { min-width: 0; }
+.ec-reading-split-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+}
+.ec-reading-wordbank {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 6px;
+}
+@media (min-width: 980px) {
+  .ec-reading-split { grid-template-columns: 1.1fr .9fr; }
+  .ec-reading-split-article {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+    max-height: calc(100vh - 150px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+  }
+}
+@media (max-width: 979px) {
+  .ec-reading-split { grid-template-columns: minmax(0, 1fr); }
+  .ec-reading-split-article {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+}
+`);
+
 // ---------------------------------------------------------------------------
 // Kind metadata + pure helpers (all Reading-prefixed, shared by the view)
 // ---------------------------------------------------------------------------
@@ -564,7 +609,7 @@ CSS_CHUNKS.push(`
 .ec-reading-ai-phrase-main .ec-btn { margin-left: auto; }
 .ec-reading-ai-phrase { padding: 8px 0; }
 .ec-reading-ai-loading { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.ec-reading-ai-card .ec-card { border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 22%, transparent); }
+.ec-reading-ai-card .ec-card { border-color: color-mix(in srgb, var(--ec-brand) 22%, transparent); }
 `);
 
 function ReadingRealArticleText(section) {
@@ -617,7 +662,7 @@ CSS_CHUNKS.push(`
   border-radius: 12px; background: var(--ec-surface);
 }
 .ec-reading-plan-row[data-done="true"] {
-  background: color-mix(in srgb, var(--ec-ok, #12a06b) 6%, transparent);
+  background: color-mix(in srgb, var(--ec-ok) 6%, transparent);
 }
 .ec-reading-plan-main { flex: 1 1 190px; min-width: 0; }
 .ec-reading-plan-title { font-size: 14px; font-weight: 640; }
@@ -628,8 +673,8 @@ CSS_CHUNKS.push(`
 
 CSS_CHUNKS.push(`
 .ec-reading-real-entry {
-  border: 1px solid color-mix(in srgb, var(--ec-brand, #4e6bff) 20%, transparent);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--ec-brand, #4e6bff) 6%, transparent), transparent 62%);
+  border: 1px solid color-mix(in srgb, var(--ec-brand) 20%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ec-brand) 6%, transparent), transparent 62%);
 }
 .ec-reading-real-passage { font-size: 14px; line-height: 1.95; white-space: pre-wrap; }
 .ec-reading-real-blank {
@@ -638,11 +683,17 @@ CSS_CHUNKS.push(`
   border-radius: 8px; border: 1px dashed var(--ec-border-strong);
   background: var(--ec-surface-2); color: var(--ec-text-2);
   font-size: 12.5px; font-weight: 640; cursor: pointer; vertical-align: middle;
+  transition: border-color .12s, background .12s, box-shadow .12s, color .12s;
 }
 .ec-reading-real-blank[data-filled="true"] {
-  border-style: solid; border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 45%, transparent);
-  background: color-mix(in srgb, var(--ec-brand, #4e6bff) 12%, transparent);
-  color: var(--ec-brand, #4e6bff);
+  border-style: solid; border-color: color-mix(in srgb, var(--ec-brand) 45%, transparent);
+  background: color-mix(in srgb, var(--ec-brand) 12%, transparent);
+  color: var(--ec-brand);
+}
+.ec-reading-real-blank[data-focus="true"] {
+  border-style: solid; border-color: var(--ec-brand);
+  background: var(--ec-hl-bg); color: var(--ec-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-brand) 16%, transparent);
 }
 .ec-reading-real-statement {
   padding: 10px 0; border-top: 1px dashed var(--ec-border);
@@ -654,10 +705,15 @@ CSS_CHUNKS.push(`
   background: var(--ec-surface); color: var(--ec-text-2);
   font-size: 12.5px; font-weight: 640;
 }
+.ec-reading-real-letter:hover { border-color: var(--ec-text-3); color: var(--ec-text); }
 .ec-reading-real-letter[data-active="true"] {
-  border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 55%, transparent);
-  background: color-mix(in srgb, var(--ec-brand, #4e6bff) 14%, transparent);
-  color: var(--ec-brand, #4e6bff);
+  border-color: color-mix(in srgb, var(--ec-brand) 55%, transparent);
+  background: color-mix(in srgb, var(--ec-brand) 14%, transparent);
+  color: var(--ec-brand);
+}
+.ec-reading-para[data-flash="true"] {
+  background: var(--ec-hl-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ec-brand) 32%, transparent);
 }
 .ec-reading-real-submit {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -1014,7 +1070,7 @@ function ReadingView(props) {
       const words = Array.isArray(data.keyWords) ? data.keyWords : [];
       body = h('div', null,
         aiState.partial
-          ? h('div', { className: 'ec-tiny', style: { color: 'var(--ec-warn, #b7791f)', marginBottom: 6 } },
+          ? h('div', { className: 'ec-tiny', style: { color: 'var(--ec-warn)', marginBottom: 6 } },
             L('部分段落解析失败，已展示成功部分，可重新生成。', 'Some parts failed; showing available results.'))
           : null,
         h('div', { className: 'ec-reading-ai-section' },
@@ -1252,23 +1308,86 @@ function ReadingView(props) {
     );
   }
 
+  /**
+   * 平滑滚动左栏到某段（长篇匹配用）。宽屏时左栏是独立的滚动容器，
+   * scrollIntoView 会连它一起滚；窄屏单栏时滚的是整页。
+   * document 只在调用瞬间读取（typeof 守卫），不做任何渲染期访问。
+   */
+  function realScrollToParagraph(sectionId, key) {
+    if (!sectionId || !key) return;
+    if (typeof document === 'undefined') return;
+    let node = null;
+    try {
+      node = document.getElementById(`ec-rp-${sectionId}-${key}`);
+    } catch (error) {
+      node = null;
+    }
+    if (!node) return;
+    if (typeof node.scrollIntoView === 'function') {
+      try {
+        node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (error) {
+        node.scrollIntoView();
+      }
+    }
+    node.setAttribute('data-flash', 'true');
+    if (typeof setTimeout === 'function') {
+      setTimeout(function clearParagraphFlash() {
+        if (node.getAttribute && node.getAttribute('data-flash') === 'true') node.setAttribute('data-flash', 'false');
+      }, 1200);
+    }
+  }
+
+  /** 点右侧「空格状态」时把原文里的那个空格滚进视野（宽屏左栏是独立滚动容器）。 */
+  function realScrollToBlank(sectionId, n) {
+    if (typeof document === 'undefined' || !sectionId || n == null) return;
+    let node = null;
+    try {
+      node = document.querySelector(`.ec-reading-real-blank[data-blank="${sectionId}-${n}"]`);
+    } catch (error) {
+      node = null;
+    }
+    if (!node || typeof node.scrollIntoView !== 'function') return;
+    try {
+      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (error) {
+      node.scrollIntoView();
+    }
+  }
+
+  /** 选词填空：左栏原文（含空格），右栏词库 + 空格状态。 */
   function renderRealCloze(section) {
     const parts = Array.isArray(section.parts) ? section.parts : [];
+    const nums = Array.isArray(section.qnums) ? section.qnums : [];
+    const bank = Array.isArray(section.wordBank) ? section.wordBank : [];
+    const answers = (real && real.answers) || {};
     const focus = real ? real.focusBlank : null;
-    return h('div', null,
+    const wordOf = (letter) => {
+      const entry = bank.find((item) => item.key === letter);
+      return entry ? String(entry.word || letter) : String(letter || '');
+    };
+    const usedCount = Object.keys(answers).filter((key) => answers[key]).length;
+    const article = h(Card, {
+      title: L('选词填空', 'Word bank'),
+      subtitle: L('先点原文空格，再点右栏词库中的单词；10 题，每题 3.55 分，满分 35.5。', 'Tap a blank, then a word on the right. 10 items, 3.55 points each.'),
+      right: focus != null ? h(Pill, { tone: 'brand' }, `${L('正在填', 'Filling')} ${focus}`) : null,
+    },
+      h('div', { className: 'ec-reading-real-passage' },
+        parts.map((part, index) => (part.t !== undefined
+          ? h('span', { key: `t-${index}` }, String(part.t))
+          : h(React.Fragment, { key: `n-${part.n}` }, renderRealBlank(section.id, part.n)))),
+      ),
+    );
+    const side = [
       h(Card, {
-        title: L('选词填空', 'Word bank'),
-        subtitle: L('先点原文空格，再点词库中的单词；10 题，每题 3.55 分，满分 35.5。', 'Tap a blank, then a word. 10 items, 3.55 points each.'),
-        right: focus != null ? h(Pill, { tone: 'brand' }, `${L('正在填', 'Filling')} ${focus}`) : null,
+        key: 'bank',
+        title: L('词库', 'Word bank'),
+        subtitle: L('点词即填入当前空格，光标自动跳到下一空。', 'Tap a word to fill the active blank; the cursor jumps to the next one.'),
+        right: h(Pill, null, `${usedCount}/${nums.length || bank.length}`),
       },
-        h('div', { className: 'ec-reading-real-passage' },
-          parts.map((part, index) => (part.t !== undefined
-            ? h('span', { key: `t-${index}` }, String(part.t))
-            : h(React.Fragment, { key: `n-${part.n}` }, renderRealBlank(part.n)))),
-        ),
-        h('div', { className: 'ec-grid ec-grid-3', style: { marginTop: 14, gap: 8 } },
-          (section.wordBank || []).map((entry) => {
-            const used = Object.keys(real ? real.answers : {}).some((key) => String((real ? real.answers : {})[key]) === entry.key);
+        h('div', { className: 'ec-reading-wordbank' },
+          bank.map((entry) => {
+            const used = Object.keys(answers).some((key) => String(answers[key]) === entry.key);
             return h('button', {
               key: entry.key,
               type: 'button',
@@ -1283,38 +1402,88 @@ function ReadingView(props) {
           }),
         ),
       ),
-    );
+      h(Card, {
+        key: 'slots',
+        title: L('空格状态', 'Blank status'),
+        subtitle: L('点任意一格可把光标移回该空。', 'Tap a blank to move the cursor back.'),
+      },
+        h('div', { className: 'ec-reading-slotgrid' },
+          nums.map((n) => {
+            const letter = String(answers[String(n)] || '');
+            return h('div', {
+              key: n,
+              className: 'ec-reading-slot-row',
+              'data-active': focus === n ? 'true' : 'false',
+              'data-filled': letter ? 'true' : 'false',
+            },
+              h('button', {
+                type: 'button',
+                className: 'ec-reading-slot',
+                onClick: () => {
+                  realSetFocus(n);
+                  realScrollToBlank(section.id, n);
+                },
+              },
+                h('span', { className: 'ec-reading-slot-no' }, String(n)),
+                h('span', {
+                  className: 'ec-small',
+                  style: {
+                    flex: '1 1 auto', minWidth: 0, overflow: 'hidden',
+                    textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    color: letter ? 'var(--ec-text)' : 'var(--ec-text-3)',
+                  },
+                }, letter ? `${letter}. ${wordOf(letter)}` : L('未作答', 'Empty')),
+              ),
+            );
+          }),
+        ),
+      ),
+    ];
+    return { article, side };
   }
 
-  function renderRealBlank(n) {
+  function renderRealBlank(sectionId, n) {
     const answers = (real && real.answers) || {};
     const value = answers[String(n)];
+    const focused = Boolean(real) && real.focusBlank === n;
     return h('button', {
       type: 'button',
       className: 'ec-reading-real-blank',
+      'data-blank': `${sectionId}-${n}`,
       'data-filled': value ? 'true' : 'false',
+      'data-focus': focused ? 'true' : 'false',
       onClick: () => realSetFocus(n),
     }, value ? String(value) : `(${n})`);
   }
 
+  /** 长篇匹配：左栏段落（带滚动锚点），右栏 10 条陈述 + 字母按钮。 */
   function renderRealMatching(section) {
-    const paragraphs = section.paragraphs || [];
-    const statements = section.statements || [];
+    const paragraphs = Array.isArray(section.paragraphs) ? section.paragraphs : [];
+    const statements = Array.isArray(section.statements) ? section.statements : [];
     const answers = (real && real.answers) || {};
-    return h('div', null,
-      h(Card, {
-        title: L('长篇匹配', 'Matching'),
-        subtitle: L('把 10 条陈述与段落 A–J 匹配；每题 7.1 分，满分 71。', 'Match 10 statements to paragraphs A–J. 7.1 points each.'),
-      },
-        h('div', { className: 'ec-list', style: { gap: 8 } },
-          paragraphs.map((paragraph) => h('div', { key: paragraph.key, className: 'ec-reading-para' },
-            h('div', { style: { flex: '0 0 auto', marginTop: 1 } }, h(Pill, { tone: 'brand' }, String(paragraph.key))),
-            h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
-              h(RichText, { text: String(paragraph.text || ''), className: 'ec-small', style: { lineHeight: 1.8 } })),
-          )),
-        ),
+    const answered = Object.keys(answers).filter((key) => answers[key]).length;
+    const article = h(Card, {
+      title: L('长篇匹配', 'Matching'),
+      subtitle: L('在右栏点字母作答；选完左栏会自动滚到对应段落。每题 7.1 分，满分 71。', 'Pick a letter on the right; the matching paragraph scrolls into view. 7.1 points each.'),
+      right: h(Pill, null, `${answered}/${statements.length}`),
+    },
+      h('div', { className: 'ec-list', style: { gap: 8 } },
+        paragraphs.map((paragraph) => h('div', {
+          key: paragraph.key,
+          id: `ec-rp-${section.id}-${paragraph.key}`,
+          className: 'ec-reading-para',
+        },
+          h('div', { style: { flex: '0 0 auto', marginTop: 1 } }, h(Pill, { tone: 'brand' }, String(paragraph.key))),
+          h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
+            h(RichText, { text: String(paragraph.text || ''), className: 'ec-small', style: { lineHeight: 1.8 } })),
+        )),
       ),
-      h('div', { style: { marginTop: 12 } },
+    );
+    const side = h(Card, {
+      title: L('10 条陈述', 'Statements'),
+      subtitle: L('点段落字母作答；再次点击同一字母可清除。', 'Tap a paragraph letter; tap again to clear.'),
+    },
+      h('div', null,
         statements.map((statement) => h('div', { key: statement.n, className: 'ec-reading-real-statement' },
           h('div', { style: { marginBottom: 6, lineHeight: 1.7 } }, `${statement.n}. ${statement.text}`),
           h('div', { className: 'ec-row', style: { gap: 6, flexWrap: 'wrap' } },
@@ -1323,27 +1492,31 @@ function ReadingView(props) {
               type: 'button',
               className: 'ec-reading-real-letter',
               'data-active': String(answers[String(statement.n)] || '') === paragraph.key ? 'true' : 'false',
-              onClick: () => realSetAnswer(String(statement.n), paragraph.key),
+              onClick: () => {
+                realSetAnswer(String(statement.n), paragraph.key);
+                realScrollToParagraph(section.id, paragraph.key);
+              },
             }, paragraph.key)),
           ),
         )),
-        h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 8 } },
-          L('点段落字母作答；再次点击同一字母可清除。', 'Tap a paragraph letter; tap again to clear.')),
       ),
     );
+    return { article, side };
   }
 
+  /** 仔细阅读：左栏原文，右栏 5 道单选。 */
   function renderRealCareful(section) {
-    const questions = section.questions || [];
+    const questions = Array.isArray(section.questions) ? section.questions : [];
     const answers = (real && real.answers) || {};
-    return h('div', null,
-      h(Card, {
-        title: ReadingRealSectionLabel({ section }),
-        subtitle: L('5 题，每题 14.2 分，满分 71。', '5 questions, 14.2 points each.'),
-      },
-        h('div', { className: 'ec-reading-real-passage' }, String(section.passage || '')),
-      ),
-      h('div', { className: 'ec-list', style: { gap: 10, marginTop: 12 } },
+    const answered = Object.keys(answers).filter((key) => answers[key]).length;
+    const article = h(Card, {
+      title: ReadingRealSectionLabel({ section }),
+      subtitle: L('先读左栏原文，再到右栏作答；5 题，每题 14.2 分，满分 71。', 'Read the passage, then answer on the right. 5 questions, 14.2 points each.'),
+      right: h(Pill, null, `${answered}/${questions.length}`),
+    },
+      h('div', { className: 'ec-reading-real-passage' }, String(section.passage || '')),
+    );
+    const side = h('div', { className: 'ec-list', style: { gap: 10 } },
         questions.map((question, index) => h('div', { key: question.n, className: 'ec-card' },
           h('div', { className: 'ec-row', style: { gap: 6, marginBottom: 8 } },
             h(Pill, { tone: 'brand' }, `Q${index + 1}`),
@@ -1356,8 +1529,8 @@ function ReadingView(props) {
             onChange: (value) => realSetAnswer(String(question.n), value),
           }),
         )),
-      ),
-    );
+      );
+    return { article, side };
   }
 
   function renderRealRunning() {
@@ -1367,7 +1540,7 @@ function ReadingView(props) {
     const section = found.section;
     const total = ReadingRealQuestionCount(section);
     const answered = Object.keys(real.answers || {}).filter((key) => real.answers[key]).length;
-    const body = section.kind === 'cloze'
+    const parts = section.kind === 'cloze'
       ? renderRealCloze(section)
       : section.kind === 'matching'
         ? renderRealMatching(section)
@@ -1392,7 +1565,10 @@ function ReadingView(props) {
           }, L('返回真题列表', 'Back')),
         ),
       }),
-      body,
+      h('div', { className: 'ec-reading-split' },
+        h('div', { className: 'ec-reading-split-article' }, parts.article),
+        h('div', { className: 'ec-reading-split-side' }, parts.side),
+      ),
       h('div', { className: 'ec-reading-real-submit' },
         h(Btn, { variant: 'primary', icon: 'check', disabled: answered === 0, onClick: requestRealSubmit },
           `${L('交卷判分', 'Submit')} (${answered}/${total})`),
@@ -1448,8 +1624,8 @@ function ReadingView(props) {
         h(Pill, { tone: 'brand' }, L('③ 精读查词', 'Step 3')),
         h(Pill, null, L('④ 完成', 'Step 4')),
       ),
-      h('div', { className: 'ec-split ec-split-2', style: { alignItems: 'start' } },
-        h('div', { style: { minWidth: 0 } },
+      h('div', { className: 'ec-reading-split' },
+        h('div', { className: 'ec-reading-split-article' },
           h(Card, {
             title: L('文章原文', 'Passage'),
             subtitle: L('选中或双击单词 → 查词 → 加入生词本；系统会自动记录它所在的原句。', 'Select or double-click a word; its sentence is captured automatically.'),
@@ -1469,7 +1645,7 @@ function ReadingView(props) {
                 section.wordBank.map((item) => h(Pill, { key: item.key }, `${item.key}. ${item.word}`))))
             : null,
         ),
-        h('div', { style: { minWidth: 0 } },
+        h('div', { className: 'ec-reading-split-side' },
           renderRealAiCard(aiState),
           h(Card, {
             title: L('本文生词', 'Words from this passage'),

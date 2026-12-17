@@ -21,7 +21,7 @@
  *   views/65-shadowing.js
  *   views/80-settings.js
  *
- * Built at 2026-12-17T14:50:12.004Z
+ * Built at 2026-12-17T15:27:50.611Z
  */
 
 window.__ModuleLoader__.load({
@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
     'use strict';
     const React = require('react');
     const h = React.createElement;
-    const BUILD_ID = "2026-12-17T14:50:12.004Z";
+    const BUILD_ID = "2026-12-17T15:27:50.611Z";
     try { window.__dshEnglishCoachBuild = BUILD_ID; } catch (error) {}
 
     // ===== parts/10-shared.js ================================================
@@ -3120,6 +3120,276 @@ function OutputBankSelect(props) {
     items.length > 0 ? h('div', { className: 'ec-tiny ec-faint' }, L('共 ' + items.length + ' 道真题题干', items.length + ' verified prompts')) : null,
   );
 }
+const OUT_DRAFT_VERSION = 1;
+/** djb2 over UTF-16 code units: stable across sessions and bundle rebuilds. */
+function OutDraftHash(text) {
+  const value = String(text == null ? '' : text);
+  let hash = 5381;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = ((hash << 5) + hash + value.charCodeAt(index)) >>> 0;
+  }
+  return hash.toString(36);
+}
+/** `draft:<kind>:<mode>[:<part>]:<promptId>` — `part` only for kinds that have one. */
+function OutDraftKey(spec) {
+  const source = spec || {};
+  const parts = ['draft', String(source.kind || 'output'), String(source.mode || 'cet6')];
+  if (source.part) parts.push(String(source.part));
+  parts.push(source.promptId ? String(source.promptId) : 'empty');
+  return parts.join(':');
+}
+/** Verified bank prompt → its id; pasted prompt → `custom:<hash>`; nothing → `empty`. */
+function OutDraftPromptId(bankId, text) {
+  if (bankId) return String(bankId);
+  const value = String(text == null ? '' : text).trim();
+  if (value === '') return 'empty';
+  return 'custom:' + OutDraftHash(value);
+}
+/** `{ text, seconds, savedAt } | null` — rejects foreign or half-written payloads. */
+function OutDraftRead(key) {
+  if (!key) return null;
+  const raw = readLocal(key, null);
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.v !== OUT_DRAFT_VERSION) return null;
+  if (typeof raw.text !== 'string' || raw.text.trim() === '') return null;
+  const seconds = Number(raw.seconds);
+  const savedAt = Number(raw.savedAt);
+  return {
+    text: raw.text,
+    seconds: Number.isFinite(seconds) ? Math.max(0, seconds) : 0,
+    savedAt: Number.isFinite(savedAt) ? savedAt : 0,
+  };
+}
+/** Persist a draft; an empty body is a no-op, so a blank editor never stores. */
+function OutDraftWrite(key, data) {
+  if (!key) return false;
+  const source = data || {};
+  const text = typeof source.text === 'string' ? source.text : '';
+  if (text.trim() === '') return false;
+  const seconds = Number(source.seconds);
+  writeLocal(key, {
+    v: OUT_DRAFT_VERSION,
+    text,
+    seconds: Number.isFinite(seconds) ? Math.max(0, seconds) : 0,
+    savedAt: Date.now(),
+  });
+  return true;
+}
+function OutDraftClear(key) {
+  if (!key) return;
+  try {
+    window.localStorage.removeItem(STORAGE_PREFIX + key);
+  } catch {
+  }
+}
+const OUT_DRAFT_SLOT_FIELDS = ['promptId', 'prompt', 'promptCn', 'bankId', 'taskType', 'sourceCn', 'referenceEn', 'part'];
+function OutDraftSlotKey(kind, mode) {
+  return 'draft:last:' + String(kind || 'output') + ':' + String(mode || 'cet6');
+}
+/** 只落白名单字段，空串一律丢掉（写作没有 part，也就不会往 key 里塞空段）。 */
+function OutDraftSlotWrite(kind, mode, slot) {
+  const source = slot || null;
+  if (!source) return false;
+  const record = { v: OUT_DRAFT_VERSION };
+  for (const field of OUT_DRAFT_SLOT_FIELDS) {
+    const value = source[field];
+    if (typeof value !== 'string' || value === '') continue;
+    record[field] = value;
+  }
+  if (!record.promptId) return false;
+  writeLocal(OutDraftSlotKey(kind, mode), record);
+  return true;
+}
+function OutDraftSlotRead(kind, mode) {
+  const raw = readLocal(OutDraftSlotKey(kind, mode), null);
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.v !== OUT_DRAFT_VERSION) return null;
+  const slot = {};
+  for (const field of OUT_DRAFT_SLOT_FIELDS) {
+    if (typeof raw[field] === 'string' && raw[field] !== '') slot[field] = raw[field];
+  }
+  if (!slot.promptId) return null;
+  return slot;
+}
+/**
+ * 只有「上次槽位」的草稿确实还在盘上才返回 `{ slot, draft }`。
+ * 草稿被「清空草稿」或交卷 drop 掉之后 OutDraftRead 读不到 → 返回 null，
+ * 绝不空手把题目配置恢复出来。
+ */
+function OutDraftResume(kind, mode) {
+  const slot = OutDraftSlotRead(kind, mode);
+  if (!slot || !slot.promptId) return null;
+  const draft = OutDraftRead(OutDraftKey({ kind, mode, part: slot.part, promptId: slot.promptId }));
+  if (!draft) return null;
+  return { slot, draft };
+}
+/**
+ * 跨轨道取「最新一次草稿」：档案默认六级、上次却是在雅思里写，刷新也要能接着写。
+ * 逐 mode 走一遍 OutDraftResume（草稿已清/已交卷的槽位天然返回 null），只在这些
+ * 命中的槽位里按 `draft.savedAt` 选最新的一个；`modes` 的顺序只用来打破平手。
+ * 口语的 part 存在槽位里，随 slot 一起回来（同一 kind+mode 只保留最后一次槽位）。
+ */
+function OutDraftResumeLatest(kind, modes) {
+  const list = Array.isArray(modes) && modes.length > 0 ? modes : ['cet6', 'ielts'];
+  let best = null;
+  let bestSavedAt = -1;
+  for (const mode of list) {
+    const fixedMode = String(mode || 'cet6');
+    const resume = OutDraftResume(kind, fixedMode);
+    if (!resume) continue;
+    const savedAt = Number(resume.draft.savedAt) || 0;
+    if (best && savedAt <= bestSavedAt) continue;
+    best = { mode: fixedMode, slot: resume.slot, draft: resume.draft };
+    bestSavedAt = savedAt;
+  }
+  if (!best) return null;
+  if (best.slot.part) best.part = best.slot.part;
+  return best;
+}
+/**
+ * Autosave one draft slot, and restore it once per prompt.
+ *
+ * - A changed `key` ({ kind, mode, part, promptId }) is a different slot: the
+ *   current editor content is adopted as that slot's baseline instead of being
+ *   copied into it, so switching prompts never duplicates a draft.
+ * - A restore only happens while the editor is still empty, and never starts the
+ *   timer: the learner resumes paused, with the elapsed wall-clock already
+ *   subtracted from the saved remaining time.
+ * - Edits are debounced 500ms; `visibilitychange` / `pagehide` flush at once so
+ *   closing the tab keeps the last keystrokes.
+ * - Every successful write also records the「last slot」so a reload can rebuild
+ *   the prompt config (see OutDraftResume) before restoring the text.
+ * - `drop()` forgets the slot — the views call it after a graded submit.
+ */
+function useOutDraft(options) {
+  const config = options || {};
+  const key = OutDraftKey(config);
+  const kind = String(config.kind || 'output');
+  const mode = String(config.mode || 'cet6');
+  const text = typeof config.text === 'string' ? config.text : '';
+  const seconds = Number(config.seconds) || 0;
+  const keyRef = React.useRef(key);
+  const kindRef = React.useRef(kind);
+  const modeRef = React.useRef(mode);
+  const slotRef = React.useRef(null);
+  const textRef = React.useRef(text);
+  const secondsRef = React.useRef(seconds);
+  const restoreRef = React.useRef(config.onRestore);
+  const savedTextRef = React.useRef('');
+  const timerRef = React.useRef(null);
+  const [savedAt, setSavedAt] = React.useState(null);
+  const [restored, setRestored] = React.useState(null);
+  keyRef.current = key;
+  kindRef.current = kind;
+  modeRef.current = mode;
+  slotRef.current = Object.assign({}, config.slot || {}, {
+    promptId: config.promptId ? String(config.promptId) : 'empty',
+    part: config.part ? String(config.part) : '',
+  });
+  textRef.current = text;
+  secondsRef.current = seconds;
+  restoreRef.current = config.onRestore;
+  /** Write the latest text + remaining time right now. */
+  const flush = React.useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const currentKey = keyRef.current;
+    const currentText = textRef.current;
+    if (!currentKey || currentText.trim() === '') return false;
+    if (!OutDraftWrite(currentKey, { text: currentText, seconds: secondsRef.current })) return false;
+    OutDraftSlotWrite(kindRef.current, modeRef.current, slotRef.current);
+    savedTextRef.current = currentText;
+    setSavedAt(Date.now());
+    setRestored(null);
+    return true;
+  }, []);
+  React.useEffect(() => {
+    savedTextRef.current = textRef.current;
+    setSavedAt(null);
+    setRestored(null);
+    if (textRef.current.trim() !== '') return;
+    const saved = OutDraftRead(key);
+    if (!saved) return;
+    savedTextRef.current = saved.text;
+    setRestored(saved);
+    if (restoreRef.current) restoreRef.current(saved);
+  }, [key]);
+  React.useEffect(() => {
+    if (!key) return undefined;
+    if (text.trim() === '') return undefined;
+    if (text === savedTextRef.current) return undefined;
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      flush();
+    }, 500);
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [key, text, flush]);
+  React.useEffect(() => {
+    const canListenDocument = typeof document !== 'undefined' && document && typeof document.addEventListener === 'function';
+    const canListenWindow = typeof window !== 'undefined' && window && typeof window.addEventListener === 'function';
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document && document.visibilityState !== 'visible') flush();
+    };
+    if (canListenDocument) document.addEventListener('visibilitychange', onVisibility);
+    if (canListenWindow) window.addEventListener('pagehide', flush);
+    return () => {
+      if (canListenDocument) document.removeEventListener('visibilitychange', onVisibility);
+      if (canListenWindow) window.removeEventListener('pagehide', flush);
+    };
+  }, [flush]);
+  /** Forget the slot: after a graded submit, or from the "clear draft" button. */
+  const drop = React.useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const currentKey = keyRef.current;
+    OutDraftClear(currentKey);
+    const savedSlot = OutDraftSlotRead(kindRef.current, modeRef.current);
+    if (savedSlot && OutDraftKey({ kind: kindRef.current, mode: modeRef.current, part: savedSlot.part, promptId: savedSlot.promptId }) === currentKey) {
+      OutDraftClear(OutDraftSlotKey(kindRef.current, modeRef.current));
+    }
+    savedTextRef.current = textRef.current;
+    setSavedAt(null);
+    setRestored(null);
+  }, []);
+  return { savedAt, restored, drop };
+}
+/** HH:MM:SS of the local time a draft was written. */
+function OutDraftTimeText(ms) {
+  const at = Number(ms);
+  if (!Number.isFinite(at) || at <= 0) return '';
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return '';
+  return pad2(date.getHours()) + ':' + pad2(date.getMinutes()) + ':' + pad2(date.getSeconds());
+}
+/**
+ * One line under the editor: what is on disk and when, or how much time a
+ * restore kept. Renders nothing while there is no draft to speak of.
+ */
+function OutputDraftNote(props) {
+  const restored = props.restored || null;
+  const savedAtText = OutDraftTimeText(props.savedAt);
+  if (!restored && !savedAtText) return null;
+  const seconds = Math.max(0, Number(props.seconds) || 0);
+  const label = restored
+    ? L('已恢复草稿（剩余 ' + fmtClock(seconds) + '）', 'Draft restored — ' + fmtClock(seconds) + ' left')
+    : L('已自动保存草稿 · ' + savedAtText, 'Draft autosaved · ' + savedAtText);
+  return h('div', { className: 'ec-draft-note', role: 'status' },
+    h('span', { className: 'ec-draft-note-text' },
+      h(Icon, { name: restored ? 'rotate' : 'check', size: 12 }),
+      h('span', null, label),
+    ),
+    h(Btn, { size: 'sm', variant: 'ghost', icon: 'trash', onClick: props.onClear }, L('清空草稿', 'Clear draft')),
+  );
+}
 CSS_CHUNKS.push(`
 .ec-out { display: flex; flex-direction: column; gap: 16px; }
 .ec-out-head { display: flex; flex-direction: column; gap: 4px; }
@@ -3225,6 +3495,20 @@ CSS_CHUNKS.push(`
   }
   .ec-out-col-source::-webkit-scrollbar-track { background: transparent; }
 }
+/* ---------- 草稿自动保存：轻量状态行，按钮沿用 Btn ---------- */
+.ec-draft-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: -2px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ec-text-3);
+}
+.ec-draft-note-text { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ec-draft-note .ec-btn { margin-left: auto; }
 `);
 
     // ===== parts/50-app.js ===================================================
@@ -3350,7 +3634,193 @@ const SHORTCUT_ROWS = [
   ['← →', '切换顶部标签页', 'Switch tabs'],
   ['P', '朗读当前单词', 'Pronounce the current word'],
   ['Esc', '关闭弹窗 / 取消当前操作', 'Close dialogs'],
+  ['Space', '听力页播放 / 暂停', 'Listening: play / pause'],
+  ['← →', '听力音频后退 / 前进 5 秒', 'Listening: seek audio ±5s'],
+  ['[ ]', '标记 A / B 点', 'Mark the A / B points'],
+  ['R', '取消区间循环', 'Clear the A-B loop'],
+  [', .', '调整播放倍速', 'Playback speed'],
 ];
+const DAILY_FLOW_OUTPUT_NAMES = {
+  writing: { zh: '写作', en: 'Writing', ctaZh: '写作文', ctaEn: 'write an essay', icon: 'pen' },
+  translation: { zh: '翻译', en: 'Translation', ctaZh: '做翻译', ctaEn: 'do a translation', icon: 'languages' },
+  speaking: { zh: '口语', en: 'Speaking', ctaZh: '练口语', ctaEn: 'do a speaking drill', icon: 'mic' },
+};
+function DailyFlowDayNumber(today) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(today || ''));
+  return match ? Number(match[3]) : new Date().getDate();
+}
+/** Today's past-paper counters, derived from /bootstrap.realPractice records. */
+function DailyFlowRealDay(realPractice, today) {
+  const day = {
+    reviews: 0, newWords: 0, minutes: 0,
+    reading: 0, listening: 0, writing: 0, translation: 0, speaking: 0,
+    shadowing: 0, intensiveRead: 0,
+  };
+  const sameDay = function sameDay(value) { return String(value || '').slice(0, 10) === today; };
+  const groups = realPractice && typeof realPractice === 'object' ? realPractice : {};
+  const count = function count(group, stamps) {
+    const map = groups[group];
+    if (!map || typeof map !== 'object') return 0;
+    let total = 0;
+    for (const record of Object.values(map)) {
+      if (!record || typeof record !== 'object') continue;
+      if (stamps.some(function hit(key) { return sameDay(record[key]); })) total += 1;
+    }
+    return total;
+  };
+  day.reading = count('reading', ['lastAt', 'at']);
+  day.listening = count('listening', ['lastAt', 'at']);
+  day.intensiveRead = count('intensiveRead', ['readAt']);
+  return day;
+}
+/**
+ * Build the 4-step plan for one local date.
+ * `snapshot` = { date, day, mistakesOpen, mistakesResolvedToday } from
+ * /data/export (preferred); without it the plan falls back to /bootstrap
+ * realPractice counters and treats shadowing / mistake review as pending.
+ */
+function DailyFlowBuild(options) {
+  const o = options || {};
+  const profile = o.profile && typeof o.profile === 'object' ? o.profile : {};
+  const stats = o.stats && typeof o.stats === 'object' ? o.stats : {};
+  const today = String(o.today || '').slice(0, 10);
+  const dayNumber = DailyFlowDayNumber(today);
+  const odd = dayNumber % 2 === 1;
+  const track = ['cet6', 'ielts', 'both'].indexOf(profile.examTrack) >= 0 ? profile.examTrack : 'cet6';
+  const snapshot = o.snapshot && o.snapshot.date === today ? o.snapshot : null;
+  const day = snapshot && snapshot.day && typeof snapshot.day === 'object'
+    ? snapshot.day
+    : DailyFlowRealDay(o.realPractice, today);
+  const todayStats = stats.today && typeof stats.today === 'object' ? stats.today : {};
+  const dueNow = Math.max(0, Number(stats.dueNow) || 0);
+  const newWords = Math.max(0, Number(todayStats.newWords) || 0);
+  const dailyNew = Math.max(1, Number(profile.dailyNewWords) || 20);
+  const quota = Math.min(dailyNew, 10);
+  const outputSummary = o.outputSummary && typeof o.outputSummary === 'object' ? o.outputSummary : {};
+  const outputAnyToday = Boolean(outputSummary.lastAt) && String(outputSummary.lastAt).slice(0, 10) === today;
+  const outputTarget = track === 'both'
+    ? ['writing', 'translation', 'speaking'][dayNumber % 3]
+    : track === 'ielts'
+      ? (odd ? 'writing' : 'speaking')
+      : (odd ? 'translation' : 'writing');
+  const outputs = ['writing', 'translation', 'speaking'].filter(function hit(kind) {
+    return Number(day[kind]) > 0;
+  });
+  const outputDone = outputs.length > 0 || outputAnyToday;
+  const outputZh = outputs.map(function zh(kind) { return DAILY_FLOW_OUTPUT_NAMES[kind].zh; }).join('、');
+  const outputEn = outputs.map(function en(kind) { return DAILY_FLOW_OUTPUT_NAMES[kind].en; }).join(', ');
+  const target = DAILY_FLOW_OUTPUT_NAMES[outputTarget];
+  const targetDone = Number(day[outputTarget]) > 0;
+  const mistakesOpen = Math.max(0, Number(snapshot && snapshot.mistakesOpen) || 0);
+  const mistakesDone = Boolean(snapshot && snapshot.mistakesResolvedToday);
+  const shadowing = Math.max(0, Number(day.shadowing) || 0);
+  const reading = Math.max(0, Number(day.reading) || 0);
+  const listening = Math.max(0, Number(day.listening) || 0);
+  const intensiveRead = Math.max(0, Number(day.intensiveRead) || 0);
+  const steps = [];
+  steps.push({
+    key: 'vocab', n: 1, badge: '①', icon: 'book', tab: 'vocabulary',
+    titleZh: '词汇热身', titleEn: 'Vocabulary warm-up',
+    descZh: `清空到期复习，并完成 ${quota} 个新词`, descEn: `Clear due reviews and learn ${quota} new words`,
+    metaZh: `待复习 ${dueNow} · 新词 ${newWords}/${quota}`,
+    metaEn: `${dueNow} due · ${newWords}/${quota} new words`,
+    done: dueNow === 0 && newWords >= quota,
+    ctaZh: '背词',
+    ctaEn: 'words',
+    actionZh: dueNow > 0 ? '去复习' : '背新词',
+    actionEn: dueNow > 0 ? 'Review now' : 'Learn words',
+  });
+  if (odd) {
+    steps.push({
+      key: 'input', n: 2, badge: '②', icon: 'reading', tab: 'reading',
+      titleZh: '核心输入 · 阅读', titleEn: 'Core input · Reading',
+      descZh: '1 篇真题阅读 + 精读收词', descEn: 'One past reading paper + intensive reading',
+      metaZh: `今日阅读 ${reading} 篇 · 精读 ${intensiveRead} 次`,
+      metaEn: `${reading} papers · ${intensiveRead} close readings today`,
+      done: reading >= 1 || intensiveRead >= 1,
+      ctaZh: '练阅读', ctaEn: 'practice reading',
+      actionZh: '练阅读', actionEn: 'Practice reading',
+    });
+  } else {
+    steps.push({
+      key: 'input', n: 2, badge: '②', icon: 'headphones', tab: 'listening',
+      titleZh: '核心输入 · 听力', titleEn: 'Core input · Listening',
+      descZh: '1 套真题听力 + 错题精听', descEn: 'One past listening paper + focused re-listening',
+      metaZh: `今日听力 ${listening} 套`,
+      metaEn: `${listening} papers today`,
+      done: listening >= 1,
+      ctaZh: '练听力', ctaEn: 'practice listening',
+      actionZh: '练听力', actionEn: 'Practice listening',
+    });
+  }
+  steps.push({
+    key: 'output', n: 3, badge: '③', icon: target.icon, tab: outputTarget,
+    titleZh: '主动输出', titleEn: 'Active output',
+    descZh: track === 'both' ? '写作 / 翻译 / 口语按日轮换' : `按备考轨道练习${target.zh}`,
+    descEn: track === 'both' ? 'Writing / translation / speaking rotate by day' : `Practice ${target.en} for your track`,
+    metaZh: targetDone
+      ? `今日目标已完成：${target.zh}`
+      : outputs.length > 0
+        ? `今日已完成：${outputZh}（目标${target.zh}待补）`
+        : outputAnyToday
+          ? '今日已完成一次输出批改'
+          : `今日目标：${target.zh} · 还没开始`,
+    metaEn: targetDone
+      ? `Target done: ${target.en}`
+      : outputs.length > 0
+        ? `Done: ${outputEn} (target ${target.en} pending)`
+        : outputAnyToday
+          ? 'One graded output today'
+          : `Target: ${target.en} · not started`,
+    done: outputDone,
+    ctaZh: target.ctaZh, ctaEn: target.ctaEn,
+    actionZh: target.ctaZh, actionEn: target.ctaEn,
+  });
+  steps.push({
+    key: 'wrap', n: 4, badge: '④', icon: 'mic', tab: 'shadowing',
+    titleZh: '轻量收尾', titleEn: 'Light wrap-up',
+    descZh: '跟读 5 句，或复盘待处理错题', descEn: 'Shadow five sentences, or review pending mistakes',
+    metaZh: (shadowing >= 5 ? '跟读已完成' : `今日跟读 ${shadowing}/5 句`)
+      + (mistakesDone ? ' · 已复盘错题' : '')
+      + (mistakesOpen > 0 ? ` · 待复盘 ${mistakesOpen} 条` : ''),
+    metaEn: (shadowing >= 5 ? 'Shadowing done' : `${shadowing}/5 sentences today`)
+      + (mistakesDone ? ' · mistakes reviewed' : '')
+      + (mistakesOpen > 0 ? ` · ${mistakesOpen} mistakes open` : ''),
+    done: shadowing >= 5 || mistakesDone,
+    ctaZh: '跟读收尾', ctaEn: 'wrap up',
+    actionZh: '去跟读', actionEn: 'Shadow now',
+    secondary: mistakesOpen > 0
+      ? { tab: 'stats', zh: '去复盘错题', en: 'Review mistakes' }
+      : null,
+  });
+  const doneCount = steps.filter(function done(step) { return step.done; }).length;
+  return {
+    date: today, dayNumber, odd, track,
+    steps, total: steps.length, doneCount,
+    allDone: doneCount === steps.length,
+    firstOpen: steps.find(function open(step) { return !step.done; }) || null,
+    day,
+  };
+}
+/** Header CTA descriptor for the first unfinished step (null without a plan). */
+function DailyFlowCta(plan) {
+  if (!plan || !Array.isArray(plan.steps)) return null;
+  if (plan.allDone) {
+    return {
+      labelZh: '今日已达标', labelEn: 'Today complete',
+      titleZh: '今日 4 步已全部完成', titleEn: 'All four steps are done today',
+      tab: 'dashboard', icon: 'check',
+    };
+  }
+  const step = plan.firstOpen;
+  if (!step) return null;
+  return {
+    labelZh: `${step.badge} ${step.ctaZh}`,
+    labelEn: `${step.badge} ${step.ctaEn}`,
+    titleZh: `下一步：${step.titleZh}`, titleEn: `Next: ${step.titleEn}`,
+    tab: step.tab, icon: step.icon,
+  };
+}
 /** Small tab badges: vocabulary queue count + unfinished daily listening/reading. */
 function AppTabBadges(stats, profile) {
   const badges = {};
@@ -3432,6 +3902,7 @@ function App(props) {
     };
   }, []);
   const [helpOpen, setHelpOpen] = React.useState(false);
+  const [daySnapshot, setDaySnapshot] = React.useState(null);
   const [appearancePref, setAppearancePref] = React.useState(() => {
     const stored = readLocal('appearance', 'system');
     return APPEARANCE_ORDER.indexOf(stored) >= 0 ? stored : 'system';
@@ -3468,6 +3939,34 @@ function App(props) {
         : L('面板外观：深色', 'Panel appearance: dark'), 'info');
   }, [toast, locale]);
   const bootstrap = request.data;
+  const flowDate = (bootstrap && bootstrap.today) || '';
+  const daySnapshotRef = React.useRef(null);
+  daySnapshotRef.current = daySnapshot;
+  React.useEffect(function loadDayFlow() {
+    if (!flowDate || typeof api === 'undefined' || !api || typeof api.get !== 'function') return undefined;
+    const cached = daySnapshotRef.current;
+    if (tab !== 'dashboard' && cached && cached.date === flowDate) return undefined;
+    let alive = true;
+    api.get('/data/export').then(function applyDayFlow(data) {
+      if (!alive || !data) return;
+      const days = data.days && typeof data.days === 'object' ? data.days : {};
+      const record = days[flowDate] && typeof days[flowDate] === 'object' ? days[flowDate] : {};
+      const mistakes = Array.isArray(data.mistakes) ? data.mistakes : [];
+      let open = 0;
+      let resolvedToday = 0;
+      for (const item of mistakes) {
+        if (!item || typeof item !== 'object') continue;
+        if (item.resolved === true) {
+          if (String(item.resolvedAt || '').slice(0, 10) === flowDate) resolvedToday += 1;
+        } else {
+          open += 1;
+        }
+      }
+      setDaySnapshot({ date: flowDate, day: record, mistakesOpen: open, mistakesResolvedToday: resolvedToday });
+    }).catch(function ignoreDayFlow() {
+    });
+    return function cancelDayFlow() { alive = false; };
+  }, [flowDate, bootstrap, tab]);
   const loading = request.loading && !bootstrap;
   const error = request.error;
   const practiceBootRef = React.useRef(null);
@@ -3577,7 +4076,19 @@ function App(props) {
     appearance: appearancePref,
     effectiveAppearance,
     onAppearanceChange: changeAppearance,
-  }), [bootstrap, refreshBootstrap, goto, locale, localeRevision, appearancePref, effectiveAppearance, changeAppearance]);
+    daySnapshot,
+  }), [bootstrap, refreshBootstrap, goto, locale, localeRevision, appearancePref, effectiveAppearance, changeAppearance, daySnapshot]);
+  const dailyFlow = React.useMemo(function buildDailyFlow() {
+    return DailyFlowBuild({
+      profile: (bootstrap && bootstrap.profile) || null,
+      stats: (bootstrap && bootstrap.stats) || null,
+      today: flowDate,
+      snapshot: daySnapshot,
+      realPractice: bootstrap && bootstrap.realPractice,
+      outputSummary: bootstrap && bootstrap.outputSummary,
+    });
+  }, [bootstrap, flowDate, daySnapshot]);
+  const flowCta = bootstrap ? DailyFlowCta(dailyFlow) : null;
   const viewElement = React.useMemo(() => renderView(tab, viewProps), [tab, viewProps]);
   const stats = viewProps.stats;
   const daysLeft = stats && stats.exam && Number.isFinite(Number(stats.exam.daysLeft))
@@ -3710,11 +4221,11 @@ function App(props) {
         h(Btn, {
           variant: 'primary',
           size: 'sm',
-          icon: 'bolt',
+          icon: flowCta ? flowCta.icon : 'bolt',
           className: 'ec-header-cta',
-          title: L('开始今日学习', 'Start today’s session'),
-          onClick: () => goto('vocabulary'),
-        }, startLabel),
+          title: flowCta ? L(flowCta.titleZh, flowCta.titleEn) : L('开始今日学习', 'Start today’s session'),
+          onClick: () => goto(flowCta ? flowCta.tab : 'vocabulary'),
+        }, flowCta ? L(flowCta.labelZh, flowCta.labelEn) : startLabel),
         h(Btn, {
           variant: 'ghost',
           size: 'sm',
@@ -3962,6 +4473,64 @@ CSS_CHUNKS.push(`
 .ec-dash-todo-head { display: flex; align-items: center; gap: 6px; }
 .ec-dash-todo-title { font-size: 13.5px; font-weight: 660; color: var(--ec-text); }
 .ec-dash-todo-meta { margin-top: 2px; font-size: 11.5px; line-height: 1.5; color: var(--ec-text-2); }
+/* --- daily 4-step flow --- */
+.ec-dash-flow { display: grid; gap: 8px; min-width: 0; }
+.ec-dash-flow-step {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 12px; padding: 10px 12px; border-radius: var(--ec-radius-sm);
+  border: 1px solid var(--ec-border);
+  background: color-mix(in srgb, var(--ec-surface-2) 55%, transparent);
+  transition: border-color .14s ease, background .14s ease, box-shadow .14s ease;
+}
+.ec-dash-flow-step:hover { border-color: color-mix(in srgb, var(--ec-brand) 38%, var(--ec-border)); }
+.ec-dash-flow-step[data-done="true"] {
+  background: color-mix(in srgb, var(--ec-ok) 7%, var(--ec-surface));
+  border-color: color-mix(in srgb, var(--ec-ok) 26%, var(--ec-border));
+}
+.ec-dash-flow-step[data-current="true"] {
+  border-color: color-mix(in srgb, var(--ec-brand) 42%, var(--ec-border));
+  background: color-mix(in srgb, var(--ec-brand) 8%, var(--ec-surface));
+  box-shadow: var(--ec-shadow-sm);
+}
+.ec-dash-flow-no {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 9px;
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface-2); color: var(--ec-text-2);
+  font-size: 14px; font-weight: 700; line-height: 1;
+}
+.ec-dash-flow-step[data-current="true"] .ec-dash-flow-no {
+  border-color: color-mix(in srgb, var(--ec-brand) 40%, var(--ec-border));
+  background: color-mix(in srgb, var(--ec-brand) 13%, transparent);
+  color: var(--ec-brand);
+}
+.ec-dash-flow-step[data-done="true"] .ec-dash-flow-no {
+  border-color: color-mix(in srgb, var(--ec-ok) 34%, var(--ec-border));
+  background: color-mix(in srgb, var(--ec-ok) 14%, transparent);
+  color: var(--ec-ok);
+}
+.ec-dash-flow-main { min-width: 0; }
+.ec-dash-flow-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ec-dash-flow-title { font-size: 13.5px; font-weight: 660; color: var(--ec-text); }
+.ec-dash-flow-desc { margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--ec-text-2); }
+.ec-dash-flow-meta { margin-top: 2px; font-size: 11.5px; line-height: 1.5; color: var(--ec-text-3); }
+.ec-dash-flow-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ec-dash-flow-link {
+  border: 0; background: transparent; padding: 2px 4px; cursor: pointer;
+  color: var(--ec-brand); font: inherit; font-size: 11.5px; text-decoration: underline dotted;
+}
+.ec-dash-flow-link:focus-visible { outline: 2px solid var(--ec-brand); outline-offset: 2px; border-radius: 4px; }
+.ec-dash-flow-done {
+  display: flex; align-items: center; gap: 7px;
+  padding: 9px 12px; border-radius: var(--ec-radius-sm);
+  border: 1px solid color-mix(in srgb, var(--ec-ok) 30%, var(--ec-border));
+  background: color-mix(in srgb, var(--ec-ok) 8%, var(--ec-surface));
+  color: var(--ec-ok); font-size: 12.5px; font-weight: 600;
+}
+@media (max-width: 720px) {
+  .ec-dash-flow-step { grid-template-columns: auto minmax(0, 1fr); }
+  .ec-dash-flow-actions { grid-column: 1 / -1; justify-content: flex-start; padding-left: 42px; }
+}
 /* --- two-track progress (review track + new-word track + minutes) --- */
 .ec-dash-tracks {
   display: grid; gap: 10px; align-content: start;
@@ -4521,56 +5090,14 @@ function DashboardView(props) {
   const activityItems = activityRequest.data && Array.isArray(activityRequest.data.items)
     ? activityRequest.data.items
     : [];
-  const outputSummary = (props.bootstrap && props.bootstrap.outputSummary) || {};
-  const outputTotal = (Number(outputSummary.writing) || 0)
-    + (Number(outputSummary.translation) || 0)
-    + (Number(outputSummary.speaking) || 0);
-  const outputToday = Boolean(outputSummary.lastAt)
-    && String(outputSummary.lastAt).slice(0, 10) === String(today);
-  const gapNew = Math.min(Math.max(0, dailyNewWords - todayNewWords), newAvailable);
-  const vocabDone = todayReviews >= dailyReviewLimit && todayNewWords >= dailyNewWords;
-  const readingDone = todayMinutes >= dailyMinutes;
-  const focusTasks = [
-    {
-      key: 'vocab',
-      icon: 'book',
-      title: L('背词', 'Vocabulary'),
-      meta: L(
-        `待复习 ${dueNow} · 新词 ${todayNewWords}/${dailyNewWords} · 推荐词还剩 ${gapNew}`,
-        `${dueNow} due · ${todayNewWords}/${dailyNewWords} new words · ${gapNew} suggested left`,
-      ),
-      done: vocabDone,
-      action: dueNow > 0
-        ? L(`去复习 · ${dueNow}`, `Review · ${dueNow}`)
-        : L('背新词', 'Learn words'),
-      primary: true,
-      onClick: dueNow > 0 ? startReview : startNew,
-    },
-    {
-      key: 'reading',
-      icon: 'reading',
-      title: L('精读', 'Close reading'),
-      meta: L(
-        `今天 ${todayMinutes}/${dailyMinutes} 分钟 · 真题 ${Number(realSummary.readingSections) || 0} 篇`,
-        `${todayMinutes}/${dailyMinutes} min today · ${Number(realSummary.readingSections) || 0} sections`,
-      ),
-      done: readingDone,
-      action: L('每日精读', 'Daily reading'),
-      onClick: function openReading() { go('reading'); },
-    },
-    {
-      key: 'output',
-      icon: 'pen',
-      title: L('输出', 'Output'),
-      meta: outputToday
-        ? L(`今天已批改一次 · 累计 ${outputTotal} 次`, `One graded today · ${outputTotal} total`)
-        : L(`写作 / 翻译 / 口语待练 · 累计 ${outputTotal} 次`, `Writing / translation / speaking pending · ${outputTotal} total`),
-      done: outputToday,
-      action: L('去写作', 'Writing'),
-      onClick: function openWriting() { go('writing'); },
-    },
-  ];
-  const focusLeft = focusTasks.filter(function notDone(task) { return !task.done; }).length;
+  const dailyFlow = DailyFlowBuild({
+    profile,
+    stats,
+    today,
+    snapshot: props.daySnapshot,
+    realPractice: props.bootstrap && props.bootstrap.realPractice,
+    outputSummary: props.bootstrap && props.bootstrap.outputSummary,
+  });
   const eyebrowNode = h('div', { className: 'ec-hero-eyebrow' },
     h(Icon, { name: 'sparkles', size: 13 }),
     L('今日学习计划', 'Today’s study plan'),
@@ -4665,42 +5192,59 @@ function DashboardView(props) {
     ),
     h(Card, {
       className: 'ec-dash-focus-card',
-      title: L('今日待办', "Today's tasks"),
-      subtitle: focusLeft === 0
-        ? L('三件事都完成了，保持节奏就好。', 'All three done — just keep the rhythm.')
+      title: L('今日学习顺序', "Today's study order"),
+      subtitle: dailyFlow.allDone
+        ? L('4 步全部完成，保持这个节奏。', 'All four steps done — keep the rhythm.')
         : L(
-          `还剩 ${focusLeft} 项 · 复习 ${todayReviews}/${dailyReviewLimit} · 新词 ${todayNewWords}/${dailyNewWords}`,
-          `${focusLeft} left · ${todayReviews}/${dailyReviewLimit} reviews · ${todayNewWords}/${dailyNewWords} new words`,
+          `${dailyFlow.odd ? '单日' : '双日'}排班 · 下一步：${dailyFlow.firstOpen ? dailyFlow.firstOpen.titleZh : ''}`,
+          `${dailyFlow.odd ? 'Odd' : 'Even'} day · next: ${dailyFlow.firstOpen ? dailyFlow.firstOpen.titleEn : ''}`,
         ),
-      right: h(Pill, { tone: focusLeft === 0 ? 'ok' : 'brand' },
-        focusLeft === 0
-          ? L('今日完成', 'All done')
-          : L(`${focusTasks.length - focusLeft} / ${focusTasks.length} 项`, `${focusTasks.length - focusLeft} / ${focusTasks.length} done`)),
+      right: h(Pill, { tone: dailyFlow.allDone ? 'ok' : 'brand' },
+        L(`已完成 ${dailyFlow.doneCount} / 4`, `${dailyFlow.doneCount} / 4 done`)),
     },
       h('div', { className: 'ec-dash-focus' },
-        h('div', { className: 'ec-dash-todos' }, focusTasks.map(function renderFocusTask(task) {
+        h('div', { className: 'ec-dash-flow' }, dailyFlow.steps.map(function renderFlowStep(step) {
+          const current = !step.done && dailyFlow.firstOpen && dailyFlow.firstOpen.key === step.key;
           return h('div', {
-            key: task.key,
-            className: 'ec-dash-todo',
-            'data-done': task.done ? 'true' : 'false',
+            key: step.key,
+            className: 'ec-dash-flow-step',
+            'data-done': step.done ? 'true' : 'false',
+            'data-current': current ? 'true' : 'false',
           },
-            h('span', { className: 'ec-dash-todo-ico' }, h(Icon, { name: task.icon, size: 15 })),
-            h('div', { className: 'ec-dash-todo-main' },
-              h('div', { className: 'ec-dash-todo-head' },
-                h('span', { className: 'ec-dash-todo-title' }, task.title),
-                task.done
-                  ? h(Icon, { name: 'check', size: 13, style: { color: 'var(--ec-ok)' } })
-                  : null,
+            h('span', { className: 'ec-dash-flow-no' },
+              step.done ? h(Icon, { name: 'check', size: 13 }) : step.badge),
+            h('div', { className: 'ec-dash-flow-main' },
+              h('div', { className: 'ec-dash-flow-head' },
+                h('span', { className: 'ec-dash-flow-title' }, L(step.titleZh, step.titleEn)),
+                step.done
+                  ? h(Pill, { tone: 'ok' }, L('已完成', 'Done'))
+                  : current ? h(Pill, { tone: 'brand' }, L('当前', 'Now')) : null,
               ),
-              h('div', { className: 'ec-dash-todo-meta' }, task.meta),
+              h('div', { className: 'ec-dash-flow-desc' }, L(step.descZh, step.descEn)),
+              h('div', { className: 'ec-dash-flow-meta' }, L(step.metaZh, step.metaEn)),
             ),
-            h(Btn, {
-              size: 'sm',
-              variant: task.done ? 'ghost' : task.primary ? 'primary' : 'outline',
-              onClick: task.onClick,
-            }, task.action),
+            h('div', { className: 'ec-dash-flow-actions' },
+              h(Btn, {
+                size: 'sm',
+                variant: step.done ? 'ghost' : current ? 'primary' : 'outline',
+                onClick: function openStep() { go(step.tab); },
+              }, step.done ? L('去看看', 'Open') : current ? L('开始这一步', 'Start') : L('去完成', 'Go')),
+              step.secondary
+                ? h('button', {
+                  type: 'button',
+                  className: 'ec-dash-flow-link',
+                  onClick: function openMistakes() { go(step.secondary.tab); },
+                }, L(step.secondary.zh, step.secondary.en))
+                : null,
+            ),
           );
-        })),
+        }),
+          dailyFlow.allDone
+            ? h('div', { className: 'ec-dash-flow-done' },
+              h(Icon, { name: 'check', size: 14 }),
+              L('今日 4 步已全部完成 🎉', 'All four steps done today 🎉'))
+            : null,
+        ),
         h('div', { className: 'ec-dash-tracks' },
           h('div', { className: 'ec-dash-tracks-head' },
             h(Icon, { name: 'chart', size: 13 }),
@@ -4964,6 +5508,57 @@ CSS_CHUNKS.push(`
 .ec-out-trend-kind { font-size: 12.5px; font-weight: 600; min-width: 42px; }
 .ec-out-trend-score { font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .ec-out-trend-when { margin-left: auto; }
+/* --- 输出能力诊断（雅思 0–9 / 六级 15 分制分项条） --- */
+.ec-out-diag { display: flex; flex-direction: column; gap: 16px; }
+.ec-out-diag-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ec-out-diag-block + .ec-out-diag-block { padding-top: 14px; border-top: 1px solid var(--ec-border); }
+.ec-out-diag-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ec-out-diag-head-title { font-size: 12px; font-weight: 650; letter-spacing: .02em; color: var(--ec-text-2); }
+.ec-out-diag-legend {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11.5px; color: var(--ec-text-3); white-space: nowrap;
+}
+.ec-out-diag-legend-line { display: inline-block; width: 2px; height: 11px; border-radius: 2px; background: var(--ec-text-3); }
+.ec-out-diag-group { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ec-out-diag-group-title { font-size: 11.5px; font-weight: 600; color: var(--ec-text-3); padding: 4px 0 3px; }
+.ec-out-diag-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; min-width: 0; }
+.ec-out-diag-label { flex: 0 0 auto; width: 96px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ec-out-diag-name { font-size: 12.5px; color: var(--ec-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ec-out-diag-key { font-size: 9.5px; line-height: 1.3; letter-spacing: .06em; color: var(--ec-text-3); text-transform: uppercase; }
+.ec-out-diag-track {
+  position: relative; flex: 1 1 auto; min-width: 0; height: 10px;
+  border-radius: 999px; background: var(--ec-surface-2); overflow: visible;
+}
+.ec-out-diag-fill { display: block; height: 100%; border-radius: 999px; background: var(--ec-brand); transition: width .3s ease; }
+.ec-out-diag-row[data-met="true"] .ec-out-diag-fill { background: var(--ec-ok); }
+.ec-out-diag-row[data-short="true"] .ec-out-diag-fill { background: var(--ec-bad); }
+.ec-out-diag-target {
+  position: absolute; top: -3px; bottom: -3px; width: 2px; transform: translateX(-1px);
+  border-radius: 2px; background: var(--ec-text-3); pointer-events: none;
+}
+.ec-out-diag-value {
+  flex: 0 0 64px; text-align: right; font-size: 12.5px; font-weight: 650; color: var(--ec-text);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ec-out-diag-max { font-size: 11px; font-weight: 500; color: var(--ec-text-3); }
+.ec-out-diag-count {
+  flex: 0 0 44px; text-align: right; font-size: 11.5px; color: var(--ec-text-3);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ec-out-diag-flags { flex: 0 0 44px; display: flex; justify-content: flex-end; }
+.ec-out-diag-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+@media (max-width: 720px) {
+  .ec-out-diag { gap: 14px; }
+  .ec-out-diag-row { gap: 8px; padding: 5px 0; }
+  .ec-out-diag-label { width: 74px; }
+  .ec-out-diag-name { font-size: 12px; }
+  .ec-out-diag-key { display: none; }
+  .ec-out-diag-track { height: 9px; }
+  .ec-out-diag-target { top: -2px; bottom: -2px; }
+  .ec-out-diag-value { flex-basis: 56px; font-size: 12px; }
+  .ec-out-diag-count { flex-basis: 40px; font-size: 11px; }
+  .ec-out-diag-flags { flex-basis: 42px; }
+}
 .ec-mistakes-toolbar { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .ec-mistakes-causes { display: flex; flex-wrap: wrap; gap: 6px; }
 .ec-mistakes-cause {
@@ -5258,6 +5853,7 @@ function StatsLocalDaily() {
   return out;
 }
 let StatsViewCache = null;
+let StatsDiagnosisCache = null;
 /** 输出训练（写作/翻译/口语）的分项均值与最近记录，用于定位短板维度。 */
 function StatsOutputTrend(items) {
   const list = Array.isArray(items) ? items : [];
@@ -5284,6 +5880,289 @@ function StatsOutputTrend(items) {
     }))
     .sort((a, b) => a.avg / a.max - b.avg / b.max);
   return { rows: list.slice(0, 8), dims };
+}
+/** 评分维度中英文名（与官方评分标准一一对应）。 */
+const STATS_DIAG_LABELS = {
+  TR: ['任务回应', 'Task Response'],
+  TA: ['任务回应', 'Task Achievement'],
+  CC: ['连贯衔接', 'Coherence & Cohesion'],
+  LR: ['词汇资源', 'Lexical Resource'],
+  GRA: ['语法多样', 'Grammatical Range'],
+  FC: ['流利连贯', 'Fluency & Coherence'],
+  P: ['发音', 'Pronunciation'],
+  content: ['内容', 'Content'],
+  organization: ['结构', 'Organization'],
+  language: ['语言', 'Language'],
+  fluency: ['流利', 'Fluency'],
+  pronunciation: ['发音', 'Pronunciation'],
+  vocabulary: ['词汇', 'Vocabulary'],
+  grammar: ['语法', 'Grammar'],
+  total: ['翻译总分', 'Translation total'],
+};
+/** 每个轨道 + 题型的固定展示顺序；`total` 取 scores.total，其余取 criteria。 */
+const STATS_DIAG_KEYS = {
+  'ielts:writing': ['TR', 'CC', 'LR', 'GRA'],
+  'ielts:speaking': ['FC', 'LR', 'GRA', 'P'],
+  'cet6:writing': ['content', 'organization', 'language'],
+  'cet6:translation': ['total'],
+  'cet6:speaking': ['fluency', 'pronunciation', 'vocabulary', 'grammar'],
+};
+/** 每块里的题型顺序：both 时雅思块在上、六级块在下。 */
+const STATS_DIAG_GROUPS = {
+  ielts: ['writing', 'speaking'],
+  cet6: ['writing', 'translation', 'speaking'],
+};
+const STATS_DIAG_MAX = { ielts: 9, cet6: 15 };
+/** 目标分缺省值（与设置页「雅思目标分」默认一致）。 */
+const STATS_DIAG_BAND_FALLBACK = 6.5;
+const STATS_DIAG_KIND_LABELS = {
+  writing: ['写作', 'Writing'],
+  translation: ['翻译', 'Translation'],
+  speaking: ['口语', 'Speaking'],
+};
+/** profile.examTrack → 'cet6' | 'ielts' | 'both'（认不出就按六级单轨）。 */
+function StatsDiagTrack(value) {
+  const text = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+  return text === 'ielts' || text === 'both' ? text : 'cet6';
+}
+/** 雅思目标分：profile.ieltsTargetBand || 6.5，收敛到 0–9 的刻度。 */
+function StatsDiagBand(value) {
+  const band = Number(value);
+  if (!Number.isFinite(band) || band <= 0) return STATS_DIAG_BAND_FALLBACK;
+  return clampNumber(band, 0, 9);
+}
+/** 一条批改记录属于哪个评分体系：mode 或 scores.scale 任一为 ielts 即雅思。 */
+function StatsDiagScaleOf(item) {
+  const scores = item && item.scores && typeof item.scores === 'object' ? item.scores : {};
+  const mode = String(item && item.mode !== null && item.mode !== undefined ? item.mode : '').trim().toLowerCase();
+  return mode === 'ielts' || scores.scale === 'ielts' ? 'ielts' : 'cet6';
+}
+/**
+ * 一个题型在一套评分体系内的聚合：各分项 {sum, count} + 总分均值。
+ * 只吃同一 scale 的记录，非数值分项直接跳过，所以任务1/任务2 混排也安全。
+ */
+function StatsDiagBucket(items, scale) {
+  const dims = Object.create(null);
+  const bucket = { dims, total: { sum: 0, count: 0 }, attempts: 0 };
+  for (const item of Array.isArray(items) ? items : []) {
+    if (!item || typeof item !== 'object') continue;
+    if (StatsDiagScaleOf(item) !== scale) continue;
+    bucket.attempts += 1;
+    const scores = item.scores && typeof item.scores === 'object' ? item.scores : {};
+    const criteria = scores.criteria && typeof scores.criteria === 'object' ? scores.criteria : {};
+    for (const [key, value] of Object.entries(criteria)) {
+      const score = Number(value);
+      if (!Number.isFinite(score)) continue;
+      const name = String(key);
+      const slot = dims[name] || (dims[name] = { sum: 0, count: 0 });
+      slot.sum += score;
+      slot.count += 1;
+    }
+    const total = Number(scores.total);
+    if (Number.isFinite(total) && total > 0) {
+      bucket.total.sum += total;
+      bucket.total.count += 1;
+    }
+  }
+  return bucket;
+}
+/**
+ * 该题型在该体系下的维度行（固定顺序），没有样本的维度不出现；
+ * 记录里多出来的已知分项（例如雅思 task1 的 TA）补在末尾，避免信息丢失。
+ */
+function StatsDiagRows(bucket, scale, kind) {
+  const keys = STATS_DIAG_KEYS[scale + ':' + kind] || [];
+  const rows = [];
+  const taken = Object.create(null);
+  const push = (key, sum, count) => {
+    if (!count) return;
+    taken[key] = true;
+    rows.push({ key, mean: sum / count, count });
+  };
+  for (const key of keys) {
+    if (key === 'total') push('total', bucket.total.sum, bucket.total.count);
+    else if (bucket.dims[key]) push(key, bucket.dims[key].sum, bucket.dims[key].count);
+  }
+  for (const key of Object.keys(bucket.dims)) {
+    if (taken[key] || !Object.prototype.hasOwnProperty.call(STATS_DIAG_LABELS, key)) continue;
+    push(key, bucket.dims[key].sum, bucket.dims[key].count);
+  }
+  return rows;
+}
+/** 一行横向条：名称 + 轨道（含目标竖线）+ 均值 + 样本数 (+ 短板)。 */
+function StatsDiagBar(props) {
+  const { row, scale, target, t } = props;
+  const max = STATS_DIAG_MAX[scale] || 15;
+  const withTarget = scale === 'ielts';
+  const short = withTarget && row.mean < target;
+  const met = withTarget && !short;
+  const labels = STATS_DIAG_LABELS[row.key] || [String(row.key), String(row.key)];
+  const fill = clampNumber((row.mean / max) * 100, 0, 100);
+  const targetAt = clampNumber((target / 9) * 100, 0, 100);
+  return h('div', {
+    className: 'ec-out-diag-row',
+    'data-short': short ? 'true' : undefined,
+    'data-met': met ? 'true' : undefined,
+  },
+    h('div', { className: 'ec-out-diag-label', title: `${labels[0]} · ${row.key}` },
+      h('span', { className: 'ec-out-diag-name' }, t(labels[0], labels[1])),
+      h('span', { className: 'ec-out-diag-key' }, row.key),
+    ),
+    h('div', { className: 'ec-out-diag-track' },
+      h('span', { className: 'ec-out-diag-fill', style: { width: `${fill.toFixed(1)}%` } }),
+      withTarget
+        ? h('span', {
+          className: 'ec-out-diag-target',
+          style: { left: `${targetAt.toFixed(2)}%` },
+          title: t(`目标 Band ${target.toFixed(1)}`, `Target Band ${target.toFixed(1)}`),
+        })
+        : null,
+    ),
+    h('span', { className: 'ec-out-diag-value' },
+      row.mean.toFixed(1),
+      h('span', { className: 'ec-out-diag-max' }, ' / ' + max),
+    ),
+    h('span', { className: 'ec-out-diag-count' }, `${row.count} ` + t('次', '×')),
+    withTarget
+      ? h('span', { className: 'ec-out-diag-flags' }, short ? h(Pill, { tone: 'bad' }, t('短板', 'Gap')) : null)
+      : null,
+  );
+}
+/** 一个题型分组：有样本画条，没样本给出对应的去练习入口。 */
+function StatsDiagGroup(props) {
+  const { kind, rows, scale, target, go, t } = props;
+  const labels = STATS_DIAG_KIND_LABELS[kind] || [String(kind), String(kind)];
+  if (rows.length === 0) {
+    return h(Empty, {
+      icon: kind === 'speaking' ? 'mic' : kind === 'translation' ? 'languages' : 'pen',
+      style: { padding: '16px 12px' },
+      title: scale === 'ielts'
+        ? t(`还没有雅思${labels[0]}评分`, `No IELTS ${labels[1].toLowerCase()} score yet`)
+        : t(`还没有${labels[0]}批改记录`, `No ${labels[1].toLowerCase()} attempts yet`),
+      desc: scale === 'ielts'
+        ? t('交一次雅思卷，这里按官方四项给出均值。', 'Submit one IELTS attempt to see the four criteria averaged here.')
+        : t('交一次卷，这里按六级分项给出均值。', 'Submit one attempt to see its criteria averages here.'),
+      action: h(Btn, {
+        size: 'sm',
+        variant: 'outline',
+        icon: 'arrow-right',
+        onClick: () => go(kind),
+      }, t('去' + labels[0], 'Go to ' + labels[1])),
+    });
+  }
+  return h('div', { className: 'ec-out-diag-group' },
+    h('div', { className: 'ec-out-diag-group-title' }, t(labels[0], labels[1])),
+    rows.map((row) => h(StatsDiagBar, { key: row.key, row, scale, target, t })),
+  );
+}
+/** 空状态里的「去写作 / 去翻译 / 去口语」入口（第一个用主按钮）。 */
+function StatsDiagEntryButtons(props) {
+  const { kinds, go, t } = props;
+  return h('div', { className: 'ec-out-diag-empty-actions' }, kinds.map((kind, index) => {
+    const labels = STATS_DIAG_KIND_LABELS[kind] || [String(kind), String(kind)];
+    return h(Btn, {
+      key: kind,
+      size: 'sm',
+      variant: index === 0 ? 'primary' : 'outline',
+      icon: kind === 'speaking' ? 'mic' : kind === 'translation' ? 'languages' : 'pen',
+      onClick: () => go(kind),
+    }, t('去' + labels[0], 'Go to ' + labels[1]));
+  }));
+}
+/** 一个备考轨道整块：雅思 0–9 官方四项 / 六级 15 分制（六级不画目标线）。 */
+function StatsDiagBlock(props) {
+  const { scale, groups, target, go, t } = props;
+  const hasRows = groups.some((group) => group.rows.length > 0);
+  const head = h('div', { className: 'ec-out-diag-head' },
+    h('span', { className: 'ec-out-diag-head-title' },
+      scale === 'ielts' ? t('雅思 · 0–9 分', 'IELTS · 0–9') : t('六级 · 15 分制', 'CET-6 · 15 points')),
+    scale === 'ielts'
+      ? h('span', { className: 'ec-out-diag-legend' },
+        h('span', { className: 'ec-out-diag-legend-line' }),
+        t(`目标 Band ${target.toFixed(1)}`, `Target Band ${target.toFixed(1)}`))
+      : null,
+  );
+  if (!hasRows) {
+    const kinds = STATS_DIAG_GROUPS[scale] || [];
+    return h('div', { className: 'ec-out-diag-block', 'data-scale': scale }, head,
+      h(Empty, {
+        icon: 'chart',
+        style: { padding: '18px 12px' },
+        title: scale === 'ielts'
+          ? t('还没有雅思批改记录', 'No IELTS attempts yet')
+          : t('还没有六级批改记录', 'No CET-6 attempts yet'),
+        desc: scale === 'ielts'
+          ? t('雅思写作或口语交一次卷后，这里按官方四项给出均值。', 'Grade one IELTS writing or speaking attempt to see criteria averages.')
+          : t('写作 / 翻译 / 口语交一次卷后，这里按分项给出均值。', 'Grade one writing, translation or speaking attempt to see averages.'),
+        action: h(StatsDiagEntryButtons, { kinds, go, t }),
+      }),
+    );
+  }
+  return h('div', { className: 'ec-out-diag-block', 'data-scale': scale }, head,
+    groups.map((group) => h(StatsDiagGroup, {
+      key: group.kind,
+      kind: group.kind,
+      rows: group.rows,
+      scale,
+      target,
+      go,
+      t,
+    })),
+  );
+}
+/**
+ * 输出能力诊断（纯展示函数，无 state、无请求、无副作用）。
+ * props = { writing, speaking, translation, profile, track, go, L }：
+ * 三组记录由调用方取回，这里只做聚合与渲染。
+ */
+function StatsOutputDiagnosis(props) {
+  const t = typeof props.L === 'function' ? props.L : L;
+  const go = typeof props.go === 'function' ? props.go : () => {};
+  const profile = props.profile && typeof props.profile === 'object' ? props.profile : {};
+  const track = StatsDiagTrack(props.track || profile.examTrack);
+  const target = StatsDiagBand(profile.ieltsTargetBand);
+  const lists = {
+    writing: Array.isArray(props.writing) ? props.writing : [],
+    speaking: Array.isArray(props.speaking) ? props.speaking : [],
+    translation: Array.isArray(props.translation) ? props.translation : [],
+  };
+  const scales = track === 'both' ? ['ielts', 'cet6'] : [track];
+  const blocks = scales.map((scale) => ({
+    scale,
+    groups: (STATS_DIAG_GROUPS[scale] || []).map((kind) => ({
+      kind,
+      rows: StatsDiagRows(StatsDiagBucket(lists[kind], scale), scale, kind),
+    })),
+  }));
+  const hasRows = blocks.some((block) => block.groups.some((group) => group.rows.length > 0));
+  const received = lists.writing.length + lists.speaking.length + lists.translation.length;
+  const entryKinds = track === 'ielts' ? ['writing', 'speaking'] : ['writing', 'translation', 'speaking'];
+  const title = t('输出能力诊断', 'Output diagnosis');
+  const subtitle = t('最近 20 次写作 / 口语 / 翻译批改的分项均值；红色是低于目标的短板',
+    'Criteria averages across your last 20 graded attempts; red rows sit below your target.');
+  if (!hasRows) {
+    return h(Card, { title, subtitle },
+      h(Empty, {
+        icon: 'pen',
+        title: received > 0
+          ? t('这批记录还没有可对比的分项', 'These attempts carry no criteria yet')
+          : t('还没有输出批改记录', 'No graded output yet'),
+        desc: t('写作 / 翻译 / 口语各交一次卷，这里会按评分维度给出均值和短板。',
+          'Grade one writing, translation and speaking attempt and this card fills in.'),
+        action: h(StatsDiagEntryButtons, { kinds: entryKinds, go, t }),
+      }),
+    );
+  }
+  return h(Card, { title, subtitle },
+    h('div', { className: 'ec-out-diag' }, blocks.map((block) => h(StatsDiagBlock, {
+      key: block.scale,
+      scale: block.scale,
+      groups: block.groups,
+      target,
+      go,
+      t,
+    }))),
+  );
 }
 const STATS_MISTAKE_CAUSES = ['词汇障碍', '同义替换未识别', '长难句误解', '定位偏差', '粗心'];
 /** 错题复盘：按错因统计、标记攻克、写笔记、跳回对应题库重做。 */
@@ -5421,6 +6300,12 @@ function StatsMistakes(props) {
       })),
   );
 }
+/** `/output/history?kind=…` 的响应按固定顺序取回 → 该题型的记录数组。 */
+function StatsDiagList(pages, index) {
+  if (!Array.isArray(pages)) return [];
+  const page = pages[index];
+  return page && Array.isArray(page.items) ? page.items : [];
+}
 function StatsView(props) {
   const { api, stats: bootStats, go, L } = props;
   const [range, setRange] = React.useState(30);
@@ -5428,6 +6313,21 @@ function StatsView(props) {
   const request = useAsync(() => api.get('/data/export'), []);
   const outputRequest = useAsync(() => api.get('/output/history?limit=20'), []);
   const outputTrend = StatsOutputTrend(outputRequest.data && outputRequest.data.items);
+  const outputDiagnosisRequest = useAsync(() => Promise.all([
+    api.get('/output/history?kind=writing&limit=20'),
+    api.get('/output/history?kind=speaking&limit=20'),
+    api.get('/output/history?kind=translation&limit=20'),
+  ]), []);
+  if (outputDiagnosisRequest.data) StatsDiagnosisCache = outputDiagnosisRequest.data;
+  const diagnosisPages = outputDiagnosisRequest.data || StatsDiagnosisCache;
+  const diagnosisLists = {
+    writing: StatsDiagList(diagnosisPages, 0),
+    speaking: StatsDiagList(diagnosisPages, 1),
+    translation: StatsDiagList(diagnosisPages, 2),
+  };
+  const examTrack = (props.profile && props.profile.examTrack)
+    || (props.examInfo && props.examInfo.track)
+    || 'cet6';
   if (request.data) StatsViewCache = request.data;
   const cached = request.data || StatsViewCache;
   const loading = request.loading && !cached;
@@ -5565,6 +6465,15 @@ function StatsView(props) {
             ))),
         ),
     ),
+    h(StatsOutputDiagnosis, {
+      writing: diagnosisLists.writing,
+      speaking: diagnosisLists.speaking,
+      translation: diagnosisLists.translation,
+      profile: props.profile || null,
+      track: examTrack,
+      go,
+      L,
+    }),
     h(StatsMistakes, { api, toast, go, L }),
     h('div', { className: 'ec-grid-2' },
       h(Card, { title: L('词汇掌握', 'Vocabulary'), subtitle: L(`生词本共 ${vocab.totalWords} 个词`, `${vocab.totalWords} words in your notebook`) },
@@ -7987,8 +8896,8 @@ CSS_CHUNKS.push(`
 `);
 CSS_CHUNKS.push(`
 .ec-listening-paper-entry {
-  border: 1px solid color-mix(in srgb, var(--ec-brand, #4e6bff) 20%, transparent);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--ec-brand, #4e6bff) 6%, transparent), transparent 62%);
+  border: 1px solid color-mix(in srgb, var(--ec-brand) 20%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ec-brand) 6%, transparent), transparent 62%);
 }
 .ec-listening-paper-head { position: sticky; top: 0; z-index: 6; }
 .ec-listening-paper-q {
@@ -8154,7 +9063,7 @@ function ListeningRealAnswerSummary() {
   return h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 6 } },
     L(`答案来源：${verified} 套已校验`, `${verified} papers verified`),
     disputed > 0
-      ? h('span', { style: { color: 'var(--ec-warn, #b7791f)' } },
+      ? h('span', { style: { color: 'var(--ec-warn)' } },
         L(` · ${disputed} 套答案存疑（两份公开答案库不一致，成绩仅作参考）`, ` · ${disputed} papers have disputed answers (score is indicative only)`))
       : null);
 }
@@ -8178,6 +9087,28 @@ CSS_CHUNKS.push(`
   .ec-listening-shadow-text { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2); font-size: 13.5px; line-height: 1.75; }
   .ec-listening-lookup-results { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
   .ec-listening-daily-done { display: inline-flex; align-items: center; gap: 6px; color: var(--ec-ok); font-size: 12.5px; }
+`);
+CSS_CHUNKS.push(`
+  .ec-listening-practice-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+  .ec-listening-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
+  .ec-listening-key { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+  .ec-listening-key .ec-kbd { font-size: 10.5px; line-height: 1.5; }
+  .ec-listening-key-label { font-size: 11.5px; color: var(--ec-text-3); }
+  @media (max-width: 720px) {
+    .ec-listening-real-audio { width: 100%; max-width: 100%; }
+    .ec-listening-drill { flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .ec-listening-practice-tools { gap: 6px; }
+    .ec-listening-practice-head { flex-direction: column; align-items: stretch; gap: 8px; }
+    .ec-listening-practice-head > div { width: 100%; min-width: 0; }
+    .ec-listening-practice-head .ec-row { gap: 6px; }
+    .ec-listening-paper-q { margin-top: 10px; padding-top: 8px; }
+    .ec-listening-keys { gap: 4px 8px; margin-top: 6px; }
+    .ec-listening-daily-words { gap: 4px; }
+    .ec-listening-drill,
+    .ec-listening-practice-tools,
+    .ec-listening-keys,
+    .ec-listening-paper-q { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  }
 `);
 function ListeningView(props) {
   const settings = props.settings || {};
@@ -8208,8 +9139,11 @@ function ListeningView(props) {
   const [real, setReal] = React.useState(null);
   const [realConfirm, setRealConfirm] = React.useState(null);
   const [hideConflicting, setHideConflicting] = React.useState(false);
+  const RATE_STEPS = [0.75, 0.9, 1, 1.25];
   const [drill, setDrill] = React.useState({ rate: 1, a: null, b: null, looping: false });
+  const [practiceRate, setPracticeRate] = React.useState(1);
   const drillAudioRef = React.useRef(null);
+  const practiceAudioRef = React.useRef(null);
   const realClock = useNow(1000, Boolean(real && real.status === 'running'));
   React.useEffect(() => {
     mountedRef.current = true;
@@ -8338,11 +9272,15 @@ function ListeningView(props) {
       el.currentTime = Math.max(0, Math.min(max, (el.currentTime || 0) + delta));
     } catch (error) { /* non-fatal */ }
   };
-  const drillMark = (edge) => {
+  const drillMark = (edge, autoLoop) => {
     const el = drillAudio();
     if (!el) return;
     const time = Math.max(0, Math.round((el.currentTime || 0) * 10) / 10);
-    setDrill((previous) => Object.assign({}, previous, edge === 'a' ? { a: time } : { b: time }));
+    setDrill((previous) => {
+      const next = Object.assign({}, previous, edge === 'a' ? { a: time } : { b: time });
+      if (autoLoop && next.a !== null && next.b !== null && next.b > next.a) next.looping = true;
+      return next;
+    });
   };
   const drillClear = () => setDrill((previous) => Object.assign({}, previous, { a: null, b: null, looping: false }));
   const drillToggleLoop = () => setDrill((previous) => Object.assign({}, previous, { looping: !previous.looping }));
@@ -8357,6 +9295,117 @@ function ListeningView(props) {
       } catch (error) { /* non-fatal */ }
     }
   };
+  const practiceAudio = () => practiceAudioRef.current;
+  const practiceApplyRate = (rate) => {
+    const value = Math.max(0.5, Math.min(2, Number(rate) || 1));
+    const el = practiceAudio();
+    if (el) {
+      try { el.playbackRate = value; } catch (error) { /* non-fatal */ }
+    }
+    setPracticeRate(value);
+  };
+  const rateOptions = RATE_STEPS.map((rate) => ({
+    value: rate,
+    label: Number(rate) === 1 ? '1.0x' : String(Number(rate)) + 'x',
+  }));
+  /** One step up/down inside RATE_STEPS; unknown values snap to 1x first. */
+  const rateStep = (current, direction) => {
+    const value = Number(current);
+    let index = RATE_STEPS.findIndex((step) => Math.abs(step - value) < 0.001);
+    if (index < 0) index = RATE_STEPS.indexOf(1);
+    const next = Math.max(0, Math.min(RATE_STEPS.length - 1, index + direction));
+    return RATE_STEPS[next];
+  };
+  /** 键盘 `[`/`]`：标记 A/B，并在区间有效时自动开启循环。 */
+  const drillMarkEdge = (edge) => drillMark(edge, true);
+  const listeningKeysHint = (rows) => h('div', { className: 'ec-listening-keys' },
+    rows.map((row, index) => h('span', { key: 'listen-key-' + String(index), className: 'ec-listening-key' },
+      h('kbd', { className: 'ec-kbd' }, row[0]),
+      h('span', { className: 'ec-listening-key-label' }, row[1]),
+    )));
+  const listeningPage = real
+    ? (real.status === 'running' || real.status === 'doing' ? 'practice' : real.status === 'result' ? 'result' : '')
+    : '';
+  React.useEffect(function bindListeningKeys() {
+    if (!listeningPage) return undefined;
+    function isTypingTarget(target) {
+      if (!target) return false;
+      const tag = String(target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
+      if (tag === 'audio' || tag === 'video') return true;
+      if (target.isContentEditable) return true;
+      if (typeof target.closest === 'function' && target.closest('button, a, [role="tab"], .ec-tabbar')) return true;
+      return false;
+    }
+    function seekAudio(element, delta) {
+      if (!element) return;
+      try {
+        const max = Number.isFinite(element.duration) && element.duration > 0 ? element.duration : Infinity;
+        element.currentTime = Math.max(0, Math.min(max, (element.currentTime || 0) + delta));
+      } catch (error) { /* non-fatal */ }
+    }
+    function togglePlay(element) {
+      if (!element) return;
+      try {
+        if (element.paused) {
+          const playing = element.play();
+          if (playing && typeof playing.catch === 'function') playing.catch(() => {});
+        } else {
+          element.pause();
+        }
+      } catch (error) { /* non-fatal */ }
+    }
+    function onKeyDown(event) {
+      if (event.defaultPrevented) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.repeat) return;
+      if (typeof document !== 'undefined' && document.querySelector('.ec-overlay')) return;
+      if (isTypingTarget(event.target)) return;
+      const key = String(event.key || '');
+      const lower = key.toLowerCase();
+      const element = listeningPage === 'practice' ? practiceAudio() : drillAudio();
+      if (key === ' ' || key === 'Space' || key === 'Spacebar') {
+        event.preventDefault();
+        togglePlay(element);
+        return;
+      }
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        event.preventDefault();
+        seekAudio(element, key === 'ArrowLeft' ? -5 : 5);
+        return;
+      }
+      if (key === ',' || key === '.' || key === '<' || key === '>') {
+        event.preventDefault();
+        const direction = key === ',' || key === '<' ? -1 : 1;
+        if (listeningPage === 'practice') {
+          practiceApplyRate(rateStep(practiceRate, direction));
+        } else {
+          const currentRate = element && Number(element.playbackRate) ? Number(element.playbackRate) : drill.rate;
+          drillApplyRate(rateStep(currentRate, direction));
+        }
+        return;
+      }
+      if (listeningPage !== 'result') return;
+      if (key === '[' || key === '{') {
+        event.preventDefault();
+        drillMarkEdge('a');
+        return;
+      }
+      if (key === ']' || key === '}') {
+        event.preventDefault();
+        drillMarkEdge('b');
+        return;
+      }
+      if (lower === 'r') {
+        event.preventDefault();
+        drillClear();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return function unbindListeningKeys() {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [listeningPage, drill, practiceRate]);
   const requestRealSubmit = () => {
     const current = real;
     if (!current || current.status !== 'running') return;
@@ -8535,7 +9584,7 @@ function ListeningView(props) {
     const elapsed = store.startedAt && realClock ? Math.max(0, Math.round((new Date(realClock).getTime() - store.startedAt) / 1000)) : 0;
     return h('div', null,
       h(Card, null,
-        h('div', { className: 'ec-row-between', style: { gap: 10, flexWrap: 'wrap' } },
+        h('div', { className: 'ec-row-between ec-listening-practice-head', style: { gap: 10, flexWrap: 'wrap' } },
           h('div', null,
             h('div', { className: 'ec-h2' }, ListeningRealPaperTitle(paper)),
             h('div', { className: 'ec-small ec-muted' },
@@ -8548,10 +9597,12 @@ function ListeningView(props) {
           ),
         ),
         h('audio', {
+          ref: practiceAudioRef,
           className: 'ec-listening-real-audio',
           controls: true,
           preload: 'none',
           src: audioUrl,
+          onLoadedMetadata: () => practiceApplyRate(practiceRate),
           onError: () => {
             if (audioSource.id === 'local') {
               toast(L('本地音频未找到，已自动切换在线线路。请先运行 node scripts/build-real-listening.mjs 下载音频。', 'Local audio missing — switched to the online source. Run the build script to download audio.'), 'warn');
@@ -8561,6 +9612,21 @@ function ListeningView(props) {
             }
           },
         }),
+        h('div', { className: 'ec-listening-practice-tools' },
+          h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('练习倍速', 'Speed')),
+          h(Segmented, {
+            options: rateOptions,
+            value: practiceRate,
+            onChange: (next) => practiceApplyRate(Number(next) || 1),
+            size: 'sm',
+          }),
+          h('span', { className: 'ec-tiny ec-muted' }, L('只改本机播放速度，考场音轨不变。', 'Playback speed only — the exam audio is unchanged.')),
+        ),
+        listeningKeysHint([
+          ['Space', L('播放 / 暂停', 'Play / pause')],
+          ['← →', L('后退 / 前进 5 秒', 'Back / forward 5s')],
+          [', .', L('降低 / 提高倍速', 'Slower / faster')],
+        ]),
         h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 6 } },
           L('已答 ' + answered + '/' + total + ' 题 · 音频加载失败时请切换线路后重进。', answered + '/' + total + ' answered · switch source if audio fails.')),
       ),
@@ -8669,7 +9735,7 @@ function ListeningView(props) {
       h('div', { className: 'ec-listening-drill' },
         h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('倍速', 'Speed')),
         h(Segmented, {
-          options: [{ value: 0.75, label: '0.75x' }, { value: 0.9, label: '0.9x' }, { value: 1, label: '1.0x' }, { value: 1.25, label: '1.25x' }],
+          options: rateOptions,
           value: drill.rate,
           onChange: (next) => drillApplyRate(Number(next) || 1),
           size: 'sm',
@@ -8689,6 +9755,13 @@ function ListeningView(props) {
         h('span', { className: 'ec-tiny ec-muted' },
           L('A ', 'A ') + (drill.a === null ? '—' : fmtClock(drill.a)) + L(' · B ', ' · B ') + (drill.b === null ? '—' : fmtClock(drill.b))),
       ),
+      listeningKeysHint([
+        ['Space', L('播放 / 暂停', 'Play / pause')],
+        ['← →', L('后退 / 前进 5 秒', 'Back / forward 5s')],
+        ['[ ]', L('标记 A / B（自动循环）', 'Mark A / B (loops)')],
+        ['R', L('取消区间循环', 'Clear the A-B loop')],
+        [', .', L('降低 / 提高倍速', 'Slower / faster')],
+      ]),
       ),
       Object.keys(sections).sort().map((sectionKey) => {
         const section = sections[sectionKey] || {};
@@ -9001,6 +10074,48 @@ CSS_CHUNKS.push(`
   .ec-reading-article-text { font-size: 13.5px; line-height: 1.9; }
 }
 `);
+CSS_CHUNKS.push(`
+.ec-reading-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.ec-reading-split-article,
+.ec-reading-split-side { min-width: 0; }
+.ec-reading-split-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+}
+.ec-reading-wordbank {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 6px;
+}
+@media (min-width: 980px) {
+  .ec-reading-split { grid-template-columns: 1.1fr .9fr; }
+  .ec-reading-split-article {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+    max-height: calc(100vh - 150px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+  }
+}
+@media (max-width: 979px) {
+  .ec-reading-split { grid-template-columns: minmax(0, 1fr); }
+  .ec-reading-split-article {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+}
+`);
 const ReadingKindOrder = ['careful', 'cloze', 'matching'];
 const ReadingKindLabels = {
   careful: ['仔细阅读', 'Careful reading'],
@@ -9252,7 +10367,7 @@ CSS_CHUNKS.push(`
 .ec-reading-ai-phrase-main .ec-btn { margin-left: auto; }
 .ec-reading-ai-phrase { padding: 8px 0; }
 .ec-reading-ai-loading { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.ec-reading-ai-card .ec-card { border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 22%, transparent); }
+.ec-reading-ai-card .ec-card { border-color: color-mix(in srgb, var(--ec-brand) 22%, transparent); }
 `);
 function ReadingRealArticleText(section) {
   if (!section) return '';
@@ -9302,7 +10417,7 @@ CSS_CHUNKS.push(`
   border-radius: 12px; background: var(--ec-surface);
 }
 .ec-reading-plan-row[data-done="true"] {
-  background: color-mix(in srgb, var(--ec-ok, #12a06b) 6%, transparent);
+  background: color-mix(in srgb, var(--ec-ok) 6%, transparent);
 }
 .ec-reading-plan-main { flex: 1 1 190px; min-width: 0; }
 .ec-reading-plan-title { font-size: 14px; font-weight: 640; }
@@ -9312,8 +10427,8 @@ CSS_CHUNKS.push(`
 `);
 CSS_CHUNKS.push(`
 .ec-reading-real-entry {
-  border: 1px solid color-mix(in srgb, var(--ec-brand, #4e6bff) 20%, transparent);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--ec-brand, #4e6bff) 6%, transparent), transparent 62%);
+  border: 1px solid color-mix(in srgb, var(--ec-brand) 20%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ec-brand) 6%, transparent), transparent 62%);
 }
 .ec-reading-real-passage { font-size: 14px; line-height: 1.95; white-space: pre-wrap; }
 .ec-reading-real-blank {
@@ -9322,11 +10437,17 @@ CSS_CHUNKS.push(`
   border-radius: 8px; border: 1px dashed var(--ec-border-strong);
   background: var(--ec-surface-2); color: var(--ec-text-2);
   font-size: 12.5px; font-weight: 640; cursor: pointer; vertical-align: middle;
+  transition: border-color .12s, background .12s, box-shadow .12s, color .12s;
 }
 .ec-reading-real-blank[data-filled="true"] {
-  border-style: solid; border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 45%, transparent);
-  background: color-mix(in srgb, var(--ec-brand, #4e6bff) 12%, transparent);
-  color: var(--ec-brand, #4e6bff);
+  border-style: solid; border-color: color-mix(in srgb, var(--ec-brand) 45%, transparent);
+  background: color-mix(in srgb, var(--ec-brand) 12%, transparent);
+  color: var(--ec-brand);
+}
+.ec-reading-real-blank[data-focus="true"] {
+  border-style: solid; border-color: var(--ec-brand);
+  background: var(--ec-hl-bg); color: var(--ec-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-brand) 16%, transparent);
 }
 .ec-reading-real-statement {
   padding: 10px 0; border-top: 1px dashed var(--ec-border);
@@ -9338,10 +10459,15 @@ CSS_CHUNKS.push(`
   background: var(--ec-surface); color: var(--ec-text-2);
   font-size: 12.5px; font-weight: 640;
 }
+.ec-reading-real-letter:hover { border-color: var(--ec-text-3); color: var(--ec-text); }
 .ec-reading-real-letter[data-active="true"] {
-  border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 55%, transparent);
-  background: color-mix(in srgb, var(--ec-brand, #4e6bff) 14%, transparent);
-  color: var(--ec-brand, #4e6bff);
+  border-color: color-mix(in srgb, var(--ec-brand) 55%, transparent);
+  background: color-mix(in srgb, var(--ec-brand) 14%, transparent);
+  color: var(--ec-brand);
+}
+.ec-reading-para[data-flash="true"] {
+  background: var(--ec-hl-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ec-brand) 32%, transparent);
 }
 .ec-reading-real-submit {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -9676,7 +10802,7 @@ function ReadingView(props) {
       const words = Array.isArray(data.keyWords) ? data.keyWords : [];
       body = h('div', null,
         aiState.partial
-          ? h('div', { className: 'ec-tiny', style: { color: 'var(--ec-warn, #b7791f)', marginBottom: 6 } },
+          ? h('div', { className: 'ec-tiny', style: { color: 'var(--ec-warn)', marginBottom: 6 } },
             L('部分段落解析失败，已展示成功部分，可重新生成。', 'Some parts failed; showing available results.'))
           : null,
         h('div', { className: 'ec-reading-ai-section' },
@@ -9910,23 +11036,84 @@ function ReadingView(props) {
         ),
     );
   }
+  /**
+   * 平滑滚动左栏到某段（长篇匹配用）。宽屏时左栏是独立的滚动容器，
+   * scrollIntoView 会连它一起滚；窄屏单栏时滚的是整页。
+   * document 只在调用瞬间读取（typeof 守卫），不做任何渲染期访问。
+   */
+  function realScrollToParagraph(sectionId, key) {
+    if (!sectionId || !key) return;
+    if (typeof document === 'undefined') return;
+    let node = null;
+    try {
+      node = document.getElementById(`ec-rp-${sectionId}-${key}`);
+    } catch (error) {
+      node = null;
+    }
+    if (!node) return;
+    if (typeof node.scrollIntoView === 'function') {
+      try {
+        node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (error) {
+        node.scrollIntoView();
+      }
+    }
+    node.setAttribute('data-flash', 'true');
+    if (typeof setTimeout === 'function') {
+      setTimeout(function clearParagraphFlash() {
+        if (node.getAttribute && node.getAttribute('data-flash') === 'true') node.setAttribute('data-flash', 'false');
+      }, 1200);
+    }
+  }
+  /** 点右侧「空格状态」时把原文里的那个空格滚进视野（宽屏左栏是独立滚动容器）。 */
+  function realScrollToBlank(sectionId, n) {
+    if (typeof document === 'undefined' || !sectionId || n == null) return;
+    let node = null;
+    try {
+      node = document.querySelector(`.ec-reading-real-blank[data-blank="${sectionId}-${n}"]`);
+    } catch (error) {
+      node = null;
+    }
+    if (!node || typeof node.scrollIntoView !== 'function') return;
+    try {
+      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (error) {
+      node.scrollIntoView();
+    }
+  }
+  /** 选词填空：左栏原文（含空格），右栏词库 + 空格状态。 */
   function renderRealCloze(section) {
     const parts = Array.isArray(section.parts) ? section.parts : [];
+    const nums = Array.isArray(section.qnums) ? section.qnums : [];
+    const bank = Array.isArray(section.wordBank) ? section.wordBank : [];
+    const answers = (real && real.answers) || {};
     const focus = real ? real.focusBlank : null;
-    return h('div', null,
+    const wordOf = (letter) => {
+      const entry = bank.find((item) => item.key === letter);
+      return entry ? String(entry.word || letter) : String(letter || '');
+    };
+    const usedCount = Object.keys(answers).filter((key) => answers[key]).length;
+    const article = h(Card, {
+      title: L('选词填空', 'Word bank'),
+      subtitle: L('先点原文空格，再点右栏词库中的单词；10 题，每题 3.55 分，满分 35.5。', 'Tap a blank, then a word on the right. 10 items, 3.55 points each.'),
+      right: focus != null ? h(Pill, { tone: 'brand' }, `${L('正在填', 'Filling')} ${focus}`) : null,
+    },
+      h('div', { className: 'ec-reading-real-passage' },
+        parts.map((part, index) => (part.t !== undefined
+          ? h('span', { key: `t-${index}` }, String(part.t))
+          : h(React.Fragment, { key: `n-${part.n}` }, renderRealBlank(section.id, part.n)))),
+      ),
+    );
+    const side = [
       h(Card, {
-        title: L('选词填空', 'Word bank'),
-        subtitle: L('先点原文空格，再点词库中的单词；10 题，每题 3.55 分，满分 35.5。', 'Tap a blank, then a word. 10 items, 3.55 points each.'),
-        right: focus != null ? h(Pill, { tone: 'brand' }, `${L('正在填', 'Filling')} ${focus}`) : null,
+        key: 'bank',
+        title: L('词库', 'Word bank'),
+        subtitle: L('点词即填入当前空格，光标自动跳到下一空。', 'Tap a word to fill the active blank; the cursor jumps to the next one.'),
+        right: h(Pill, null, `${usedCount}/${nums.length || bank.length}`),
       },
-        h('div', { className: 'ec-reading-real-passage' },
-          parts.map((part, index) => (part.t !== undefined
-            ? h('span', { key: `t-${index}` }, String(part.t))
-            : h(React.Fragment, { key: `n-${part.n}` }, renderRealBlank(part.n)))),
-        ),
-        h('div', { className: 'ec-grid ec-grid-3', style: { marginTop: 14, gap: 8 } },
-          (section.wordBank || []).map((entry) => {
-            const used = Object.keys(real ? real.answers : {}).some((key) => String((real ? real.answers : {})[key]) === entry.key);
+        h('div', { className: 'ec-reading-wordbank' },
+          bank.map((entry) => {
+            const used = Object.keys(answers).some((key) => String(answers[key]) === entry.key);
             return h('button', {
               key: entry.key,
               type: 'button',
@@ -9941,36 +11128,86 @@ function ReadingView(props) {
           }),
         ),
       ),
-    );
+      h(Card, {
+        key: 'slots',
+        title: L('空格状态', 'Blank status'),
+        subtitle: L('点任意一格可把光标移回该空。', 'Tap a blank to move the cursor back.'),
+      },
+        h('div', { className: 'ec-reading-slotgrid' },
+          nums.map((n) => {
+            const letter = String(answers[String(n)] || '');
+            return h('div', {
+              key: n,
+              className: 'ec-reading-slot-row',
+              'data-active': focus === n ? 'true' : 'false',
+              'data-filled': letter ? 'true' : 'false',
+            },
+              h('button', {
+                type: 'button',
+                className: 'ec-reading-slot',
+                onClick: () => {
+                  realSetFocus(n);
+                  realScrollToBlank(section.id, n);
+                },
+              },
+                h('span', { className: 'ec-reading-slot-no' }, String(n)),
+                h('span', {
+                  className: 'ec-small',
+                  style: {
+                    flex: '1 1 auto', minWidth: 0, overflow: 'hidden',
+                    textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    color: letter ? 'var(--ec-text)' : 'var(--ec-text-3)',
+                  },
+                }, letter ? `${letter}. ${wordOf(letter)}` : L('未作答', 'Empty')),
+              ),
+            );
+          }),
+        ),
+      ),
+    ];
+    return { article, side };
   }
-  function renderRealBlank(n) {
+  function renderRealBlank(sectionId, n) {
     const answers = (real && real.answers) || {};
     const value = answers[String(n)];
+    const focused = Boolean(real) && real.focusBlank === n;
     return h('button', {
       type: 'button',
       className: 'ec-reading-real-blank',
+      'data-blank': `${sectionId}-${n}`,
       'data-filled': value ? 'true' : 'false',
+      'data-focus': focused ? 'true' : 'false',
       onClick: () => realSetFocus(n),
     }, value ? String(value) : `(${n})`);
   }
+  /** 长篇匹配：左栏段落（带滚动锚点），右栏 10 条陈述 + 字母按钮。 */
   function renderRealMatching(section) {
-    const paragraphs = section.paragraphs || [];
-    const statements = section.statements || [];
+    const paragraphs = Array.isArray(section.paragraphs) ? section.paragraphs : [];
+    const statements = Array.isArray(section.statements) ? section.statements : [];
     const answers = (real && real.answers) || {};
-    return h('div', null,
-      h(Card, {
-        title: L('长篇匹配', 'Matching'),
-        subtitle: L('把 10 条陈述与段落 A–J 匹配；每题 7.1 分，满分 71。', 'Match 10 statements to paragraphs A–J. 7.1 points each.'),
-      },
-        h('div', { className: 'ec-list', style: { gap: 8 } },
-          paragraphs.map((paragraph) => h('div', { key: paragraph.key, className: 'ec-reading-para' },
-            h('div', { style: { flex: '0 0 auto', marginTop: 1 } }, h(Pill, { tone: 'brand' }, String(paragraph.key))),
-            h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
-              h(RichText, { text: String(paragraph.text || ''), className: 'ec-small', style: { lineHeight: 1.8 } })),
-          )),
-        ),
+    const answered = Object.keys(answers).filter((key) => answers[key]).length;
+    const article = h(Card, {
+      title: L('长篇匹配', 'Matching'),
+      subtitle: L('在右栏点字母作答；选完左栏会自动滚到对应段落。每题 7.1 分，满分 71。', 'Pick a letter on the right; the matching paragraph scrolls into view. 7.1 points each.'),
+      right: h(Pill, null, `${answered}/${statements.length}`),
+    },
+      h('div', { className: 'ec-list', style: { gap: 8 } },
+        paragraphs.map((paragraph) => h('div', {
+          key: paragraph.key,
+          id: `ec-rp-${section.id}-${paragraph.key}`,
+          className: 'ec-reading-para',
+        },
+          h('div', { style: { flex: '0 0 auto', marginTop: 1 } }, h(Pill, { tone: 'brand' }, String(paragraph.key))),
+          h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
+            h(RichText, { text: String(paragraph.text || ''), className: 'ec-small', style: { lineHeight: 1.8 } })),
+        )),
       ),
-      h('div', { style: { marginTop: 12 } },
+    );
+    const side = h(Card, {
+      title: L('10 条陈述', 'Statements'),
+      subtitle: L('点段落字母作答；再次点击同一字母可清除。', 'Tap a paragraph letter; tap again to clear.'),
+    },
+      h('div', null,
         statements.map((statement) => h('div', { key: statement.n, className: 'ec-reading-real-statement' },
           h('div', { style: { marginBottom: 6, lineHeight: 1.7 } }, `${statement.n}. ${statement.text}`),
           h('div', { className: 'ec-row', style: { gap: 6, flexWrap: 'wrap' } },
@@ -9979,26 +11216,30 @@ function ReadingView(props) {
               type: 'button',
               className: 'ec-reading-real-letter',
               'data-active': String(answers[String(statement.n)] || '') === paragraph.key ? 'true' : 'false',
-              onClick: () => realSetAnswer(String(statement.n), paragraph.key),
+              onClick: () => {
+                realSetAnswer(String(statement.n), paragraph.key);
+                realScrollToParagraph(section.id, paragraph.key);
+              },
             }, paragraph.key)),
           ),
         )),
-        h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 8 } },
-          L('点段落字母作答；再次点击同一字母可清除。', 'Tap a paragraph letter; tap again to clear.')),
       ),
     );
+    return { article, side };
   }
+  /** 仔细阅读：左栏原文，右栏 5 道单选。 */
   function renderRealCareful(section) {
-    const questions = section.questions || [];
+    const questions = Array.isArray(section.questions) ? section.questions : [];
     const answers = (real && real.answers) || {};
-    return h('div', null,
-      h(Card, {
-        title: ReadingRealSectionLabel({ section }),
-        subtitle: L('5 题，每题 14.2 分，满分 71。', '5 questions, 14.2 points each.'),
-      },
-        h('div', { className: 'ec-reading-real-passage' }, String(section.passage || '')),
-      ),
-      h('div', { className: 'ec-list', style: { gap: 10, marginTop: 12 } },
+    const answered = Object.keys(answers).filter((key) => answers[key]).length;
+    const article = h(Card, {
+      title: ReadingRealSectionLabel({ section }),
+      subtitle: L('先读左栏原文，再到右栏作答；5 题，每题 14.2 分，满分 71。', 'Read the passage, then answer on the right. 5 questions, 14.2 points each.'),
+      right: h(Pill, null, `${answered}/${questions.length}`),
+    },
+      h('div', { className: 'ec-reading-real-passage' }, String(section.passage || '')),
+    );
+    const side = h('div', { className: 'ec-list', style: { gap: 10 } },
         questions.map((question, index) => h('div', { key: question.n, className: 'ec-card' },
           h('div', { className: 'ec-row', style: { gap: 6, marginBottom: 8 } },
             h(Pill, { tone: 'brand' }, `Q${index + 1}`),
@@ -10011,8 +11252,8 @@ function ReadingView(props) {
             onChange: (value) => realSetAnswer(String(question.n), value),
           }),
         )),
-      ),
-    );
+      );
+    return { article, side };
   }
   function renderRealRunning() {
     if (!real || !real.sectionId) return null;
@@ -10021,7 +11262,7 @@ function ReadingView(props) {
     const section = found.section;
     const total = ReadingRealQuestionCount(section);
     const answered = Object.keys(real.answers || {}).filter((key) => real.answers[key]).length;
-    const body = section.kind === 'cloze'
+    const parts = section.kind === 'cloze'
       ? renderRealCloze(section)
       : section.kind === 'matching'
         ? renderRealMatching(section)
@@ -10046,7 +11287,10 @@ function ReadingView(props) {
           }, L('返回真题列表', 'Back')),
         ),
       }),
-      body,
+      h('div', { className: 'ec-reading-split' },
+        h('div', { className: 'ec-reading-split-article' }, parts.article),
+        h('div', { className: 'ec-reading-split-side' }, parts.side),
+      ),
       h('div', { className: 'ec-reading-real-submit' },
         h(Btn, { variant: 'primary', icon: 'check', disabled: answered === 0, onClick: requestRealSubmit },
           `${L('交卷判分', 'Submit')} (${answered}/${total})`),
@@ -10100,8 +11344,8 @@ function ReadingView(props) {
         h(Pill, { tone: 'brand' }, L('③ 精读查词', 'Step 3')),
         h(Pill, null, L('④ 完成', 'Step 4')),
       ),
-      h('div', { className: 'ec-split ec-split-2', style: { alignItems: 'start' } },
-        h('div', { style: { minWidth: 0 } },
+      h('div', { className: 'ec-reading-split' },
+        h('div', { className: 'ec-reading-split-article' },
           h(Card, {
             title: L('文章原文', 'Passage'),
             subtitle: L('选中或双击单词 → 查词 → 加入生词本；系统会自动记录它所在的原句。', 'Select or double-click a word; its sentence is captured automatically.'),
@@ -10121,7 +11365,7 @@ function ReadingView(props) {
                 section.wordBank.map((item) => h(Pill, { key: item.key }, `${item.key}. ${item.word}`))))
             : null,
         ),
-        h('div', { style: { minWidth: 0 } },
+        h('div', { className: 'ec-reading-split-side' },
           renderRealAiCard(aiState),
           h(Card, {
             title: L('本文生词', 'Words from this passage'),
@@ -10270,19 +11514,44 @@ function ReadingView(props) {
 function WritingView(props) {
   const profile = props.profile || {};
   const defaultMode = OutTrackMode(profile);
-  const [mode, setMode] = React.useState(defaultMode);
-  const [taskType, setTaskType] = React.useState(defaultMode === 'ielts' ? 'task2' : 'essay');
-  const [bankId, setBankId] = React.useState('');
-  const [prompt, setPrompt] = React.useState('');
-  const [promptCn, setPromptCn] = React.useState('');
+  const resumeLatest = React.useState(() => OutDraftResumeLatest('writing', ['ielts', 'cet6']))[0];
+  const resumeSlot = (resumeLatest && resumeLatest.slot) || {};
+  const resumeMode = (resumeLatest && resumeLatest.mode) || defaultMode;
+  const initialTask = resumeMode === 'ielts'
+    ? (resumeSlot.taskType === 'task1' ? 'task1' : 'task2')
+    : 'essay';
+  const [mode, setMode] = React.useState(resumeMode);
+  const [taskType, setTaskType] = React.useState(initialTask);
+  const [bankId, setBankId] = React.useState(resumeSlot.bankId || '');
+  const [prompt, setPrompt] = React.useState(resumeSlot.prompt || '');
+  const [promptCn, setPromptCn] = React.useState(resumeSlot.promptCn || '');
   const [essay, setEssay] = React.useState('');
-  const [minutes, setMinutes] = React.useState(defaultMode === 'ielts' ? 40 : 30);
+  const [minutes, setMinutes] = React.useState(initialTask === 'task1' ? 20 : initialTask === 'task2' ? 40 : 30);
   const [busy, setBusy] = React.useState(false);
   const [attempt, setAttempt] = React.useState(null);
   const [historyKey, setHistoryKey] = React.useState(0);
   const timer = useTimer(minutes * 60);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=writing'), []);
   const outFocus = useOutReviewFocus(attempt);
+  /** 恢复草稿：回填正文，并把剩余时间扣掉离开期间走过的秒数（保持暂停）。 */
+  function restoreDraft(saved) {
+    const text = String((saved && saved.text) || '');
+    if (text === '') return;
+    const savedAt = Number(saved && saved.savedAt) || Date.now();
+    const elapsed = Math.max(0, (Date.now() - savedAt) / 1000);
+    const remaining = (Number(saved && saved.seconds) || 0) - elapsed;
+    setEssay(text);
+    timer.reset(Math.max(0, remaining));
+  }
+  const draft = useOutDraft({
+    kind: 'writing',
+    mode,
+    promptId: bankId || OutDraftPromptId('', prompt),
+    text: essay,
+    seconds: timer.seconds,
+    onRestore: restoreDraft,
+    slot: { prompt, promptCn, bankId, taskType },
+  });
   const words = OutWordCount(essay);
   const minWords = mode === 'ielts' ? (taskType === 'task1' ? 150 : 250) : 150;
   const maxWords = mode === 'ielts' ? 0 : 200;
@@ -10345,6 +11614,7 @@ function WritingView(props) {
       .then((data) => {
         setAttempt(data && data.attempt ? data.attempt : null);
         setHistoryKey((value) => value + 1);
+        draft.drop();
         toast(L('批改完成', 'Graded'), 'ok');
       })
       .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
@@ -10411,6 +11681,12 @@ function WritingView(props) {
           placeholder: mode === 'ielts'
             ? L('在这里写你的 IELTS 作文（英文）。交卷后 AI 按官方四维评分并逐句批改。', 'Write your IELTS essay here. The AI scores it on the four official criteria and fixes it sentence by sentence.')
             : L('在这里写你的六级作文（英文）。交卷后 AI 按 15 分制批改并给出升格表达。', 'Write your CET-6 essay here. The AI grades it on the 15-point scale and suggests upgrades.'),
+        }),
+        h(OutputDraftNote, {
+          savedAt: draft.savedAt,
+          restored: draft.restored,
+          seconds: timer.seconds,
+          onClear: draft.drop,
         }),
         h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap' } },
           h(Btn, { variant: 'primary', icon: 'sparkles', disabled: busy, onClick: submit }, busy ? L('批改中…', 'Grading…') : L('交卷批改', 'Submit for grading')),
@@ -10491,18 +11767,39 @@ CSS_CHUNKS.push(`
 
     // ===== views/50-translation.js ===========================================
 function TranslationView(props) {
-  const [bankId, setBankId] = React.useState('');
-  const [sourceCn, setSourceCn] = React.useState('');
-  const [referenceEn, setReferenceEn] = React.useState('');
+  const resume = React.useState(() => OutDraftResume('translation', 'cet6'))[0];
+  const resumeSlot = (resume && resume.slot) || {};
+  const [bankId, setBankId] = React.useState(resumeSlot.bankId || '');
+  const [sourceCn, setSourceCn] = React.useState(resumeSlot.sourceCn || '');
+  const [referenceEn, setReferenceEn] = React.useState(resumeSlot.referenceEn || '');
   const [candidate, setCandidate] = React.useState('');
   const [minutes, setMinutes] = React.useState(30);
   const [busy, setBusy] = React.useState(false);
   const [attempt, setAttempt] = React.useState(null);
   const [historyKey, setHistoryKey] = React.useState(0);
-  const [showReference, setShowReference] = React.useState(false);
+  const [showReference, setShowReference] = React.useState(Boolean(resumeSlot.referenceEn));
   const timer = useTimer(30 * 60);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=translation'), []);
   const outFocus = useOutReviewFocus(attempt);
+  /** 恢复草稿：只回填译文与剩余时间；中文原文/参考译文由「上次槽位」在初始化时还原。 */
+  function restoreDraft(saved) {
+    const text = String((saved && saved.text) || '');
+    if (text === '') return;
+    const savedAt = Number(saved && saved.savedAt) || Date.now();
+    const elapsed = Math.max(0, (Date.now() - savedAt) / 1000);
+    const remaining = (Number(saved && saved.seconds) || 0) - elapsed;
+    setCandidate(text);
+    timer.reset(Math.max(0, remaining));
+  }
+  const draft = useOutDraft({
+    kind: 'translation',
+    mode: 'cet6',
+    promptId: OutDraftPromptId('', sourceCn),
+    text: candidate,
+    seconds: timer.seconds,
+    onRestore: restoreDraft,
+    slot: { sourceCn, referenceEn, bankId },
+  });
   const words = OutWordCount(candidate);
   const sourceWords = String(sourceCn || '').replace(/\s+/g, '').length;
   function applyPrompt(id) {
@@ -10543,6 +11840,7 @@ function TranslationView(props) {
       .then((data) => {
         setAttempt(data && data.attempt ? data.attempt : null);
         setHistoryKey((value) => value + 1);
+        draft.drop();
         toast(L('批改完成', 'Graded'), 'ok');
       })
       .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
@@ -10597,6 +11895,12 @@ function TranslationView(props) {
           rows: 10,
           spellCheck: true,
           placeholder: L('在这里写你的英文译文。交卷后 AI 逐句批改并给出更好表达。', 'Write your English translation here.'),
+        }),
+        h(OutputDraftNote, {
+          savedAt: draft.savedAt,
+          restored: draft.restored,
+          seconds: timer.seconds,
+          onClear: draft.drop,
         }),
         h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap' } },
           h(Btn, { variant: 'primary', icon: 'sparkles', disabled: busy, onClick: submit }, busy ? L('批改中…', 'Grading…') : L('交卷批改', 'Submit for grading')),
@@ -10668,10 +11972,17 @@ function TranslationView(props) {
 function SpeakingView(props) {
   const profile = props.profile || {};
   const defaultMode = OutTrackMode(profile);
-  const [mode, setMode] = React.useState(defaultMode);
-  const [part, setPart] = React.useState(defaultMode === 'ielts' ? 'part2' : 'cet');
-  const [bankId, setBankId] = React.useState('');
-  const [prompt, setPrompt] = React.useState('');
+  const resumeLatest = React.useState(() => OutDraftResumeLatest('speaking', ['cet6', 'ielts']))[0];
+  const resumeSlot = (resumeLatest && resumeLatest.slot) || {};
+  const resumeMode = (resumeLatest && resumeLatest.mode) || defaultMode;
+  const resumePart = ['part1', 'part2', 'part3'].indexOf(resumeLatest && resumeLatest.part) >= 0
+    ? resumeLatest.part
+    : '';
+  const initialPart = resumeMode === 'ielts' ? (resumePart || 'part2') : 'cet';
+  const [mode, setMode] = React.useState(resumeMode);
+  const [part, setPart] = React.useState(initialPart);
+  const [bankId, setBankId] = React.useState(resumeSlot.bankId || '');
+  const [prompt, setPrompt] = React.useState(resumeSlot.prompt || '');
   const [transcript, setTranscript] = React.useState('');
   const [interim, setInterim] = React.useState('');
   const [listening, setListening] = React.useState(false);
@@ -10684,6 +11995,29 @@ function SpeakingView(props) {
   const speakTimer = useTimer(speakSeconds);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=speaking'), []);
   const outFocus = useOutReviewFocus(attempt);
+  /**
+   * 恢复草稿：回填转写稿与「作答」计时；Part 2 的 1 分钟准备计时不恢复，
+   * 恢复后一律暂停，要不要继续说交给学习者决定。
+   */
+  function restoreDraft(saved) {
+    const text = String((saved && saved.text) || '');
+    if (text === '') return;
+    const savedAt = Number(saved && saved.savedAt) || Date.now();
+    const elapsed = Math.max(0, (Date.now() - savedAt) / 1000);
+    const remaining = (Number(saved && saved.seconds) || 0) - elapsed;
+    setTranscript(text);
+    speakTimer.reset(Math.max(0, remaining));
+  }
+  const draft = useOutDraft({
+    kind: 'speaking',
+    mode,
+    part,
+    promptId: OutDraftPromptId('', prompt),
+    text: transcript,
+    seconds: speakTimer.seconds,
+    onRestore: restoreDraft,
+    slot: { prompt, bankId, part },
+  });
   const words = OutWordCount(transcript);
   const targetBand = roundHalf(clampNumber(Number(profile.ieltsTargetBand) || 6.5, 4, 9));
   function stopRecognition() {
@@ -10788,6 +12122,7 @@ function SpeakingView(props) {
         stopRecognition();
         setAttempt(data && data.attempt ? data.attempt : null);
         setHistoryKey((value) => value + 1);
+        draft.drop();
         toast(L('批改完成', 'Graded'), 'ok');
       })
       .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
@@ -10885,6 +12220,12 @@ function SpeakingView(props) {
         interim
           ? h('div', { className: 'ec-small ec-muted' }, L('识别中：', 'Listening: ') + interim)
           : null,
+        h(OutputDraftNote, {
+          savedAt: draft.savedAt,
+          restored: draft.restored,
+          seconds: speakTimer.seconds,
+          onClear: draft.drop,
+        }),
         h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap' } },
           h(Btn, { variant: 'primary', icon: 'sparkles', disabled: busy, onClick: submit }, busy ? L('批改中…', 'Grading…') : L('交卷批改', 'Submit for grading')),
           h(Btn, { variant: 'ghost', icon: 'rotate', disabled: busy, onClick: () => { setTranscript(''); setAttempt(null); } }, L('清空重来', 'Clear')),
@@ -13091,6 +14432,22 @@ function SettingsView(props) {
         },
         shadowing: {
           prepare: typeof ShadowingPrepare === 'function' ? ShadowingPrepare : null,
+        },
+        drafts: {
+          key: typeof OutDraftKey === 'function' ? OutDraftKey : null,
+          promptId: typeof OutDraftPromptId === 'function' ? OutDraftPromptId : null,
+          hash: typeof OutDraftHash === 'function' ? OutDraftHash : null,
+          read: typeof OutDraftRead === 'function' ? OutDraftRead : null,
+          write: typeof OutDraftWrite === 'function' ? OutDraftWrite : null,
+          clear: typeof OutDraftClear === 'function' ? OutDraftClear : null,
+          slotKey: typeof OutDraftSlotKey === 'function' ? OutDraftSlotKey : null,
+          slotWrite: typeof OutDraftSlotWrite === 'function' ? OutDraftSlotWrite : null,
+          slotRead: typeof OutDraftSlotRead === 'function' ? OutDraftSlotRead : null,
+          resumeLatest: typeof OutDraftResumeLatest === 'function' ? OutDraftResumeLatest : null,
+        },
+        dailyFlow: {
+          build: typeof DailyFlowBuild === 'function' ? DailyFlowBuild : null,
+          cta: typeof DailyFlowCta === 'function' ? DailyFlowCta : null,
         },
       };
     }

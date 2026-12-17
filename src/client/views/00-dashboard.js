@@ -165,6 +165,65 @@ CSS_CHUNKS.push(`
 .ec-dash-todo-title { font-size: 13.5px; font-weight: 660; color: var(--ec-text); }
 .ec-dash-todo-meta { margin-top: 2px; font-size: 11.5px; line-height: 1.5; color: var(--ec-text-2); }
 
+/* --- daily 4-step flow --- */
+.ec-dash-flow { display: grid; gap: 8px; min-width: 0; }
+.ec-dash-flow-step {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 12px; padding: 10px 12px; border-radius: var(--ec-radius-sm);
+  border: 1px solid var(--ec-border);
+  background: color-mix(in srgb, var(--ec-surface-2) 55%, transparent);
+  transition: border-color .14s ease, background .14s ease, box-shadow .14s ease;
+}
+.ec-dash-flow-step:hover { border-color: color-mix(in srgb, var(--ec-brand) 38%, var(--ec-border)); }
+.ec-dash-flow-step[data-done="true"] {
+  background: color-mix(in srgb, var(--ec-ok) 7%, var(--ec-surface));
+  border-color: color-mix(in srgb, var(--ec-ok) 26%, var(--ec-border));
+}
+.ec-dash-flow-step[data-current="true"] {
+  border-color: color-mix(in srgb, var(--ec-brand) 42%, var(--ec-border));
+  background: color-mix(in srgb, var(--ec-brand) 8%, var(--ec-surface));
+  box-shadow: var(--ec-shadow-sm);
+}
+.ec-dash-flow-no {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 9px;
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface-2); color: var(--ec-text-2);
+  font-size: 14px; font-weight: 700; line-height: 1;
+}
+.ec-dash-flow-step[data-current="true"] .ec-dash-flow-no {
+  border-color: color-mix(in srgb, var(--ec-brand) 40%, var(--ec-border));
+  background: color-mix(in srgb, var(--ec-brand) 13%, transparent);
+  color: var(--ec-brand);
+}
+.ec-dash-flow-step[data-done="true"] .ec-dash-flow-no {
+  border-color: color-mix(in srgb, var(--ec-ok) 34%, var(--ec-border));
+  background: color-mix(in srgb, var(--ec-ok) 14%, transparent);
+  color: var(--ec-ok);
+}
+.ec-dash-flow-main { min-width: 0; }
+.ec-dash-flow-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ec-dash-flow-title { font-size: 13.5px; font-weight: 660; color: var(--ec-text); }
+.ec-dash-flow-desc { margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--ec-text-2); }
+.ec-dash-flow-meta { margin-top: 2px; font-size: 11.5px; line-height: 1.5; color: var(--ec-text-3); }
+.ec-dash-flow-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ec-dash-flow-link {
+  border: 0; background: transparent; padding: 2px 4px; cursor: pointer;
+  color: var(--ec-brand); font: inherit; font-size: 11.5px; text-decoration: underline dotted;
+}
+.ec-dash-flow-link:focus-visible { outline: 2px solid var(--ec-brand); outline-offset: 2px; border-radius: 4px; }
+.ec-dash-flow-done {
+  display: flex; align-items: center; gap: 7px;
+  padding: 9px 12px; border-radius: var(--ec-radius-sm);
+  border: 1px solid color-mix(in srgb, var(--ec-ok) 30%, var(--ec-border));
+  background: color-mix(in srgb, var(--ec-ok) 8%, var(--ec-surface));
+  color: var(--ec-ok); font-size: 12.5px; font-weight: 600;
+}
+@media (max-width: 720px) {
+  .ec-dash-flow-step { grid-template-columns: auto minmax(0, 1fr); }
+  .ec-dash-flow-actions { grid-column: 1 / -1; justify-content: flex-start; padding-left: 42px; }
+}
+
 /* --- two-track progress (review track + new-word track + minutes) --- */
 .ec-dash-tracks {
   display: grid; gap: 10px; align-content: start;
@@ -781,61 +840,19 @@ function DashboardView(props) {
     ? activityRequest.data.items
     : [];
 
-  // ---- today's tasks (first screen focus) --------------------------------
-  // The three daily tracks the App already aggregates: vocabulary (review +
-  // new words), close reading, and output practice (writing / translation /
-  // speaking). Every figure comes from a payload that is already loaded
-  // (/bootstrap + the recent-activity request) — no extra round trip.
-  const outputSummary = (props.bootstrap && props.bootstrap.outputSummary) || {};
-  const outputTotal = (Number(outputSummary.writing) || 0)
-    + (Number(outputSummary.translation) || 0)
-    + (Number(outputSummary.speaking) || 0);
-  const outputToday = Boolean(outputSummary.lastAt)
-    && String(outputSummary.lastAt).slice(0, 10) === String(today);
-  const gapNew = Math.min(Math.max(0, dailyNewWords - todayNewWords), newAvailable);
-  const vocabDone = todayReviews >= dailyReviewLimit && todayNewWords >= dailyNewWords;
-  const readingDone = todayMinutes >= dailyMinutes;
-  const focusTasks = [
-    {
-      key: 'vocab',
-      icon: 'book',
-      title: L('背词', 'Vocabulary'),
-      meta: L(
-        `待复习 ${dueNow} · 新词 ${todayNewWords}/${dailyNewWords} · 推荐词还剩 ${gapNew}`,
-        `${dueNow} due · ${todayNewWords}/${dailyNewWords} new words · ${gapNew} suggested left`,
-      ),
-      done: vocabDone,
-      action: dueNow > 0
-        ? L(`去复习 · ${dueNow}`, `Review · ${dueNow}`)
-        : L('背新词', 'Learn words'),
-      primary: true,
-      onClick: dueNow > 0 ? startReview : startNew,
-    },
-    {
-      key: 'reading',
-      icon: 'reading',
-      title: L('精读', 'Close reading'),
-      meta: L(
-        `今天 ${todayMinutes}/${dailyMinutes} 分钟 · 真题 ${Number(realSummary.readingSections) || 0} 篇`,
-        `${todayMinutes}/${dailyMinutes} min today · ${Number(realSummary.readingSections) || 0} sections`,
-      ),
-      done: readingDone,
-      action: L('每日精读', 'Daily reading'),
-      onClick: function openReading() { go('reading'); },
-    },
-    {
-      key: 'output',
-      icon: 'pen',
-      title: L('输出', 'Output'),
-      meta: outputToday
-        ? L(`今天已批改一次 · 累计 ${outputTotal} 次`, `One graded today · ${outputTotal} total`)
-        : L(`写作 / 翻译 / 口语待练 · 累计 ${outputTotal} 次`, `Writing / translation / speaking pending · ${outputTotal} total`),
-      done: outputToday,
-      action: L('去写作', 'Writing'),
-      onClick: function openWriting() { go('writing'); },
-    },
-  ];
-  const focusLeft = focusTasks.filter(function notDone(task) { return !task.done; }).length;
+  // ---- today's 4-step flow (first screen focus) -------------------------
+  // Vocabulary → core input (reading on odd days / listening on even days) →
+  // active output (rotates by track + day) → wrap-up (shadowing / mistakes).
+  // Today's per-skill counters come from the /data/export snapshot the shell
+  // passes down; without it we fall back to /bootstrap realPractice counts.
+  const dailyFlow = DailyFlowBuild({
+    profile,
+    stats,
+    today,
+    snapshot: props.daySnapshot,
+    realPractice: props.bootstrap && props.bootstrap.realPractice,
+    outputSummary: props.bootstrap && props.bootstrap.outputSummary,
+  });
 
   // Kept as a single node so the CET-6-only dashboard keeps exactly the same
   // hero markup as before; the badge wrapper only appears on a non-default track.
@@ -940,42 +957,59 @@ function DashboardView(props) {
     // now grouped with the tasks they belong to.
     h(Card, {
       className: 'ec-dash-focus-card',
-      title: L('今日待办', "Today's tasks"),
-      subtitle: focusLeft === 0
-        ? L('三件事都完成了，保持节奏就好。', 'All three done — just keep the rhythm.')
+      title: L('今日学习顺序', "Today's study order"),
+      subtitle: dailyFlow.allDone
+        ? L('4 步全部完成，保持这个节奏。', 'All four steps done — keep the rhythm.')
         : L(
-          `还剩 ${focusLeft} 项 · 复习 ${todayReviews}/${dailyReviewLimit} · 新词 ${todayNewWords}/${dailyNewWords}`,
-          `${focusLeft} left · ${todayReviews}/${dailyReviewLimit} reviews · ${todayNewWords}/${dailyNewWords} new words`,
+          `${dailyFlow.odd ? '单日' : '双日'}排班 · 下一步：${dailyFlow.firstOpen ? dailyFlow.firstOpen.titleZh : ''}`,
+          `${dailyFlow.odd ? 'Odd' : 'Even'} day · next: ${dailyFlow.firstOpen ? dailyFlow.firstOpen.titleEn : ''}`,
         ),
-      right: h(Pill, { tone: focusLeft === 0 ? 'ok' : 'brand' },
-        focusLeft === 0
-          ? L('今日完成', 'All done')
-          : L(`${focusTasks.length - focusLeft} / ${focusTasks.length} 项`, `${focusTasks.length - focusLeft} / ${focusTasks.length} done`)),
+      right: h(Pill, { tone: dailyFlow.allDone ? 'ok' : 'brand' },
+        L(`已完成 ${dailyFlow.doneCount} / 4`, `${dailyFlow.doneCount} / 4 done`)),
     },
       h('div', { className: 'ec-dash-focus' },
-        h('div', { className: 'ec-dash-todos' }, focusTasks.map(function renderFocusTask(task) {
+        h('div', { className: 'ec-dash-flow' }, dailyFlow.steps.map(function renderFlowStep(step) {
+          const current = !step.done && dailyFlow.firstOpen && dailyFlow.firstOpen.key === step.key;
           return h('div', {
-            key: task.key,
-            className: 'ec-dash-todo',
-            'data-done': task.done ? 'true' : 'false',
+            key: step.key,
+            className: 'ec-dash-flow-step',
+            'data-done': step.done ? 'true' : 'false',
+            'data-current': current ? 'true' : 'false',
           },
-            h('span', { className: 'ec-dash-todo-ico' }, h(Icon, { name: task.icon, size: 15 })),
-            h('div', { className: 'ec-dash-todo-main' },
-              h('div', { className: 'ec-dash-todo-head' },
-                h('span', { className: 'ec-dash-todo-title' }, task.title),
-                task.done
-                  ? h(Icon, { name: 'check', size: 13, style: { color: 'var(--ec-ok)' } })
-                  : null,
+            h('span', { className: 'ec-dash-flow-no' },
+              step.done ? h(Icon, { name: 'check', size: 13 }) : step.badge),
+            h('div', { className: 'ec-dash-flow-main' },
+              h('div', { className: 'ec-dash-flow-head' },
+                h('span', { className: 'ec-dash-flow-title' }, L(step.titleZh, step.titleEn)),
+                step.done
+                  ? h(Pill, { tone: 'ok' }, L('已完成', 'Done'))
+                  : current ? h(Pill, { tone: 'brand' }, L('当前', 'Now')) : null,
               ),
-              h('div', { className: 'ec-dash-todo-meta' }, task.meta),
+              h('div', { className: 'ec-dash-flow-desc' }, L(step.descZh, step.descEn)),
+              h('div', { className: 'ec-dash-flow-meta' }, L(step.metaZh, step.metaEn)),
             ),
-            h(Btn, {
-              size: 'sm',
-              variant: task.done ? 'ghost' : task.primary ? 'primary' : 'outline',
-              onClick: task.onClick,
-            }, task.action),
+            h('div', { className: 'ec-dash-flow-actions' },
+              h(Btn, {
+                size: 'sm',
+                variant: step.done ? 'ghost' : current ? 'primary' : 'outline',
+                onClick: function openStep() { go(step.tab); },
+              }, step.done ? L('去看看', 'Open') : current ? L('开始这一步', 'Start') : L('去完成', 'Go')),
+              step.secondary
+                ? h('button', {
+                  type: 'button',
+                  className: 'ec-dash-flow-link',
+                  onClick: function openMistakes() { go(step.secondary.tab); },
+                }, L(step.secondary.zh, step.secondary.en))
+                : null,
+            ),
           );
-        })),
+        }),
+          dailyFlow.allDone
+            ? h('div', { className: 'ec-dash-flow-done' },
+              h(Icon, { name: 'check', size: 14 }),
+              L('今日 4 步已全部完成 🎉', 'All four steps done today 🎉'))
+            : null,
+        ),
         h('div', { className: 'ec-dash-tracks' },
           h('div', { className: 'ec-dash-tracks-head' },
             h(Icon, { name: 'chart', size: 13 }),

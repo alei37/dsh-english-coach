@@ -7,19 +7,50 @@
 function WritingView(props) {
   const profile = props.profile || {};
   const defaultMode = OutTrackMode(profile);
-  const [mode, setMode] = React.useState(defaultMode);
-  const [taskType, setTaskType] = React.useState(defaultMode === 'ielts' ? 'task2' : 'essay');
-  const [bankId, setBankId] = React.useState('');
-  const [prompt, setPrompt] = React.useState('');
-  const [promptCn, setPromptCn] = React.useState('');
+  // 刷新 / 切 Tab 回来：跨轨道取「最新一次草稿」的槽位（档案默认六级、上次在雅思里写
+  // 也能接着写），先按它定 mode/taskType 与题目字段，正文与剩余计时再交给 useOutDraft。
+  // 槽位里的草稿已被清空或交卷 drop 掉时，OutDraftResumeLatest 返回 null。
+  const resumeLatest = React.useState(() => OutDraftResumeLatest('writing', ['ielts', 'cet6']))[0];
+  const resumeSlot = (resumeLatest && resumeLatest.slot) || {};
+  const resumeMode = (resumeLatest && resumeLatest.mode) || defaultMode;
+  const initialTask = resumeMode === 'ielts'
+    ? (resumeSlot.taskType === 'task1' ? 'task1' : 'task2')
+    : 'essay';
+  const [mode, setMode] = React.useState(resumeMode);
+  const [taskType, setTaskType] = React.useState(initialTask);
+  const [bankId, setBankId] = React.useState(resumeSlot.bankId || '');
+  const [prompt, setPrompt] = React.useState(resumeSlot.prompt || '');
+  const [promptCn, setPromptCn] = React.useState(resumeSlot.promptCn || '');
   const [essay, setEssay] = React.useState('');
-  const [minutes, setMinutes] = React.useState(defaultMode === 'ielts' ? 40 : 30);
+  const [minutes, setMinutes] = React.useState(initialTask === 'task1' ? 20 : initialTask === 'task2' ? 40 : 30);
   const [busy, setBusy] = React.useState(false);
   const [attempt, setAttempt] = React.useState(null);
   const [historyKey, setHistoryKey] = React.useState(0);
   const timer = useTimer(minutes * 60);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=writing'), []);
   const outFocus = useOutReviewFocus(attempt);
+
+  /** 恢复草稿：回填正文，并把剩余时间扣掉离开期间走过的秒数（保持暂停）。 */
+  function restoreDraft(saved) {
+    const text = String((saved && saved.text) || '');
+    if (text === '') return;
+    const savedAt = Number(saved && saved.savedAt) || Date.now();
+    const elapsed = Math.max(0, (Date.now() - savedAt) / 1000);
+    const remaining = (Number(saved && saved.seconds) || 0) - elapsed;
+    setEssay(text);
+    timer.reset(Math.max(0, remaining));
+  }
+
+  // 每道题 / 每个评分标准一份草稿：换题各存各的，不会互相覆盖。
+  const draft = useOutDraft({
+    kind: 'writing',
+    mode,
+    promptId: bankId || OutDraftPromptId('', prompt),
+    text: essay,
+    seconds: timer.seconds,
+    onRestore: restoreDraft,
+    slot: { prompt, promptCn, bankId, taskType },
+  });
 
   const words = OutWordCount(essay);
   const minWords = mode === 'ielts' ? (taskType === 'task1' ? 150 : 250) : 150;
@@ -88,6 +119,7 @@ function WritingView(props) {
       .then((data) => {
         setAttempt(data && data.attempt ? data.attempt : null);
         setHistoryKey((value) => value + 1);
+        draft.drop();
         toast(L('批改完成', 'Graded'), 'ok');
       })
       .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
@@ -156,6 +188,12 @@ function WritingView(props) {
           placeholder: mode === 'ielts'
             ? L('在这里写你的 IELTS 作文（英文）。交卷后 AI 按官方四维评分并逐句批改。', 'Write your IELTS essay here. The AI scores it on the four official criteria and fixes it sentence by sentence.')
             : L('在这里写你的六级作文（英文）。交卷后 AI 按 15 分制批改并给出升格表达。', 'Write your CET-6 essay here. The AI grades it on the 15-point scale and suggests upgrades.'),
+        }),
+        h(OutputDraftNote, {
+          savedAt: draft.savedAt,
+          restored: draft.restored,
+          seconds: timer.seconds,
+          onClear: draft.drop,
         }),
         h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap' } },
           h(Btn, { variant: 'primary', icon: 'sparkles', disabled: busy, onClick: submit }, busy ? L('批改中…', 'Grading…') : L('交卷批改', 'Submit for grading')),

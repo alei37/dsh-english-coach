@@ -4,18 +4,44 @@
 // comparison against the reference translation when the prompt bank has one.
 
 function TranslationView(props) {
-  const [bankId, setBankId] = React.useState('');
-  const [sourceCn, setSourceCn] = React.useState('');
-  const [referenceEn, setReferenceEn] = React.useState('');
+  // 刷新 / 切 Tab 回来：先用「上次槽位」还原中文原文与参考译文，草稿正文由
+  // useOutDraft 按同一把 key（sourceCn 的 hash）取回。
+  const resume = React.useState(() => OutDraftResume('translation', 'cet6'))[0];
+  const resumeSlot = (resume && resume.slot) || {};
+  const [bankId, setBankId] = React.useState(resumeSlot.bankId || '');
+  const [sourceCn, setSourceCn] = React.useState(resumeSlot.sourceCn || '');
+  const [referenceEn, setReferenceEn] = React.useState(resumeSlot.referenceEn || '');
   const [candidate, setCandidate] = React.useState('');
   const [minutes, setMinutes] = React.useState(30);
   const [busy, setBusy] = React.useState(false);
   const [attempt, setAttempt] = React.useState(null);
   const [historyKey, setHistoryKey] = React.useState(0);
-  const [showReference, setShowReference] = React.useState(false);
+  const [showReference, setShowReference] = React.useState(Boolean(resumeSlot.referenceEn));
   const timer = useTimer(30 * 60);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=translation'), []);
   const outFocus = useOutReviewFocus(attempt);
+
+  /** 恢复草稿：只回填译文与剩余时间；中文原文/参考译文由「上次槽位」在初始化时还原。 */
+  function restoreDraft(saved) {
+    const text = String((saved && saved.text) || '');
+    if (text === '') return;
+    const savedAt = Number(saved && saved.savedAt) || Date.now();
+    const elapsed = Math.max(0, (Date.now() - savedAt) / 1000);
+    const remaining = (Number(saved && saved.seconds) || 0) - elapsed;
+    setCandidate(text);
+    timer.reset(Math.max(0, remaining));
+  }
+
+  // 每段中文原文一份草稿：换段落不会覆盖另一段未交卷的译文。
+  const draft = useOutDraft({
+    kind: 'translation',
+    mode: 'cet6',
+    promptId: OutDraftPromptId('', sourceCn),
+    text: candidate,
+    seconds: timer.seconds,
+    onRestore: restoreDraft,
+    slot: { sourceCn, referenceEn, bankId },
+  });
 
   const words = OutWordCount(candidate);
   const sourceWords = String(sourceCn || '').replace(/\s+/g, '').length;
@@ -60,6 +86,7 @@ function TranslationView(props) {
       .then((data) => {
         setAttempt(data && data.attempt ? data.attempt : null);
         setHistoryKey((value) => value + 1);
+        draft.drop();
         toast(L('批改完成', 'Graded'), 'ok');
       })
       .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
@@ -116,6 +143,12 @@ function TranslationView(props) {
           rows: 10,
           spellCheck: true,
           placeholder: L('在这里写你的英文译文。交卷后 AI 逐句批改并给出更好表达。', 'Write your English translation here.'),
+        }),
+        h(OutputDraftNote, {
+          savedAt: draft.savedAt,
+          restored: draft.restored,
+          seconds: timer.seconds,
+          onClear: draft.drop,
         }),
         h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap' } },
           h(Btn, { variant: 'primary', icon: 'sparkles', disabled: busy, onClick: submit }, busy ? L('批改中…', 'Grading…') : L('交卷批改', 'Submit for grading')),

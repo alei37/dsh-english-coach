@@ -397,7 +397,28 @@ function buildMockProps(locale) {
             ],
           };
         }
-        if (path.indexOf('/output/history') === 0) return { kind: '', total: 0, items: [] };
+        if (path.indexOf('/output/history') === 0) {
+          // Seeded histories so the stats diagnosis board has real buckets.
+          const kindMatch = /kind=([a-z]+)/.exec(path);
+          const kind = kindMatch ? kindMatch[1] : '';
+          const at = '2026-12-16T10:00:00.000Z';
+          const histories = {
+            writing: [
+              { id: 'w-ielts-1', at, kind: 'writing', mode: 'ielts', title: 'Task 2', scores: { scale: 'ielts', total: 6.0, criteria: { TR: 6, CC: 6.5, LR: 5.5, GRA: 6 } } },
+              { id: 'w-ielts-2', at, kind: 'writing', mode: 'ielts', title: 'Task 2', scores: { scale: 'ielts', total: 6.5, criteria: { TR: 6.5, CC: 7, LR: 6, GRA: 6.5 } } },
+              { id: 'w-cet-1', at, kind: 'writing', mode: 'cet6', title: 'CET-6 essay', scores: { scale: 'cet6', total: 11, criteria: { content: 11, organization: 10.5, language: 11.5 } } },
+            ],
+            speaking: [
+              { id: 's-ielts-1', at, kind: 'speaking', mode: 'ielts', part: 'part2', title: 'Part 2', scores: { scale: 'ielts', total: 6.0, criteria: { FC: 6, LR: 6, GRA: 5.5, P: 6.5 } } },
+              { id: 's-cet-1', at, kind: 'speaking', mode: 'cet6', title: 'CET-6 speaking', scores: { scale: 'cet6', total: 10, criteria: { fluency: 10, pronunciation: 9.5, vocabulary: 10, grammar: 10.5 } } },
+            ],
+            translation: [
+              { id: 't-cet-1', at, kind: 'translation', mode: 'cet6', title: 'CET-6 translation', scores: { scale: 'cet6', total: 10.5, criteria: {} } },
+            ],
+          };
+          const items = kind ? (histories[kind] || []) : [].concat(histories.writing, histories.speaking, histories.translation);
+          return { kind, total: items.length, items };
+        }
         return null;
       },
       post: async () => null,
@@ -421,6 +442,12 @@ function buildMockProps(locale) {
     appearance: 'system',
     effectiveAppearance: 'light',
     onAppearanceChange() {},
+    daySnapshot: {
+      date: '2026-11-16',
+      day: { listening: 2, reading: 1, writing: 1, translation: 0, speaking: 0, shadowing: 4, intensiveRead: 0 },
+      mistakesOpen: 2,
+      mistakesResolvedToday: false,
+    },
     reload() {},
     go() {},
     toast() {},
@@ -610,6 +637,14 @@ function main() {
       ['no white-mixed brand gradient', !css.includes('color-mix(in srgb, var(--ec-brand) 82%, #fff)')],
       ['audio color-scheme dark', css.includes('color-scheme: dark')],
     ];
+    themeChecks.push(
+      ['reading split shell', css.includes('.ec-reading-split')],
+      ['reading sticky article', css.includes('.ec-reading-split-article') && css.includes('position: sticky')],
+      ['blank focus highlight', css.includes('ec-reading-real-blank[data-focus=')],
+      ['draft note chip', css.includes('.ec-draft-note')],
+      ['listening shortcut hints', css.includes('.ec-listening-keys') && css.includes('.ec-listening-key')],
+      ['stats diagnosis board', css.includes('.ec-out-diag')],
+    );
     const failedTheme = themeChecks.filter((entry) => !entry[1]).map((entry) => entry[0]);
     if (failedTheme.length) fail(`theme contract missing: ${failedTheme.join(' / ')}`);
     else pass(`theme palettes: ${themeChecks.length} contract checks`);
@@ -727,6 +762,128 @@ function main() {
     }
   }
 
+  // --- autosave draft helpers (localStorage contract, no DOM needed) -------
+  const drafts = internals.drafts;
+  if (!drafts || typeof drafts.key !== 'function' || typeof drafts.write !== 'function') {
+    fail('draft helpers not exposed by build (rebuild with current build-client.mjs)');
+  } else {
+    try {
+      const key = drafts.key({ kind: 'writing', mode: 'ielts', promptId: 'p1' });
+      if (key !== 'draft:writing:ielts:p1') fail(`draft key format is wrong: ${key}`);
+      else pass('draft key format');
+      const withPart = drafts.key({ kind: 'speaking', mode: 'ielts', part: 'part2', promptId: 's9' });
+      if (withPart !== 'draft:speaking:ielts:part2:s9') fail(`draft part key format is wrong: ${withPart}`);
+      else pass('draft key includes part');
+      const custom = drafts.promptId('', '  same prompt  ');
+      const customAgain = drafts.promptId('', 'same prompt');
+      if (!/^custom:[a-z0-9]+$/.test(String(custom))) fail(`custom prompt id malformed: ${String(custom)}`);
+      else if (custom !== customAgain) fail('custom prompt hash is not stable after trim');
+      else pass('draft custom prompt id stable');
+      if (drafts.write(key, { text: '   ', seconds: 10 }) !== false) fail('empty draft should be a no-op');
+      else pass('empty draft not written');
+      if (drafts.write(key, { text: 'hello draft', seconds: 42 }) !== true) fail('draft write failed');
+      const read = drafts.read(key);
+      if (!read || read.text !== 'hello draft' || read.seconds !== 42) fail(`draft roundtrip failed: ${JSON.stringify(read)}`);
+      else pass('draft write/read roundtrip');
+      drafts.clear(key);
+      if (drafts.read(key) !== null) fail('draft clear did not remove the record');
+      else pass('draft clear removes record');
+
+      // A stale "last slot" pointer must not resurrect a cleared draft.
+      const slot = { promptId: 'p1', prompt: 'Q', bankId: 'b1', taskType: 'task2' };
+      if (drafts.slotWrite('writing', 'ielts', slot) !== true) fail('draft slot write failed');
+      else if (drafts.slotRead('writing', 'ielts').promptId !== 'p1') fail('draft slot read failed');
+      else pass('draft slot roundtrip');
+      if (drafts.resumeLatest('writing', ['ielts']) !== null) fail('resume must not restore a cleared draft');
+      else pass('resume ignores cleared draft');
+      drafts.write('draft:writing:ielts:p1', { text: 'resume me', seconds: 30 });
+      const resumed = drafts.resumeLatest('writing', ['ielts', 'cet6']);
+      if (!resumed || resumed.mode !== 'ielts' || !resumed.draft || resumed.draft.text !== 'resume me') fail('resumeLatest did not find the newest draft');
+      else pass('resumeLatest finds draft across modes');
+      drafts.clear('draft:writing:ielts:p1');
+      drafts.slotWrite('writing', 'ielts', slot);
+      if (drafts.resumeLatest('writing', ['ielts']) !== null) fail('resume still returned after clearing');
+      else pass('resume cleared after drop');
+    } catch (error) {
+      fail(`draft helper checks threw: ${error && error.message}`);
+    }
+  }
+
+  // --- daily 4-step flow (date parity + track rotation + completion) ------
+  const dailyFlow = internals.dailyFlow;
+  if (!dailyFlow || typeof dailyFlow.build !== 'function' || typeof dailyFlow.cta !== 'function') {
+    fail('daily flow helpers not exposed by build (rebuild with current build-client.mjs)');
+  } else {
+    try {
+      const build = (date, track, extra) => dailyFlow.build(Object.assign({
+        profile: { examTrack: track, dailyNewWords: 20, dailyReviewLimit: 200 },
+        today: date,
+        stats: { dueNow: 5, today: { newWords: 0, reviews: 0, minutes: 0 } },
+        realPractice: {},
+        outputSummary: {},
+        snapshot: null,
+      }, extra || {}));
+      const pick = (plan, key) => (plan.steps || []).find((step) => step.key === key) || {};
+
+      const oddCet6 = build('2026-12-17', 'cet6');
+      const evenCet6 = build('2026-12-18', 'cet6');
+      if (oddCet6.steps.length !== 4) fail(`daily flow should have 4 steps, got ${oddCet6.steps.length}`);
+      else pass('daily flow: 4 steps');
+      if (pick(oddCet6, 'input').tab !== 'reading') fail('odd day input step should be reading');
+      else pass('daily flow: odd day → reading');
+      if (pick(evenCet6, 'input').tab !== 'listening') fail('even day input step should be listening');
+      else pass('daily flow: even day → listening');
+      if (pick(oddCet6, 'output').tab !== 'translation') fail('cet6 odd day output should be translation');
+      else pass('daily flow: cet6 odd → translation');
+      if (pick(evenCet6, 'output').tab !== 'writing') fail('cet6 even day output should be writing');
+      else pass('daily flow: cet6 even → writing');
+      const oddIelts = build('2026-12-17', 'ielts');
+      const evenIelts = build('2026-12-18', 'ielts');
+      if (pick(oddIelts, 'output').tab !== 'writing' || pick(evenIelts, 'output').tab !== 'speaking') fail('ielts output rotation is wrong');
+      else pass('daily flow: ielts rotation writing/speaking');
+      const bothA = pick(build('2026-12-18', 'both'), 'output').tab;
+      const bothB = pick(build('2026-12-19', 'both'), 'output').tab;
+      const bothC = pick(build('2026-12-20', 'both'), 'output').tab;
+      if (bothA !== 'writing' || bothB !== 'translation' || bothC !== 'speaking') fail(`both rotation is wrong: ${bothA}/${bothB}/${bothC}`);
+      else pass('daily flow: both rotates by day % 3');
+
+      const done = build('2026-12-17', 'cet6', {
+        stats: { dueNow: 0, today: { newWords: 10, reviews: 0, minutes: 5 } },
+        snapshot: { date: '2026-12-17', day: { reading: 1, shadowing: 5 }, mistakesOpen: 0, mistakesResolvedToday: false },
+        outputSummary: { lastAt: '2026-12-17T08:00:00.000Z', writing: 1, translation: 0, speaking: 0 },
+      });
+      if (done.doneCount !== 4 || done.allDone !== true) fail(`all-done plan is wrong: ${done.doneCount}/4`);
+      else pass('daily flow: all four done');
+      const doneCta = dailyFlow.cta(done);
+      if (!doneCta || doneCta.labelZh !== '今日已达标') fail('CTAs should say 今日已达标 when all done');
+      else pass('daily flow CTA: completed label');
+
+      const partial = build('2026-12-17', 'cet6', {
+        stats: { dueNow: 0, today: { newWords: 10, reviews: 0, minutes: 5 } },
+        snapshot: { date: '2026-12-17', day: { writing: 1, shadowing: 0 }, mistakesOpen: 2, mistakesResolvedToday: false },
+      });
+      const outputStep = pick(partial, 'output');
+      if (outputStep.done !== true) fail('any completed output kind should satisfy the output step');
+      else if (!String(outputStep.metaZh).includes('写作')) fail('output step should name the completed kind');
+      else pass('daily flow: any output kind counts');
+      if (pick(partial, 'wrap').secondary && pick(partial, 'wrap').secondary.tab !== 'stats') fail('wrap-up should link to the mistake book');
+      else pass('daily flow: wrap-up links to mistakes');
+      const partialCta = dailyFlow.cta(partial);
+      if (!partialCta || partialCta.tab !== 'reading') fail(`CTA should target reading (first open), got ${partialCta && partialCta.tab}`);
+      else if (!String(partialCta.labelZh).startsWith('②')) fail(`CTA label should start with ②, got ${partialCta.labelZh}`);
+      else pass('daily flow CTA: first open step');
+
+      const mistakeOnly = build('2026-12-17', 'cet6', {
+        stats: { dueNow: 3, today: { newWords: 2, reviews: 1, minutes: 5 } },
+        snapshot: { date: '2026-12-17', day: { shadowing: 1 }, mistakesOpen: 0, mistakesResolvedToday: true },
+      });
+      if (pick(mistakeOnly, 'wrap').done !== true) fail('mistake review today should satisfy the wrap-up step');
+      else pass('daily flow: mistake review counts for wrap-up');
+    } catch (error) {
+      fail(`daily flow checks threw: ${error && error.stack ? error.stack.split('\n')[0] : error}`);
+    }
+  }
+
   // Seed the on-demand payloads so the real-only views render their full
   // (non-loading) branches instead of the entry/loading placeholders.
   const seed = internals.realData && internals.realData.seed;
@@ -756,6 +913,19 @@ function main() {
     } catch (error) {
       fail(`${name} render failed: ${error && error.stack ? error.stack.split('\n').slice(0, 3).join(' | ') : error}`);
     }
+  }
+
+  // --- dashboard 4-step flow renders from the mock snapshot --------------
+  try {
+    const dashTree = render(React.createElement(internals.views.DashboardView, props));
+    const dashClasses = collectClassNames(dashTree, []);
+    const flowSteps = dashClasses.filter((name) => name === 'ec-dash-flow-step').length;
+    if (flowSteps !== 4) fail(`dashboard flow should render 4 steps, got ${flowSteps}`);
+    else pass('dashboard daily flow: 4 steps');
+    if (dashClasses.indexOf('ec-dash-flow') < 0) fail('dashboard flow container missing');
+    else pass('dashboard daily flow: container');
+  } catch (error) {
+    fail(`dashboard daily flow render failed: ${error && error.message}`);
   }
 
   // --- on-demand real-exam data (loaded from disk, not from the bundle) ----

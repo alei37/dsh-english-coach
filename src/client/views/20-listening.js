@@ -69,8 +69,8 @@ CSS_CHUNKS.push(`
 
 CSS_CHUNKS.push(`
 .ec-listening-paper-entry {
-  border: 1px solid color-mix(in srgb, var(--ec-brand, #4e6bff) 20%, transparent);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--ec-brand, #4e6bff) 6%, transparent), transparent 62%);
+  border: 1px solid color-mix(in srgb, var(--ec-brand) 20%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ec-brand) 6%, transparent), transparent 62%);
 }
 .ec-listening-paper-head { position: sticky; top: 0; z-index: 6; }
 .ec-listening-paper-q {
@@ -265,7 +265,7 @@ function ListeningRealAnswerSummary() {
   return h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 6 } },
     L(`答案来源：${verified} 套已校验`, `${verified} papers verified`),
     disputed > 0
-      ? h('span', { style: { color: 'var(--ec-warn, #b7791f)' } },
+      ? h('span', { style: { color: 'var(--ec-warn)' } },
         L(` · ${disputed} 套答案存疑（两份公开答案库不一致，成绩仅作参考）`, ` · ${disputed} papers have disputed answers (score is indicative only)`))
       : null);
 }
@@ -291,6 +291,30 @@ CSS_CHUNKS.push(`
   .ec-listening-shadow-text { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2); font-size: 13.5px; line-height: 1.75; }
   .ec-listening-lookup-results { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
   .ec-listening-daily-done { display: inline-flex; align-items: center; gap: 6px; color: var(--ec-ok); font-size: 12.5px; }
+`);
+
+// 键盘提示条 + ≤720px 窄屏：只使用 --ec-* 主题变量。
+CSS_CHUNKS.push(`
+  .ec-listening-practice-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+  .ec-listening-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
+  .ec-listening-key { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+  .ec-listening-key .ec-kbd { font-size: 10.5px; line-height: 1.5; }
+  .ec-listening-key-label { font-size: 11.5px; color: var(--ec-text-3); }
+  @media (max-width: 720px) {
+    .ec-listening-real-audio { width: 100%; max-width: 100%; }
+    .ec-listening-drill { flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .ec-listening-practice-tools { gap: 6px; }
+    .ec-listening-practice-head { flex-direction: column; align-items: stretch; gap: 8px; }
+    .ec-listening-practice-head > div { width: 100%; min-width: 0; }
+    .ec-listening-practice-head .ec-row { gap: 6px; }
+    .ec-listening-paper-q { margin-top: 10px; padding-top: 8px; }
+    .ec-listening-keys { gap: 4px 8px; margin-top: 6px; }
+    .ec-listening-daily-words { gap: 4px; }
+    .ec-listening-drill,
+    .ec-listening-practice-tools,
+    .ec-listening-keys,
+    .ec-listening-paper-q { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  }
 `);
 
 // ---------------------------------------------------------------------------
@@ -328,8 +352,11 @@ function ListeningView(props) {
   const [real, setReal] = React.useState(null);
   const [realConfirm, setRealConfirm] = React.useState(null);
   const [hideConflicting, setHideConflicting] = React.useState(false);
+  const RATE_STEPS = [0.75, 0.9, 1, 1.25];
   const [drill, setDrill] = React.useState({ rate: 1, a: null, b: null, looping: false });
+  const [practiceRate, setPracticeRate] = React.useState(1);
   const drillAudioRef = React.useRef(null);
+  const practiceAudioRef = React.useRef(null);
   const realClock = useNow(1000, Boolean(real && real.status === 'running'));
 
   React.useEffect(() => {
@@ -467,11 +494,16 @@ function ListeningView(props) {
       el.currentTime = Math.max(0, Math.min(max, (el.currentTime || 0) + delta));
     } catch (error) { /* non-fatal */ }
   };
-  const drillMark = (edge) => {
+  const drillMark = (edge, autoLoop) => {
     const el = drillAudio();
     if (!el) return;
     const time = Math.max(0, Math.round((el.currentTime || 0) * 10) / 10);
-    setDrill((previous) => Object.assign({}, previous, edge === 'a' ? { a: time } : { b: time }));
+    setDrill((previous) => {
+      const next = Object.assign({}, previous, edge === 'a' ? { a: time } : { b: time });
+      // 键盘 `[`/`]` 标记出有效区间时顺手开启循环；按钮保持原有手动开启。
+      if (autoLoop && next.a !== null && next.b !== null && next.b > next.a) next.looping = true;
+      return next;
+    });
   };
   const drillClear = () => setDrill((previous) => Object.assign({}, previous, { a: null, b: null, looping: false }));
   const drillToggleLoop = () => setDrill((previous) => Object.assign({}, previous, { looping: !previous.looping }));
@@ -486,6 +518,125 @@ function ListeningView(props) {
       } catch (error) { /* non-fatal */ }
     }
   };
+
+  // ---- 倍速 / A-B 标记的共用逻辑（按钮、键盘走同一套） -------------------
+  const practiceAudio = () => practiceAudioRef.current;
+  const practiceApplyRate = (rate) => {
+    const value = Math.max(0.5, Math.min(2, Number(rate) || 1));
+    const el = practiceAudio();
+    if (el) {
+      try { el.playbackRate = value; } catch (error) { /* non-fatal */ }
+    }
+    setPracticeRate(value);
+  };
+  const rateOptions = RATE_STEPS.map((rate) => ({
+    value: rate,
+    label: Number(rate) === 1 ? '1.0x' : String(Number(rate)) + 'x',
+  }));
+  /** One step up/down inside RATE_STEPS; unknown values snap to 1x first. */
+  const rateStep = (current, direction) => {
+    const value = Number(current);
+    let index = RATE_STEPS.findIndex((step) => Math.abs(step - value) < 0.001);
+    if (index < 0) index = RATE_STEPS.indexOf(1);
+    const next = Math.max(0, Math.min(RATE_STEPS.length - 1, index + direction));
+    return RATE_STEPS[next];
+  };
+  /** 键盘 `[`/`]`：标记 A/B，并在区间有效时自动开启循环。 */
+  const drillMarkEdge = (edge) => drillMark(edge, true);
+  const listeningKeysHint = (rows) => h('div', { className: 'ec-listening-keys' },
+    rows.map((row, index) => h('span', { key: 'listen-key-' + String(index), className: 'ec-listening-key' },
+      h('kbd', { className: 'ec-kbd' }, row[0]),
+      h('span', { className: 'ec-listening-key-label' }, row[1]),
+    )));
+
+  // ---- keyboard: Space / ← → / , . (练习、复盘)，[ ] / R (仅复盘) ---------
+  // 只在听力页的作答（running）与复盘（result）状态挂 window keydown，
+  // 其它页面/状态不监听，所以不会和词汇页的 Space 翻面冲突。
+  const listeningPage = real
+    ? (real.status === 'running' || real.status === 'doing' ? 'practice' : real.status === 'result' ? 'result' : '')
+    : '';
+  React.useEffect(function bindListeningKeys() {
+    if (!listeningPage) return undefined;
+    function isTypingTarget(target) {
+      if (!target) return false;
+      const tag = String(target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
+      // 原生 <audio>/<video> 自带空格/方向键行为，交给浏览器，避免双重触发。
+      if (tag === 'audio' || tag === 'video') return true;
+      if (target.isContentEditable) return true;
+      if (typeof target.closest === 'function' && target.closest('button, a, [role="tab"], .ec-tabbar')) return true;
+      return false;
+    }
+    function seekAudio(element, delta) {
+      if (!element) return;
+      try {
+        const max = Number.isFinite(element.duration) && element.duration > 0 ? element.duration : Infinity;
+        element.currentTime = Math.max(0, Math.min(max, (element.currentTime || 0) + delta));
+      } catch (error) { /* non-fatal */ }
+    }
+    function togglePlay(element) {
+      if (!element) return;
+      try {
+        if (element.paused) {
+          const playing = element.play();
+          if (playing && typeof playing.catch === 'function') playing.catch(() => {});
+        } else {
+          element.pause();
+        }
+      } catch (error) { /* non-fatal */ }
+    }
+    function onKeyDown(event) {
+      if (event.defaultPrevented) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.repeat) return;
+      // 有弹窗（.ec-overlay）时让位给弹窗自己的键盘处理与 Esc。
+      if (typeof document !== 'undefined' && document.querySelector('.ec-overlay')) return;
+      if (isTypingTarget(event.target)) return;
+      const key = String(event.key || '');
+      const lower = key.toLowerCase();
+      const element = listeningPage === 'practice' ? practiceAudio() : drillAudio();
+      if (key === ' ' || key === 'Space' || key === 'Spacebar') {
+        event.preventDefault();
+        togglePlay(element);
+        return;
+      }
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        event.preventDefault();
+        seekAudio(element, key === 'ArrowLeft' ? -5 : 5);
+        return;
+      }
+      if (key === ',' || key === '.' || key === '<' || key === '>') {
+        event.preventDefault();
+        const direction = key === ',' || key === '<' ? -1 : 1;
+        if (listeningPage === 'practice') {
+          practiceApplyRate(rateStep(practiceRate, direction));
+        } else {
+          const currentRate = element && Number(element.playbackRate) ? Number(element.playbackRate) : drill.rate;
+          drillApplyRate(rateStep(currentRate, direction));
+        }
+        return;
+      }
+      if (listeningPage !== 'result') return;
+      if (key === '[' || key === '{') {
+        event.preventDefault();
+        drillMarkEdge('a');
+        return;
+      }
+      if (key === ']' || key === '}') {
+        event.preventDefault();
+        drillMarkEdge('b');
+        return;
+      }
+      if (lower === 'r') {
+        event.preventDefault();
+        drillClear();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return function unbindListeningKeys() {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [listeningPage, drill, practiceRate]);
 
   const requestRealSubmit = () => {
     const current = real;
@@ -668,7 +819,7 @@ function ListeningView(props) {
     const elapsed = store.startedAt && realClock ? Math.max(0, Math.round((new Date(realClock).getTime() - store.startedAt) / 1000)) : 0;
     return h('div', null,
       h(Card, null,
-        h('div', { className: 'ec-row-between', style: { gap: 10, flexWrap: 'wrap' } },
+        h('div', { className: 'ec-row-between ec-listening-practice-head', style: { gap: 10, flexWrap: 'wrap' } },
           h('div', null,
             h('div', { className: 'ec-h2' }, ListeningRealPaperTitle(paper)),
             h('div', { className: 'ec-small ec-muted' },
@@ -681,10 +832,12 @@ function ListeningView(props) {
           ),
         ),
         h('audio', {
+          ref: practiceAudioRef,
           className: 'ec-listening-real-audio',
           controls: true,
           preload: 'none',
           src: audioUrl,
+          onLoadedMetadata: () => practiceApplyRate(practiceRate),
           onError: () => {
             if (audioSource.id === 'local') {
               toast(L('本地音频未找到，已自动切换在线线路。请先运行 node scripts/build-real-listening.mjs 下载音频。', 'Local audio missing — switched to the online source. Run the build script to download audio.'), 'warn');
@@ -694,6 +847,21 @@ function ListeningView(props) {
             }
           },
         }),
+        h('div', { className: 'ec-listening-practice-tools' },
+          h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('练习倍速', 'Speed')),
+          h(Segmented, {
+            options: rateOptions,
+            value: practiceRate,
+            onChange: (next) => practiceApplyRate(Number(next) || 1),
+            size: 'sm',
+          }),
+          h('span', { className: 'ec-tiny ec-muted' }, L('只改本机播放速度，考场音轨不变。', 'Playback speed only — the exam audio is unchanged.')),
+        ),
+        listeningKeysHint([
+          ['Space', L('播放 / 暂停', 'Play / pause')],
+          ['← →', L('后退 / 前进 5 秒', 'Back / forward 5s')],
+          [', .', L('降低 / 提高倍速', 'Slower / faster')],
+        ]),
         h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 6 } },
           L('已答 ' + answered + '/' + total + ' 题 · 音频加载失败时请切换线路后重进。', answered + '/' + total + ' answered · switch source if audio fails.')),
       ),
@@ -803,7 +971,7 @@ function ListeningView(props) {
       h('div', { className: 'ec-listening-drill' },
         h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('倍速', 'Speed')),
         h(Segmented, {
-          options: [{ value: 0.75, label: '0.75x' }, { value: 0.9, label: '0.9x' }, { value: 1, label: '1.0x' }, { value: 1.25, label: '1.25x' }],
+          options: rateOptions,
           value: drill.rate,
           onChange: (next) => drillApplyRate(Number(next) || 1),
           size: 'sm',
@@ -823,6 +991,13 @@ function ListeningView(props) {
         h('span', { className: 'ec-tiny ec-muted' },
           L('A ', 'A ') + (drill.a === null ? '—' : fmtClock(drill.a)) + L(' · B ', ' · B ') + (drill.b === null ? '—' : fmtClock(drill.b))),
       ),
+      listeningKeysHint([
+        ['Space', L('播放 / 暂停', 'Play / pause')],
+        ['← →', L('后退 / 前进 5 秒', 'Back / forward 5s')],
+        ['[ ]', L('标记 A / B（自动循环）', 'Mark A / B (loops)')],
+        ['R', L('取消区间循环', 'Clear the A-B loop')],
+        [', .', L('降低 / 提高倍速', 'Slower / faster')],
+      ]),
       ),
       Object.keys(sections).sort().map((sectionKey) => {
         const section = sections[sectionKey] || {};

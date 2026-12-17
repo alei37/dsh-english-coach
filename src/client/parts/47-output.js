@@ -351,6 +351,323 @@ function OutputBankSelect(props) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Draft autosave (writing / translation / speaking)
+// ---------------------------------------------------------------------------
+// Closing the tab mid-essay must not cost the learner the text — or the clock.
+// A draft is throwaway view state, so it lives in localStorage next to the other
+// preferences (not on the Host): one slot per kind / mode / part / prompt, so
+// switching prompts never overwrites the unfinished work of another one.
+
+const OUT_DRAFT_VERSION = 1;
+
+/** djb2 over UTF-16 code units: stable across sessions and bundle rebuilds. */
+function OutDraftHash(text) {
+  const value = String(text == null ? '' : text);
+  let hash = 5381;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = ((hash << 5) + hash + value.charCodeAt(index)) >>> 0;
+  }
+  return hash.toString(36);
+}
+
+/** `draft:<kind>:<mode>[:<part>]:<promptId>` — `part` only for kinds that have one. */
+function OutDraftKey(spec) {
+  const source = spec || {};
+  const parts = ['draft', String(source.kind || 'output'), String(source.mode || 'cet6')];
+  if (source.part) parts.push(String(source.part));
+  parts.push(source.promptId ? String(source.promptId) : 'empty');
+  return parts.join(':');
+}
+
+/** Verified bank prompt → its id; pasted prompt → `custom:<hash>`; nothing → `empty`. */
+function OutDraftPromptId(bankId, text) {
+  if (bankId) return String(bankId);
+  const value = String(text == null ? '' : text).trim();
+  if (value === '') return 'empty';
+  return 'custom:' + OutDraftHash(value);
+}
+
+/** `{ text, seconds, savedAt } | null` — rejects foreign or half-written payloads. */
+function OutDraftRead(key) {
+  if (!key) return null;
+  const raw = readLocal(key, null);
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.v !== OUT_DRAFT_VERSION) return null;
+  if (typeof raw.text !== 'string' || raw.text.trim() === '') return null;
+  const seconds = Number(raw.seconds);
+  const savedAt = Number(raw.savedAt);
+  return {
+    text: raw.text,
+    seconds: Number.isFinite(seconds) ? Math.max(0, seconds) : 0,
+    savedAt: Number.isFinite(savedAt) ? savedAt : 0,
+  };
+}
+
+/** Persist a draft; an empty body is a no-op, so a blank editor never stores. */
+function OutDraftWrite(key, data) {
+  if (!key) return false;
+  const source = data || {};
+  const text = typeof source.text === 'string' ? source.text : '';
+  if (text.trim() === '') return false;
+  const seconds = Number(source.seconds);
+  writeLocal(key, {
+    v: OUT_DRAFT_VERSION,
+    text,
+    seconds: Number.isFinite(seconds) ? Math.max(0, seconds) : 0,
+    savedAt: Date.now(),
+  });
+  return true;
+}
+
+function OutDraftClear(key) {
+  if (!key) return;
+  try {
+    window.localStorage.removeItem(STORAGE_PREFIX + key);
+  } catch {
+    // storage can be disabled (private mode); a stale draft is not critical
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 「上次槽位」：记住某个 kind+mode 最后记的是哪道题
+// ---------------------------------------------------------------------------
+// 刷新 / 切 Tab 回来时，题目输入框、题库选择都是空 state，promptId 会退化成
+// `empty`，草稿就按原 key 找不到了。这里把「上次是哪道题」单独存一份：初始化
+// 时先把题目配置还原回去，useOutDraft 才能按同一把 key 命中草稿。
+
+const OUT_DRAFT_SLOT_FIELDS = ['promptId', 'prompt', 'promptCn', 'bankId', 'taskType', 'sourceCn', 'referenceEn', 'part'];
+
+function OutDraftSlotKey(kind, mode) {
+  return 'draft:last:' + String(kind || 'output') + ':' + String(mode || 'cet6');
+}
+
+/** 只落白名单字段，空串一律丢掉（写作没有 part，也就不会往 key 里塞空段）。 */
+function OutDraftSlotWrite(kind, mode, slot) {
+  const source = slot || null;
+  if (!source) return false;
+  const record = { v: OUT_DRAFT_VERSION };
+  for (const field of OUT_DRAFT_SLOT_FIELDS) {
+    const value = source[field];
+    if (typeof value !== 'string' || value === '') continue;
+    record[field] = value;
+  }
+  if (!record.promptId) return false;
+  writeLocal(OutDraftSlotKey(kind, mode), record);
+  return true;
+}
+
+function OutDraftSlotRead(kind, mode) {
+  const raw = readLocal(OutDraftSlotKey(kind, mode), null);
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.v !== OUT_DRAFT_VERSION) return null;
+  const slot = {};
+  for (const field of OUT_DRAFT_SLOT_FIELDS) {
+    if (typeof raw[field] === 'string' && raw[field] !== '') slot[field] = raw[field];
+  }
+  if (!slot.promptId) return null;
+  return slot;
+}
+
+/**
+ * 只有「上次槽位」的草稿确实还在盘上才返回 `{ slot, draft }`。
+ * 草稿被「清空草稿」或交卷 drop 掉之后 OutDraftRead 读不到 → 返回 null，
+ * 绝不空手把题目配置恢复出来。
+ */
+function OutDraftResume(kind, mode) {
+  const slot = OutDraftSlotRead(kind, mode);
+  if (!slot || !slot.promptId) return null;
+  const draft = OutDraftRead(OutDraftKey({ kind, mode, part: slot.part, promptId: slot.promptId }));
+  if (!draft) return null;
+  return { slot, draft };
+}
+
+/**
+ * 跨轨道取「最新一次草稿」：档案默认六级、上次却是在雅思里写，刷新也要能接着写。
+ * 逐 mode 走一遍 OutDraftResume（草稿已清/已交卷的槽位天然返回 null），只在这些
+ * 命中的槽位里按 `draft.savedAt` 选最新的一个；`modes` 的顺序只用来打破平手。
+ * 口语的 part 存在槽位里，随 slot 一起回来（同一 kind+mode 只保留最后一次槽位）。
+ */
+function OutDraftResumeLatest(kind, modes) {
+  const list = Array.isArray(modes) && modes.length > 0 ? modes : ['cet6', 'ielts'];
+  let best = null;
+  let bestSavedAt = -1;
+  for (const mode of list) {
+    const fixedMode = String(mode || 'cet6');
+    const resume = OutDraftResume(kind, fixedMode);
+    if (!resume) continue;
+    const savedAt = Number(resume.draft.savedAt) || 0;
+    if (best && savedAt <= bestSavedAt) continue;
+    best = { mode: fixedMode, slot: resume.slot, draft: resume.draft };
+    bestSavedAt = savedAt;
+  }
+  if (!best) return null;
+  if (best.slot.part) best.part = best.slot.part;
+  return best;
+}
+
+/**
+ * Autosave one draft slot, and restore it once per prompt.
+ *
+ * - A changed `key` ({ kind, mode, part, promptId }) is a different slot: the
+ *   current editor content is adopted as that slot's baseline instead of being
+ *   copied into it, so switching prompts never duplicates a draft.
+ * - A restore only happens while the editor is still empty, and never starts the
+ *   timer: the learner resumes paused, with the elapsed wall-clock already
+ *   subtracted from the saved remaining time.
+ * - Edits are debounced 500ms; `visibilitychange` / `pagehide` flush at once so
+ *   closing the tab keeps the last keystrokes.
+ * - Every successful write also records the「last slot」so a reload can rebuild
+ *   the prompt config (see OutDraftResume) before restoring the text.
+ * - `drop()` forgets the slot — the views call it after a graded submit.
+ */
+function useOutDraft(options) {
+  const config = options || {};
+  const key = OutDraftKey(config);
+  const kind = String(config.kind || 'output');
+  const mode = String(config.mode || 'cet6');
+  const text = typeof config.text === 'string' ? config.text : '';
+  const seconds = Number(config.seconds) || 0;
+
+  const keyRef = React.useRef(key);
+  const kindRef = React.useRef(kind);
+  const modeRef = React.useRef(mode);
+  const slotRef = React.useRef(null);
+  const textRef = React.useRef(text);
+  const secondsRef = React.useRef(seconds);
+  const restoreRef = React.useRef(config.onRestore);
+  const savedTextRef = React.useRef('');
+  const timerRef = React.useRef(null);
+  const [savedAt, setSavedAt] = React.useState(null);
+  const [restored, setRestored] = React.useState(null);
+
+  keyRef.current = key;
+  kindRef.current = kind;
+  modeRef.current = mode;
+  // promptId / part 一律以本 hook 算 key 时用的值为准，调用方只补题目字段
+  slotRef.current = Object.assign({}, config.slot || {}, {
+    promptId: config.promptId ? String(config.promptId) : 'empty',
+    part: config.part ? String(config.part) : '',
+  });
+  textRef.current = text;
+  secondsRef.current = seconds;
+  restoreRef.current = config.onRestore;
+
+  /** Write the latest text + remaining time right now. */
+  const flush = React.useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const currentKey = keyRef.current;
+    const currentText = textRef.current;
+    if (!currentKey || currentText.trim() === '') return false;
+    if (!OutDraftWrite(currentKey, { text: currentText, seconds: secondsRef.current })) return false;
+    // 顺带记下「上次是哪道题」：刷新后靠它把 prompt/bankId/part 还原回同一把 key
+    OutDraftSlotWrite(kindRef.current, modeRef.current, slotRef.current);
+    savedTextRef.current = currentText;
+    setSavedAt(Date.now());
+    setRestored(null);
+    return true;
+  }, []);
+
+  // New slot: restore once, or adopt what is already on screen as its baseline.
+  React.useEffect(() => {
+    savedTextRef.current = textRef.current;
+    setSavedAt(null);
+    setRestored(null);
+    if (textRef.current.trim() !== '') return;
+    const saved = OutDraftRead(key);
+    if (!saved) return;
+    savedTextRef.current = saved.text;
+    setRestored(saved);
+    if (restoreRef.current) restoreRef.current(saved);
+  }, [key]);
+
+  // Debounced save on edits. Keyed on text only: the clock ticks every second
+  // and must not keep postponing the write.
+  React.useEffect(() => {
+    if (!key) return undefined;
+    if (text.trim() === '') return undefined;
+    if (text === savedTextRef.current) return undefined;
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      flush();
+    }, 500);
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [key, text, flush]);
+
+  // Last-chance flush: hidden tab, page unload. Refs keep it subscription-free.
+  React.useEffect(() => {
+    const canListenDocument = typeof document !== 'undefined' && document && typeof document.addEventListener === 'function';
+    const canListenWindow = typeof window !== 'undefined' && window && typeof window.addEventListener === 'function';
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document && document.visibilityState !== 'visible') flush();
+    };
+    if (canListenDocument) document.addEventListener('visibilitychange', onVisibility);
+    if (canListenWindow) window.addEventListener('pagehide', flush);
+    return () => {
+      if (canListenDocument) document.removeEventListener('visibilitychange', onVisibility);
+      if (canListenWindow) window.removeEventListener('pagehide', flush);
+    };
+  }, [flush]);
+
+  /** Forget the slot: after a graded submit, or from the "clear draft" button. */
+  const drop = React.useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const currentKey = keyRef.current;
+    OutDraftClear(currentKey);
+    // last 指针只在它还指向本槽位时才拆掉：别把另一道题的恢复入口一起清了
+    const savedSlot = OutDraftSlotRead(kindRef.current, modeRef.current);
+    if (savedSlot && OutDraftKey({ kind: kindRef.current, mode: modeRef.current, part: savedSlot.part, promptId: savedSlot.promptId }) === currentKey) {
+      OutDraftClear(OutDraftSlotKey(kindRef.current, modeRef.current));
+    }
+    savedTextRef.current = textRef.current;
+    setSavedAt(null);
+    setRestored(null);
+  }, []);
+
+  return { savedAt, restored, drop };
+}
+
+/** HH:MM:SS of the local time a draft was written. */
+function OutDraftTimeText(ms) {
+  const at = Number(ms);
+  if (!Number.isFinite(at) || at <= 0) return '';
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return '';
+  return pad2(date.getHours()) + ':' + pad2(date.getMinutes()) + ':' + pad2(date.getSeconds());
+}
+
+/**
+ * One line under the editor: what is on disk and when, or how much time a
+ * restore kept. Renders nothing while there is no draft to speak of.
+ */
+function OutputDraftNote(props) {
+  const restored = props.restored || null;
+  const savedAtText = OutDraftTimeText(props.savedAt);
+  if (!restored && !savedAtText) return null;
+  const seconds = Math.max(0, Number(props.seconds) || 0);
+  const label = restored
+    ? L('已恢复草稿（剩余 ' + fmtClock(seconds) + '）', 'Draft restored — ' + fmtClock(seconds) + ' left')
+    : L('已自动保存草稿 · ' + savedAtText, 'Draft autosaved · ' + savedAtText);
+  return h('div', { className: 'ec-draft-note', role: 'status' },
+    h('span', { className: 'ec-draft-note-text' },
+      h(Icon, { name: restored ? 'rotate' : 'check', size: 12 }),
+      h('span', null, label),
+    ),
+    h(Btn, { size: 'sm', variant: 'ghost', icon: 'trash', onClick: props.onClear }, L('清空草稿', 'Clear draft')),
+  );
+}
+
 CSS_CHUNKS.push(`
 .ec-out { display: flex; flex-direction: column; gap: 16px; }
 .ec-out-head { display: flex; flex-direction: column; gap: 4px; }
@@ -457,4 +774,19 @@ CSS_CHUNKS.push(`
   }
   .ec-out-col-source::-webkit-scrollbar-track { background: transparent; }
 }
+
+/* ---------- 草稿自动保存：轻量状态行，按钮沿用 Btn ---------- */
+.ec-draft-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: -2px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ec-text-3);
+}
+.ec-draft-note-text { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ec-draft-note .ec-btn { margin-left: auto; }
 `);

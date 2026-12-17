@@ -140,7 +140,18 @@ PanelGlyph({size})               // 仅侧栏图标，视图不用
 CSS 只允许这些变量：`--dsw-alias-bg-base`、`--dsw-alias-bg-layer-1`、`--dsw-alias-bg-layer-2`、`--dsw-alias-bg-overlay`、`--dsw-alias-border-l1`、`--dsw-alias-border-l2`、`--dsw-alias-brand-primary`、`--dsw-alias-label-primary`、`--dsw-alias-label-secondary`、`--dsw-alias-label-tertiary`、`--dsw-alias-state-error-primary`、`--dsw-alias-state-idle-primary`、`--dsw-alias-state-success-primary`、`--dsw-alias-state-warn-primary`。
 写法统一：`var(--dsw-alias-border-l1, #e5e8ec)`。另有派生变量 `--ec-brand`/`--ec-ok`/`--ec-bad`/`--ec-warn`（10-shared 已定义）。
 
-主题与布局类：`ec-appearance` `ec-appearance-btn` `ec-tabbar-wrap` `ec-tab-sep` `ec-out-workbench` `ec-out-col-source` `ec-out-col-main` `ec-out-review` `ec-out-attempt-text`。`--ec-*` 语义变量见 `docs/THEME-POLISH.md`（浅/深两套，禁止写死颜色）。
+主题与布局类：`ec-appearance` `ec-appearance-btn` `ec-tabbar-wrap` `ec-tab-sep` `ec-out-workbench` `ec-out-col-source` `ec-out-col-main` `ec-out-review` `ec-out-attempt-text` `ec-reading-split` `ec-reading-split-article` `ec-reading-split-side` `ec-draft-note` `ec-listening-keys` `ec-listening-key` `ec-out-diag*`。`--ec-*` 语义变量见 `docs/THEME-POLISH.md`（浅/深两套，禁止写死颜色）。
+
+每日 4 步学习流（2026-12，纯前端）：
+- `50-app.js` 导出 `DailyFlowBuild` / `DailyFlowCta`：按 `today` 日号奇偶与 `profile.examTrack` 生成 4 步（词汇热身 / 核心输入：单日阅读·双日听力 / 主动输出：六单单双译写、雅思单写双口、双轨按 `day % 3` 轮写译口 / 轻量收尾：跟读 5 句或错题复盘）。
+- 数据来源：`bootstrap.stats`（dueNow / today.newWords）+ `bootstrap.realPractice`（阅读、听力、精读当日记录）+ `bootstrap.outputSummary.lastAt`；当日各技能计数与错题状态来自 `/data/export` 快照（既有接口，不改契约），由 App 读取后经 `viewProps.daySnapshot` 下发。
+- 总览页 `.ec-dash-flow*` 渲染 4 步卡（`data-done` / `data-current`），顶栏 `ec-header-cta` 文案与目标 tab 跟随 `DailyFlowCta`，4 步全完成显示「今日已达标」。
+
+刷题手感约定（2026-12）：
+- 阅读真题做题/精读：≥980px `.ec-reading-split` 左文右题（左栏 `.ec-reading-split-article` sticky、`max-height: calc(100vh - 150px)`），<980px 单栏；选词填空点击空格加 `data-focus` 高亮，长篇匹配段落锚点 `id="ec-rp-<sectionId>-<key>"`，点字母先作答再滚动定位。
+- 输出训练草稿：localStorage `dsh-english-coach:draft:<kind>:<mode>[:<part>]:<promptId>`，另存 `draft:last:<kind>:<mode>` 指向最近槽位（含 prompt/bankId/taskType/part），刷新后先还原题目再恢复正文与剩余计时；`text` 为空不写，批改成功或「清空草稿」才删除。
+- 听力键盘：Space 播放/暂停、←/→ ±5s、[ ] 标 A/B、R 取消循环、, . 倍速；焦点在 input/textarea/select/contentEditable、按钮/链接/tab、`<audio>` 或弹窗内时不拦截。
+- 统计：`.ec-out-diag-*` 输出能力诊断，雅思目标线取 `profile.ieltsTargetBand || 6.5`，低于目标标 `data-short`。
 
 本包**已有**的 class（直接用，别重复造）：`ec-root` `ec-header` `ec-header-main` `ec-header-meta` `ec-brand` `ec-title` `ec-subtitle` `ec-countdown` `ec-countdown-num` `ec-countdown-unit` `ec-tabbar` `ec-tab` `ec-body` `ec-card` `ec-h2` `ec-h3` `ec-grid` `ec-grid-2/3/4` `ec-row` `ec-row-between` `ec-hr` `ec-list` `ec-list-item` `ec-scroll-x` `ec-empty` `ec-empty-title` `ec-btn`（+primary/outline/ghost/danger/sm/block）`ec-input` `ec-textarea` `ec-select` `ec-pill`（+brand/ok/warn/bad）`ec-progress` `ec-option` `ec-option-key` `ec-split` `ec-split-2` `ec-split-side` `ec-overlay` `ec-modal` `ec-toast-wrap` `ec-toast` `ec-kbd` `ec-badge-ai` `ec-ring-label` `ec-ring-sub` `ec-article` `ec-blank` `ec-script-line` `ec-speaker` `ec-script-text` `ec-mark` `ec-flame` `ec-stat-value` `ec-stat-label` `ec-divider-label` `ec-linkish` `ec-sr-only` `ec-spinner` `ec-skeleton` `ec-flip-card` `ec-flip-inner` `ec-flip-face` `ec-flip-back` `ec-heat` `ec-heat-cell` `ec-timer` `ec-small` `ec-tiny` `ec-muted` `ec-faint` `ec-mono`。
 

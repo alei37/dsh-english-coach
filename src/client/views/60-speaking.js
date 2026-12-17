@@ -7,10 +7,19 @@
 function SpeakingView(props) {
   const profile = props.profile || {};
   const defaultMode = OutTrackMode(profile);
-  const [mode, setMode] = React.useState(defaultMode);
-  const [part, setPart] = React.useState(defaultMode === 'ielts' ? 'part2' : 'cet');
-  const [bankId, setBankId] = React.useState('');
-  const [prompt, setPrompt] = React.useState('');
+  // 刷新 / 切 Tab 回来：跨轨道取「最新一次草稿」的槽位，mode 与 part 都按它回填，
+  // 转写稿与作答计时由 useOutDraft 按同一把 key（含 part）取回。
+  const resumeLatest = React.useState(() => OutDraftResumeLatest('speaking', ['cet6', 'ielts']))[0];
+  const resumeSlot = (resumeLatest && resumeLatest.slot) || {};
+  const resumeMode = (resumeLatest && resumeLatest.mode) || defaultMode;
+  const resumePart = ['part1', 'part2', 'part3'].indexOf(resumeLatest && resumeLatest.part) >= 0
+    ? resumeLatest.part
+    : '';
+  const initialPart = resumeMode === 'ielts' ? (resumePart || 'part2') : 'cet';
+  const [mode, setMode] = React.useState(resumeMode);
+  const [part, setPart] = React.useState(initialPart);
+  const [bankId, setBankId] = React.useState(resumeSlot.bankId || '');
+  const [prompt, setPrompt] = React.useState(resumeSlot.prompt || '');
   const [transcript, setTranscript] = React.useState('');
   const [interim, setInterim] = React.useState('');
   const [listening, setListening] = React.useState(false);
@@ -23,6 +32,33 @@ function SpeakingView(props) {
   const speakTimer = useTimer(speakSeconds);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=speaking'), []);
   const outFocus = useOutReviewFocus(attempt);
+
+  /**
+   * 恢复草稿：回填转写稿与「作答」计时；Part 2 的 1 分钟准备计时不恢复，
+   * 恢复后一律暂停，要不要继续说交给学习者决定。
+   */
+  function restoreDraft(saved) {
+    const text = String((saved && saved.text) || '');
+    if (text === '') return;
+    const savedAt = Number(saved && saved.savedAt) || Date.now();
+    const elapsed = Math.max(0, (Date.now() - savedAt) / 1000);
+    const remaining = (Number(saved && saved.seconds) || 0) - elapsed;
+    setTranscript(text);
+    speakTimer.reset(Math.max(0, remaining));
+  }
+
+  // 每个 mode / part / 题目一份草稿：切 part 时 key 变化，天然互不干扰。
+  // 六级口语没有 part 概念，part 恒为 'cet'，与雅思的 part1/2/3 不会撞 key。
+  const draft = useOutDraft({
+    kind: 'speaking',
+    mode,
+    part,
+    promptId: OutDraftPromptId('', prompt),
+    text: transcript,
+    seconds: speakTimer.seconds,
+    onRestore: restoreDraft,
+    slot: { prompt, bankId, part },
+  });
 
   const words = OutWordCount(transcript);
   const targetBand = roundHalf(clampNumber(Number(profile.ieltsTargetBand) || 6.5, 4, 9));
@@ -135,6 +171,7 @@ function SpeakingView(props) {
         stopRecognition();
         setAttempt(data && data.attempt ? data.attempt : null);
         setHistoryKey((value) => value + 1);
+        draft.drop();
         toast(L('批改完成', 'Graded'), 'ok');
       })
       .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
@@ -235,6 +272,12 @@ function SpeakingView(props) {
         interim
           ? h('div', { className: 'ec-small ec-muted' }, L('识别中：', 'Listening: ') + interim)
           : null,
+        h(OutputDraftNote, {
+          savedAt: draft.savedAt,
+          restored: draft.restored,
+          seconds: speakTimer.seconds,
+          onClear: draft.drop,
+        }),
         h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap' } },
           h(Btn, { variant: 'primary', icon: 'sparkles', disabled: busy, onClick: submit }, busy ? L('批改中…', 'Grading…') : L('交卷批改', 'Submit for grading')),
           h(Btn, { variant: 'ghost', icon: 'rotate', disabled: busy, onClick: () => { setTranscript(''); setAttempt(null); } }, L('清空重来', 'Clear')),
