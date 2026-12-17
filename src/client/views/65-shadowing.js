@@ -6,6 +6,7 @@
 // completion progress is saved in localStorage.
 
 const SHADOWING_SCRIPT_ID = 'stocks-gambling-v3';
+let SHADOWING_ACTIVE_ID = SHADOWING_SCRIPT_ID;
 const SHADOWING_RATE_KEY = 'shadowing-rate';
 const SHADOWING_SHOW_ZH_KEY = 'shadowing-show-zh';
 
@@ -15,8 +16,9 @@ let SHADOWING_UNITS = [];
 let SHADOWING_READY = false;
 
 /** Build the per-sentence index from the Host payload (once). */
-function ShadowingPrepare(script) {
-  if (SHADOWING_READY || !script || !Array.isArray(script.sections)) return SHADOWING_READY;
+function ShadowingPrepare(script, scriptId) {
+  if (!script || !Array.isArray(script.sections)) return false;
+  SHADOWING_ACTIVE_ID = String(scriptId || (script && script.id) || SHADOWING_SCRIPT_ID);
   SHADOWING_SCRIPT = script;
   SHADOWING_SECTION_META = script.sections.map(function mapSection(section, sectionIndex) {
     return {
@@ -58,6 +60,26 @@ function ShadowingPrepare(script) {
   return true;
 }
 
+/** 把用户导入的自定义素材转成与内置稿相同的 sections 结构（无预生成音频 → TTS）。 */
+function ShadowingCustomScript(item) {
+  const sentences = (Array.isArray(item && item.sentences) ? item.sentences : []).map(function mapSentence(sentence, index) {
+    const en = String((sentence && sentence.en) || '');
+    const words = en.split(/\s+/).filter(Boolean).length;
+    return {
+      id: String(item.id) + '-s' + (index + 1),
+      en,
+      zh: String((sentence && sentence.zh) || ''),
+      words,
+      estimatedSeconds: Math.max(2, Math.round(words / 2.5)),
+    };
+  });
+  return {
+    id: String(item && item.id ? item.id : 'custom'),
+    sections: [{ id: String(item && item.id ? item.id : 'custom') + '-sec1', title: String((item && item.title) || '自定义跟读'), sentences }],
+    counts: { sentences: sentences.length, estimatedMinutes: Math.max(1, Math.round(sentences.length * 0.25)) },
+  };
+}
+
 function ShadowingUnitOf(id) {
   return SHADOWING_UNITS.find(function findUnit(unit) {
     return unit.id === id;
@@ -71,7 +93,7 @@ function ShadowingSectionOfId(sectionId) {
 }
 
 function ShadowingDoneRead() {
-  const raw = RealPracticeShadowingDone(SHADOWING_SCRIPT_ID);
+  const raw = RealPracticeShadowingDone(SHADOWING_ACTIVE_ID);
   const set = new Set();
   raw.forEach(function keep(id) {
     if (SHADOWING_UNITS.some(function has(unit) { return unit.id === id; })) set.add(id);
@@ -80,14 +102,14 @@ function ShadowingDoneRead() {
 }
 
 function ShadowingDoneWrite(set) {
-  const known = RealPracticeShadowingDone(SHADOWING_SCRIPT_ID);
+  const known = RealPracticeShadowingDone(SHADOWING_ACTIVE_ID);
   const add = Array.from(set).filter(function isNew(id) { return !known.has(id); });
   if (add.length === 0) return;
   const seconds = add.reduce(function sumSeconds(id) {
     const unit = SHADOWING_UNITS.find(function findUnit(item) { return item.id === id; });
     return sum + Math.max(4, Math.round((unit ? unit.words : 8) * 0.6));
   }, 0);
-  RealPracticeSaveShadowing({ scriptId: SHADOWING_SCRIPT_ID, add, seconds })
+  RealPracticeSaveShadowing({ scriptId: SHADOWING_ACTIVE_ID, add, seconds })
     .catch(function ignoreSaveError() {});
 }
 
@@ -155,8 +177,17 @@ function ShadowingLocalAudioUrls(unitId) {
 
 function ShadowingView(props) {
   const { toast, L, settings } = props;
+  const api = props.api;
   useLocaleRevision(props.locale);
 
+  const customRequest = useAsync(
+    () => (api && typeof api.get === 'function' ? api.get('/shadowing/custom') : Promise.resolve(null)),
+    [],
+  );
+  const [activeScript, setActiveScript] = React.useState(SHADOWING_ACTIVE_ID);
+  const [importTitle, setImportTitle] = React.useState('');
+  const [importText, setImportText] = React.useState('');
+  const [importing, setImporting] = React.useState(false);
   const [currentId, setCurrentId] = React.useState(SHADOWING_UNITS.length > 0 ? SHADOWING_UNITS[0].id : '');
   const [done, setDone] = React.useState(ShadowingDoneRead);
   const [rate, setRate] = React.useState(function initialRate() {
@@ -183,7 +214,8 @@ function ShadowingView(props) {
   useRealData('shadowingAudio');
   React.useEffect(function prepareShadowingScript() {
     if (ready || !scriptRequest.data) return;
-    if (!ShadowingPrepare(scriptRequest.data)) return;
+    if (!ShadowingPrepare(scriptRequest.data, SHADOWING_SCRIPT_ID)) return;
+    setActiveScript(SHADOWING_SCRIPT_ID);
     setDone(ShadowingDoneRead());
     setCurrentId(SHADOWING_UNITS.length > 0 ? SHADOWING_UNITS[0].id : '');
     setExpandedSectionId(SHADOWING_SECTION_META.length > 0 ? SHADOWING_SECTION_META[0].id : '');
@@ -689,6 +721,112 @@ function ShadowingView(props) {
     return h('div', null, h(Empty, { icon: 'mic', title: L('还没有演讲稿', 'No script yet'), desc: L('运行 node scripts/build-shadowing.mjs 生成跟读数据', 'Run the build script to generate data') }));
   }
 
+  /** 切换内置稿 / 自定义素材：重建句子索引与完成度。 */
+  function activateScript(scriptId, script) {
+    try { stopStandard(); } catch (error) { /* non-fatal */ }
+    try { stopMine(); } catch (error) { /* non-fatal */ }
+    try { Speech.stopSpeaking(); } catch (error) { /* non-fatal */ }
+    if (!ShadowingPrepare(script, scriptId)) return;
+    setActiveScript(String(scriptId));
+    setDone(ShadowingDoneRead());
+    setCurrentId(SHADOWING_UNITS.length > 0 ? SHADOWING_UNITS[0].id : '');
+    setExpandedSectionId(SHADOWING_SECTION_META.length > 0 ? SHADOWING_SECTION_META[0].id : '');
+  }
+
+  function chooseBuiltin() {
+    if (!scriptRequest.data) return;
+    activateScript(SHADOWING_SCRIPT_ID, scriptRequest.data);
+  }
+
+  function chooseCustom(item) {
+    if (!item) return;
+    activateScript(String(item.id), ShadowingCustomScript(item));
+  }
+
+  function importCustom() {
+    if (importing || !api || typeof api.post !== 'function') return;
+    const text = importText.trim();
+    if (text === '') {
+      toast(L('先粘贴英文文本', 'Paste some English first'), 'warn');
+      return;
+    }
+    setImporting(true);
+    api.post('/shadowing/custom/add', { title: importTitle.trim(), text })
+      .then(function imported(data) {
+        customRequest.reload();
+        if (data && data.item) chooseCustom(data.item);
+        setImportTitle('');
+        setImportText('');
+        toast(L('已导入，开始逐句跟读', 'Imported — start shadowing'), 'success');
+      })
+      .catch(function importFailed(error) {
+        toast(String(error && error.message ? error.message : error), 'error');
+      })
+      .finally(function importDone() { setImporting(false); });
+  }
+
+  function removeCustom(item) {
+    if (!item || !api || typeof api.post !== 'function') return;
+    api.post('/shadowing/custom/delete', { id: item.id })
+      .then(function removed() {
+        customRequest.reload();
+        if (activeScript === String(item.id)) chooseBuiltin();
+        toast(L('已删除自定义篇目', 'Custom script deleted'), 'success');
+      })
+      .catch(function removeFailed(error) {
+        toast(String(error && error.message ? error.message : error), 'error');
+      });
+  }
+
+  function renderCustomCard() {
+    const items = customRequest.data && Array.isArray(customRequest.data.items) ? customRequest.data.items : [];
+    const current = items.find(function byId(item) { return String(item.id) === activeScript; }) || null;
+    return h(Card, {
+      title: L('跟读素材', 'Shadowing material'),
+      subtitle: L('除内置演讲稿外，可导入口语范文、播客脚本或精读段落；一行一句，需要中文时写作「English || 中文」',
+        'Import your own script — one sentence per line, optional Chinese after ||'),
+    },
+    h('div', { className: 'ec-shadow-material' },
+      h('select', {
+        className: 'ec-select',
+        value: activeScript,
+        onChange: function onPick(event) {
+          const value = String(event.target.value);
+          if (value === SHADOWING_SCRIPT_ID) {
+            chooseBuiltin();
+            return;
+          }
+          const item = items.find(function find(entry) { return String(entry.id) === value; });
+          if (item) chooseCustom(item);
+        },
+      },
+      h('option', { value: SHADOWING_SCRIPT_ID }, L('内置：股市与赌博演讲稿', 'Built-in: stocks & gambling speech')),
+      items.map(function option(item) {
+        return h('option', { key: item.id, value: String(item.id) },
+          String(item.title || L('自定义跟读', 'Custom script')) + ' · ' + (Array.isArray(item.sentences) ? item.sentences.length : 0) + L(' 句', ' sentences'));
+      }),
+      ),
+      current
+        ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'trash', onClick: function onDelete() { removeCustom(current); } }, L('删除本篇', 'Delete'))
+        : null,
+      customRequest.loading
+        ? h('span', { className: 'ec-tiny ec-muted' }, L('正在读取自定义篇目…', 'Loading custom scripts…'))
+        : null,
+    ),
+    h('div', { className: 'ec-shadow-import' },
+      h(Input, { value: importTitle, onChange: setImportTitle, placeholder: L('篇名（可选）', 'Title (optional)') }),
+      h(Textarea, {
+        value: importText,
+        onChange: setImportText,
+        rows: 5,
+        placeholder: L('粘贴英文文本，一行一句。例：The city has changed a lot. || 这座城市变化很大。', 'Paste English, one sentence per line.'),
+      }),
+      h(Btn, { variant: 'primary', size: 'sm', icon: 'plus', disabled: importing || importText.trim() === '', onClick: importCustom },
+        importing ? L('导入中…', 'Importing…') : L('导入并开始跟读', 'Import & practice')),
+    ),
+    );
+  }
+
   function renderHeader() {
     return h(Card, { className: 'ec-shadow-head' },
       h('div', { className: 'ec-shadow-head-main' },
@@ -858,6 +996,7 @@ function ShadowingView(props) {
 
   return h('div', { className: 'ec-shadow' },
     renderHeader(),
+    renderCustomCard(),
     renderCurrent(),
     renderSections(),
     renderTips(),
@@ -895,6 +1034,9 @@ CSS_CHUNKS.push(`
 .ec-shadow-message { margin: 4px 0 8px; }
 .ec-shadow-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--ec-border); padding-top: 12px; margin-top: 6px; }
 .ec-shadow-sections { display: flex; flex-direction: column; gap: 6px; }
+.ec-shadow-material { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ec-shadow-material .ec-select { flex: 1 1 260px; min-width: 0; }
+.ec-shadow-import { display: flex; flex-direction: column; gap: 8px; }
 .ec-shadow-section { border: 1px solid transparent; border-radius: 12px; }
 .ec-shadow-section.is-open { border-color: var(--ec-border); background: var(--ec-surface-2); }
 .ec-shadow-section-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; background: transparent; border: 0; border-radius: 12px; cursor: pointer; text-align: left; color: var(--ec-text); font-weight: 600; font-size: 13.5px; }

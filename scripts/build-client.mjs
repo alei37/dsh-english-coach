@@ -33,6 +33,7 @@ const PARTS = [
   'parts/30-hooks.js',
   'parts/40-ui.js',
   'parts/45-speech.js',
+  'parts/47-output.js',
   'parts/50-app.js',
 ];
 
@@ -42,6 +43,9 @@ const VIEWS = [
   'views/10-vocabulary.js',
   'views/20-listening.js',
   'views/30-reading.js',
+  'views/40-writing.js',
+  'views/50-translation.js',
+  'views/60-speaking.js',
   'views/65-shadowing.js',
   'views/80-settings.js',
 ];
@@ -53,6 +57,9 @@ const VIEW_COMPONENTS = {
   'views/10-vocabulary.js': 'VocabularyView',
   'views/20-listening.js': 'ListeningView',
   'views/30-reading.js': 'ReadingView',
+  'views/40-writing.js': 'WritingView',
+  'views/50-translation.js': 'TranslationView',
+  'views/60-speaking.js': 'SpeakingView',
   'views/65-shadowing.js': 'ShadowingView',
   'views/80-settings.js': 'SettingsView',
 };

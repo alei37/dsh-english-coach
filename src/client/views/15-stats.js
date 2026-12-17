@@ -38,6 +38,40 @@ CSS_CHUNKS.push(`
 .ec-stats-table tr:last-child td { border-bottom: 0; }
 .ec-stats-table td b { color: var(--ec-text); font-weight: 600; }
 .ec-stats-empty-mini { font-size: 12.5px; color: var(--ec-text-3); padding: 14px 0 4px; }
+.ec-out-trend-dims { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.ec-out-trend-dim-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ec-out-trend-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
+.ec-out-trend-row {
+  display: flex; align-items: center; gap: 10px; padding: 7px 8px;
+  border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  text-align: left; color: var(--ec-text);
+}
+.ec-out-trend-row:hover { background: var(--ec-surface-2); }
+.ec-out-trend-kind { font-size: 12.5px; font-weight: 600; min-width: 42px; }
+.ec-out-trend-score { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ec-out-trend-when { margin-left: auto; }
+.ec-mistakes-toolbar { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.ec-mistakes-causes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ec-mistakes-cause {
+  border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text-2);
+  font-size: 12px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+}
+.ec-mistakes-cause:hover { background: var(--ec-surface-3); }
+.ec-mistakes-cause.is-active { border-color: var(--ec-brand); color: var(--ec-brand); background: color-mix(in srgb, var(--ec-brand) 10%, transparent); }
+.ec-mistakes-list { display: flex; flex-direction: column; gap: 10px; }
+.ec-mistake {
+  padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2);
+  border-left: 3px solid color-mix(in srgb, var(--ec-warn) 55%, transparent);
+}
+.ec-mistake.is-resolved { border-left-color: color-mix(in srgb, var(--ec-ok) 55%, transparent); opacity: .85; }
+.ec-mistake-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.ec-mistake-question { font-size: 13px; line-height: 1.6; color: var(--ec-text); margin-bottom: 4px; }
+.ec-mistake-answers { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; margin-bottom: 8px; }
+.ec-mistake-yours { color: var(--ec-bad); }
+.ec-mistake-correct { color: var(--ec-ok); font-weight: 600; }
+.ec-mistake-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ec-mistake-cause-select { width: auto; min-width: 130px; }
+.ec-mistake-note { flex: 1 1 220px; min-width: 0; }
 @media (max-width: 760px) {
   .ec-stats-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ec-stats-vocab-rows { grid-template-columns: 1fr; }
@@ -328,11 +362,182 @@ function StatsLocalDaily() {
 // instead of flashing a full-page loading state on every visit.
 let StatsViewCache = null;
 
+/** 输出训练（写作/翻译/口语）的分项均值与最近记录，用于定位短板维度。 */
+function StatsOutputTrend(items) {
+  const list = Array.isArray(items) ? items : [];
+  const dimensions = {};
+  for (const item of list) {
+    const scores = (item && item.scores) || {};
+    const criteria = scores.criteria && typeof scores.criteria === 'object' ? scores.criteria : {};
+    const max = scores.scale === 'ielts' ? 9 : 15;
+    for (const [key, value] of Object.entries(criteria)) {
+      const n = Number(value);
+      if (!Number.isFinite(n)) continue;
+      const slot = dimensions[key] || (dimensions[key] = { sum: 0, count: 0, max });
+      slot.sum += n;
+      slot.count += 1;
+      slot.max = Math.max(slot.max, max);
+    }
+  }
+  const dims = Object.keys(dimensions)
+    .map((key) => ({
+      key,
+      avg: dimensions[key].sum / dimensions[key].count,
+      max: dimensions[key].max,
+      count: dimensions[key].count,
+    }))
+    .sort((a, b) => a.avg / a.max - b.avg / b.max);
+  return { rows: list.slice(0, 8), dims };
+}
+
+const STATS_MISTAKE_CAUSES = ['词汇障碍', '同义替换未识别', '长难句误解', '定位偏差', '粗心'];
+
+/** 错题复盘：按错因统计、标记攻克、写笔记、跳回对应题库重做。 */
+function StatsMistakes(props) {
+  const { api, toast, go, L } = props;
+  const [cause, setCause] = React.useState('');
+  const [status, setStatus] = React.useState('open');
+  const [nonce, setNonce] = React.useState(0);
+  const [drafts, setDrafts] = React.useState({});
+  const [saving, setSaving] = React.useState('');
+  const request = useAsync(
+    () => api.get('/mistakes?status=' + status + (cause ? '&cause=' + encodeURIComponent(cause) : '') + '&limit=100'),
+    [cause, status, nonce],
+  );
+
+  function patch(id, body, label) {
+    if (saving !== '') return;
+    setSaving(id);
+    api.post('/mistakes/update', Object.assign({ id }, body))
+      .then(() => {
+        if (label) toast(label, 'success');
+        request.reload();
+      })
+      .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
+      .finally(() => setSaving(''));
+  }
+
+  function remove(id) {
+    if (saving !== '') return;
+    setSaving(id);
+    api.post('/mistakes/delete', { id })
+      .then(() => request.reload())
+      .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
+      .finally(() => setSaving(''));
+  }
+
+  const data = request.data || {};
+  const items = Array.isArray(data.items) ? data.items : [];
+  const stats = data.stats || { total: 0, open: 0, resolved: 0, byCause: {} };
+  return h(Card, {
+    title: L('错题复盘', 'Mistake review'),
+    subtitle: L('阅读 / 听力交卷自动收录；按错因定位薄弱环节，标记攻克或重做。',
+      'Wrong answers from reading and listening, grouped by cause.'),
+    right: request.loading ? h('span', { className: 'ec-spinner' }) : null,
+  },
+  h('div', { className: 'ec-mistakes-toolbar' },
+    h(Segmented, {
+      options: [{ value: 'open', label: L('待复盘 ' + stats.open, 'Open ' + stats.open) }, { value: 'resolved', label: L('已攻克 ' + stats.resolved, 'Fixed ' + stats.resolved) }],
+      value: status,
+      onChange: (next) => setStatus(next === 'resolved' ? 'resolved' : 'open'),
+      size: 'sm',
+    }),
+    h('div', { className: 'ec-mistakes-causes' },
+      h('button', {
+        type: 'button',
+        className: 'ec-mistakes-cause' + (cause === '' ? ' is-active' : ''),
+        onClick: () => setCause(''),
+      }, L('全部错因', 'All causes')),
+      STATS_MISTAKE_CAUSES.map((name) => {
+        const count = Number(stats.byCause && stats.byCause[name]) || 0;
+        return h('button', {
+          key: name,
+          type: 'button',
+          className: 'ec-mistakes-cause' + (cause === name ? ' is-active' : ''),
+          onClick: () => setCause(cause === name ? '' : name),
+        }, name + (count > 0 ? ' ' + count : ''));
+      }),
+    ),
+  ),
+  request.loading && items.length === 0
+    ? h('div', { className: 'ec-stats-empty-mini' }, L('正在读取错题…', 'Loading mistakes…'))
+    : items.length === 0
+      ? h(Empty, {
+        icon: 'target',
+        title: status === 'resolved' ? L('还没有标记攻克的错题', 'No fixed mistakes yet') : L('这个筛选下没有错题', 'No mistakes in this filter'),
+        desc: L('交卷时系统会自动把错题收进来；也可以切到「全部错因」看看。', 'Submit a reading/listening paper and wrong answers land here.'),
+      })
+      : h('div', { className: 'ec-mistakes-list' }, items.map((item) => {
+        const draft = drafts[item.id] !== undefined ? drafts[item.id] : item.note;
+        return h('div', { key: item.id, className: 'ec-mistake' + (item.resolved ? ' is-resolved' : '') },
+          h('div', { className: 'ec-mistake-top' },
+            h(Pill, { tone: item.source === 'listening' ? 'brand' : 'ok' },
+              item.source === 'listening' ? L('听力', 'Listening') : L('阅读', 'Reading')),
+            h('span', { className: 'ec-small ec-muted' },
+              [item.paperTitle || item.paperId, item.sectionTitle, item.questionId ? L('第 ' + item.questionId + ' 题', 'Q' + item.questionId) : ''].filter(Boolean).join(' · ')),
+            item.kind ? h('span', { className: 'ec-tiny ec-faint' }, String(item.kind)) : null,
+            item.resolved ? h(Pill, { tone: 'ok' }, L('已攻克', 'Fixed')) : null,
+          ),
+          item.question ? h('div', { className: 'ec-mistake-question' }, String(item.question)) : null,
+          h('div', { className: 'ec-mistake-answers' },
+            h('span', { className: 'ec-mistake-yours' }, L('你的作答 ', 'Yours ') + (item.userAnswer || '—')),
+            h('span', { className: 'ec-mistake-correct' }, L('正确答案 ', 'Correct ') + (item.correctAnswer || '—')),
+          ),
+          h('div', { className: 'ec-mistake-controls' },
+            h('select', {
+              className: 'ec-select ec-mistake-cause-select',
+              value: item.cause || '',
+              onChange: (event) => patch(item.id, { cause: event.target.value }, L('错因已记录', 'Cause saved')),
+            },
+            h('option', { value: '' }, L('选择错因…', 'Pick a cause…')),
+            STATS_MISTAKE_CAUSES.map((name) => h('option', { key: name, value: name }, name)),
+            ),
+            h('input', {
+              className: 'ec-input ec-mistake-note',
+              value: draft === undefined ? '' : draft,
+              placeholder: L('复盘笔记：错在哪、下次怎么避免', 'Review note: what went wrong, how to avoid it'),
+              onChange: (event) => setDrafts(Object.assign({}, drafts, { [item.id]: event.target.value })),
+            }),
+            h(Btn, {
+              size: 'sm',
+              variant: 'ghost',
+              icon: 'check',
+              disabled: saving === item.id || draft === item.note,
+              onClick: () => patch(item.id, { note: draft }, L('笔记已保存', 'Note saved')),
+            }, L('保存笔记', 'Save note')),
+            h(Btn, {
+              size: 'sm',
+              variant: item.resolved ? 'outline' : 'primary',
+              icon: item.resolved ? 'rotate' : 'check',
+              disabled: saving === item.id,
+              onClick: () => patch(item.id, { resolved: !item.resolved }, item.resolved ? L('已重新打开', 'Reopened') : L('标记为已攻克', 'Marked as fixed')),
+            }, item.resolved ? L('重新打开', 'Reopen') : L('标记攻克', 'Mark fixed')),
+            h(Btn, {
+              size: 'sm',
+              variant: 'ghost',
+              icon: 'arrow-right',
+              onClick: () => go(item.source === 'listening' ? 'listening' : 'reading'),
+            }, L('去重做', 'Practice')),
+            h(Btn, {
+              size: 'sm',
+              variant: 'ghost',
+              icon: 'trash',
+              disabled: saving === item.id,
+              onClick: () => remove(item.id),
+            }, L('删除', 'Delete')),
+          ),
+        );
+      })),
+  );
+}
+
 function StatsView(props) {
   const { api, stats: bootStats, go, L } = props;
   const [range, setRange] = React.useState(30);
   const now = useNow(60000, true);
   const request = useAsync(() => api.get('/data/export'), []);
+  const outputRequest = useAsync(() => api.get('/output/history?limit=20'), []);
+  const outputTrend = StatsOutputTrend(outputRequest.data && outputRequest.data.items);
   if (request.data) StatsViewCache = request.data;
   const cached = request.data || StatsViewCache;
   const loading = request.loading && !cached;
@@ -439,6 +644,45 @@ function StatsView(props) {
         h('span', null, L('活跃 ', 'Active '), h('b', null, String(rangeTotals.activeDays)), L(' 天', ' days')),
       ),
     ),
+
+    h(Card, {
+      title: L('输出训练趋势', 'Output trend'),
+      subtitle: L('写作 / 翻译 / 口语最近批改的分项均值（越靠前越需要补）', 'Recent writing / translation / speaking criteria, weakest first'),
+    },
+    outputRequest.loading
+      ? h('div', { className: 'ec-stats-empty-mini' }, L('正在读取批改记录…', 'Loading attempts…'))
+      : outputTrend.rows.length === 0
+        ? h('div', { className: 'ec-stats-empty-mini' },
+          L('还没有批改记录：去「写作 / 翻译 / 口语」交一次卷，这里就会出现分项趋势。',
+            'No graded attempts yet — submit one in Writing / Translation / Speaking.'))
+        : h('div', null,
+          h('div', { className: 'ec-out-trend-dims' }, outputTrend.dims.map((dim) =>
+            h('div', { key: dim.key, className: 'ec-out-trend-dim' },
+              h('div', { className: 'ec-out-trend-dim-top' },
+                h('span', { className: 'ec-small' }, OutDimLabel(dim.key)),
+                h('span', { className: 'ec-small ec-muted' }, dim.avg.toFixed(1) + ' / ' + dim.max + ' · ' + dim.count + L(' 次', 'x')),
+              ),
+              h(ProgressBar, {
+                value: dim.avg,
+                total: dim.max,
+                tone: dim.avg / dim.max >= 0.7 ? 'ok' : dim.avg / dim.max >= 0.5 ? 'brand' : 'warn',
+              }),
+            ))),
+          h('div', { className: 'ec-out-trend-rows' }, outputTrend.rows.map((item, index) =>
+            h('button', {
+              key: item.id || index,
+              type: 'button',
+              className: 'ec-out-trend-row',
+              onClick: () => go(item.kind === 'speaking' ? 'speaking' : item.kind === 'translation' ? 'translation' : 'writing'),
+            },
+            h('span', { className: 'ec-out-trend-kind' }, OutKindLabel(item.kind)),
+            h('span', { className: 'ec-out-trend-score' }, OutScoreText(item)),
+            h('span', { className: 'ec-small ec-muted ec-out-trend-when' }, fmtDateTime(item.at)),
+            ))),
+        ),
+    ),
+
+    h(StatsMistakes, { api, toast, go, L }),
 
     h('div', { className: 'ec-grid-2' },
       h(Card, { title: L('词汇掌握', 'Vocabulary'), subtitle: L(`生词本共 ${vocab.totalWords} 个词`, `${vocab.totalWords} words in your notebook`) },

@@ -8,16 +8,20 @@
  *   parts/30-hooks.js
  *   parts/40-ui.js
  *   parts/45-speech.js
+ *   parts/47-output.js
  *   parts/50-app.js
  *   views/00-dashboard.js
  *   views/15-stats.js
  *   views/10-vocabulary.js
  *   views/20-listening.js
  *   views/30-reading.js
+ *   views/40-writing.js
+ *   views/50-translation.js
+ *   views/60-speaking.js
  *   views/65-shadowing.js
  *   views/80-settings.js
  *
- * Built at 2026-12-09T14:43:58.468Z
+ * Built at 2026-12-17T14:29:49.473Z
  */
 
 window.__ModuleLoader__.load({
@@ -26,7 +30,7 @@ window.__ModuleLoader__.load({
     'use strict';
     const React = require('react');
     const h = React.createElement;
-    const BUILD_ID = "2026-12-09T14:43:58.467Z";
+    const BUILD_ID = "2026-12-17T14:29:49.473Z";
     try { window.__dshEnglishCoachBuild = BUILD_ID; } catch (error) {}
 
     // ===== parts/10-shared.js ================================================
@@ -103,6 +107,9 @@ const TABS = [
   { id: 'vocabulary', zh: '词汇', en: 'Vocabulary' },
   { id: 'listening', zh: '听力', en: 'Listening' },
   { id: 'reading', zh: '阅读', en: 'Reading' },
+  { id: 'writing', zh: '写作', en: 'Writing' },
+  { id: 'translation', zh: '翻译', en: 'Translation' },
+  { id: 'speaking', zh: '口语', en: 'Speaking' },
   { id: 'shadowing', zh: '跟读', en: 'Shadowing' },
   { id: 'settings', zh: '设置', en: 'Settings' },
 ];
@@ -1584,6 +1591,17 @@ function RichText(props) {
             h('span', { className: 'ec-mono', style: { fontWeight: 600 } }, String(item.word || '')),
             item.note ? h('span', { className: 'ec-muted' }, ' — ' + String(item.note)) : null)))
         : null,
+      explanation && Array.isArray(explanation.paraphraseMap) && explanation.paraphraseMap.length > 0
+        ? h('div', { className: 'ec-lookup-ai' },
+          h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 8 } }, L('同义替换（可迁移到写作）', 'Paraphrases')),
+          explanation.paraphraseMap.slice(0, 6).map((item, index) =>
+            h('div', { key: index, className: 'ec-lookup-point' },
+              h('span', { className: 'ec-mono', style: { fontWeight: 620 } }, String(item.phrase || '')),
+              item.meaning ? h('span', { className: 'ec-small ec-muted' }, ' — ' + String(item.meaning)) : null,
+              item.usage ? h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 2 } }, String(item.usage)) : null,
+              item.tip ? h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 2 } }, String(item.tip)) : null,
+            )))
+        : null,
     );
   } else if (lookup) {
     card = h('div', { className: 'ec-lookup', role: 'dialog', 'aria-label': L('查词', 'Word lookup'), style: lookupPosStyle },
@@ -1622,6 +1640,7 @@ function RichText(props) {
       lookup.aiStatus === 'error' ? h('div', { className: 'ec-small', style: { color: 'var(--ec-warn)', marginTop: 8 } }, lookup.aiError) : null,
       lookup.aiStatus === 'ready' && lookup.ai
         ? h('div', { className: 'ec-lookup-ai' },
+          lookup.ai.meaning ? h('div', { className: 'ec-small', style: { marginTop: 6 } }, String(lookup.ai.meaning)) : null,
           lookup.ai.translation ? h('div', { className: 'ec-small', style: { marginTop: 6 } }, String(lookup.ai.translation)) : null,
           lookup.ai.usage ? h('div', { className: 'ec-small ec-muted', style: { marginTop: 4 } }, String(lookup.ai.usage)) : null,
           Array.isArray(lookup.ai.examples) && lookup.ai.examples.length > 0
@@ -1629,6 +1648,19 @@ function RichText(props) {
               lookup.ai.examples.slice(0, 3).map((example, index) => h('div', { key: index, className: 'ec-small ec-muted' },
                 typeof example === 'string' ? example : `${example.en || ''}${example.zh ? ' — ' + example.zh : ''}`,
               )))
+            : null,
+          Array.isArray(lookup.ai.paraphrases) && lookup.ai.paraphrases.length > 0
+            ? h('div', { style: { marginTop: 8 } },
+              h('div', { className: 'ec-tiny ec-faint' }, L('同义替换', 'Paraphrases')),
+              lookup.ai.paraphrases.slice(0, 4).map((item, index) => h('div', { key: index, className: 'ec-small', style: { marginTop: 3 } },
+                h('span', { className: 'ec-mono', style: { fontWeight: 620 } }, String(item.term || '')),
+                item.register ? h('span', { className: 'ec-tiny ec-faint' }, ' · ' + String(item.register)) : null,
+                item.usage ? h('span', { className: 'ec-muted' }, ' — ' + String(item.usage)) : null,
+              )))
+            : null,
+          lookup.ai.examTip
+            ? h('div', { className: 'ec-small', style: { marginTop: 8, color: 'var(--ec-warn)' } },
+              L('考点：', 'Exam tip: ') + String(lookup.ai.examTip))
             : null,
         )
         : null,
@@ -2706,6 +2738,357 @@ const Speech = (function createSpeechHelpers() {
   };
 })();
 
+    // ===== parts/47-output.js ================================================
+const OUT_DIM_LABELS = {
+  TR: ['任务回应', 'Task Response'],
+  TA: ['任务完成', 'Task Achievement'],
+  CC: ['连贯与衔接', 'Coherence & Cohesion'],
+  LR: ['词汇资源', 'Lexical Resource'],
+  GRA: ['语法多样与准确', 'Grammatical Range'],
+  FC: ['流利与连贯', 'Fluency & Coherence'],
+  P: ['发音', 'Pronunciation'],
+  content: ['内容', 'Content'],
+  organization: ['结构', 'Organization'],
+  language: ['语言', 'Language'],
+  fluency: ['流利度', 'Fluency'],
+  pronunciation: ['发音', 'Pronunciation'],
+  vocabulary: ['词汇', 'Vocabulary'],
+  grammar: ['语法', 'Grammar'],
+};
+const OUT_CRITERIA_KEYS = {
+  'cet6:writing': ['content', 'organization', 'language'],
+  'cet6:speaking': ['fluency', 'pronunciation', 'vocabulary', 'grammar'],
+  'ielts:writing': ['TR', 'CC', 'LR', 'GRA'],
+  'ielts:speaking': ['FC', 'LR', 'GRA', 'P'],
+};
+const OUT_KIND_LABELS = { writing: ['写作', 'Writing'], translation: ['翻译', 'Translation'], speaking: ['口语', 'Speaking'] };
+function OutTrackMode(profile) {
+  return profile && profile.examTrack === 'ielts' ? 'ielts' : 'cet6';
+}
+function OutScaleOf(attempt) {
+  return attempt && attempt.scores && attempt.scores.scale === 'ielts' ? 'ielts' : 'cet6';
+}
+function OutKitOf(scale, kind) {
+  return {
+    keys: OUT_CRITERIA_KEYS[scale + ':' + kind] || [],
+    max: scale === 'ielts' ? 9 : 15,
+  };
+}
+function OutScoreText(attempt) {
+  const scores = (attempt && attempt.scores) || {};
+  const total = Number(scores.total) || 0;
+  return scores.scale === 'ielts' ? 'Band ' + total.toFixed(1) : total.toFixed(1) + ' / 15';
+}
+function OutKindLabel(kind) {
+  const labels = OUT_KIND_LABELS[kind] || ['输出', 'Output'];
+  return L(labels[0], labels[1]);
+}
+function OutDimLabel(key) {
+  const labels = OUT_DIM_LABELS[key];
+  return labels ? L(labels[0], labels[1]) : String(key || '');
+}
+function OutWordCount(text) {
+  return String(text || '').trim().split(/\s+/).filter(Boolean).length;
+}
+function OutScoreTone(attempt) {
+  const scores = (attempt && attempt.scores) || {};
+  const total = Number(scores.total) || 0;
+  const max = scores.scale === 'ielts' ? 9 : 15;
+  if (total >= max * 0.8) return 'ok';
+  if (total >= max * 0.6) return 'brand';
+  return 'warn';
+}
+function OutModeBadge(attempt) {
+  const scores = (attempt && attempt.scores) || {};
+  if (scores.scale === 'ielts') {
+    const part = attempt && attempt.kind === 'speaking' && attempt.part ? attempt.part.replace('part', 'Part ') : '';
+    return h(Pill, { tone: 'brand' }, ['IELTS', part].filter(Boolean).join(' · '));
+  }
+  const grades = { A: 'A', B: 'B', C: 'C', D: 'D' };
+  return h(Pill, { tone: 'ok' }, 'CET-6' + (scores.grade ? ' · ' + (grades[scores.grade] || scores.grade) + ' 档' : ''));
+}
+function OutputTimer(props) {
+  const urgent = Number(props.seconds) <= 60;
+  return h('div', { className: 'ec-out-timer' },
+    h('span', { className: 'ec-timer ec-out-timer-value', 'data-urgent': urgent ? 'true' : 'false' }, fmtClock(props.seconds)),
+    h(Btn, { size: 'sm', variant: 'ghost', icon: props.running ? 'pause' : 'play', onClick: props.onToggle },
+      props.running ? L('暂停', 'Pause') : L('开始计时', 'Start')),
+    h(Btn, { size: 'sm', variant: 'ghost', icon: 'rotate', onClick: props.onReset }, L('重置', 'Reset')),
+  );
+}
+function OutputCriteria(props) {
+  const kit = OutKitOf(props.scale, props.kind);
+  if (kit.keys.length === 0) return null;
+  const criteria = props.criteria || {};
+  return h('div', { className: 'ec-out-criteria' }, kit.keys.map((key) => {
+    const value = Number(criteria[key]);
+    const safe = Number.isFinite(value) ? Math.max(0, Math.min(kit.max, value)) : 0;
+    return h('div', { key: key, className: 'ec-out-criterion' },
+      h('div', { className: 'ec-out-criterion-top' },
+        h('span', { className: 'ec-out-criterion-label' }, OutDimLabel(key)),
+        h('span', { className: 'ec-out-criterion-value' }, safe.toFixed(1)),
+      ),
+      h(ProgressBar, { value: safe, total: kit.max, tone: safe >= kit.max * 0.7 ? 'ok' : safe >= kit.max * 0.5 ? 'brand' : 'warn' }),
+    );
+  }));
+}
+function OutputScoreHeader(props) {
+  const attempt = props.attempt || {};
+  const scores = attempt.scores || {};
+  const scale = OutScaleOf(attempt);
+  return h(Card, {
+    className: 'ec-out-score-head',
+    title: L('本次评分', 'This attempt'),
+    right: h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' } },
+      OutModeBadge(attempt),
+      h(Pill, { tone: OutScoreTone(attempt) }, OutScoreText(attempt)),
+    ),
+  },
+  h('div', { className: 'ec-out-score-main' },
+    h('div', { className: 'ec-out-score-num' }, scale === 'ielts' ? String((Number(scores.total) || 0).toFixed(1)) : String((Number(scores.total) || 0).toFixed(1))),
+    h('div', { className: 'ec-out-score-side' },
+      h('div', { className: 'ec-out-score-cap' }, scale === 'ielts' ? 'IELTS Band' : L('六级 15 分制', 'CET-6 / 15')),
+      h('div', { className: 'ec-small ec-muted' }, props.subtitle || ''),
+    ),
+  ),
+  h(OutputCriteria, { scale, kind: attempt.kind, criteria: scores.criteria }),
+  attempt.feedback && attempt.feedback.bandGap ? h(OutputBandGap, { gap: attempt.feedback.bandGap }) : null,
+  attempt.feedback && attempt.feedback.summary
+    ? h('div', { className: 'ec-out-summary' }, h(RichText, { text: attempt.feedback.summary, className: 'ec-small' }))
+    : null,
+  );
+}
+function OutputBandGap(props) {
+  const gap = props.gap || {};
+  const rows = [];
+  if (Array.isArray(gap.toTarget) && gap.toTarget.length > 0) {
+    rows.push(h('div', { key: 'target', className: 'ec-out-gap-row' },
+      h(Pill, { tone: 'warn' }, L('离目标 ' + gap.target, 'To target ' + gap.target)),
+      h('ul', { className: 'ec-out-list' }, gap.toTarget.map((item, index) => h('li', { key: index }, item))),
+    ));
+  }
+  if (Array.isArray(gap.toNext) && gap.toNext.length > 0) {
+    rows.push(h('div', { key: 'next', className: 'ec-out-gap-row' },
+      h(Pill, { tone: 'brand' }, L('离下一档 ' + gap.next, 'To next ' + gap.next)),
+      h('ul', { className: 'ec-out-list' }, gap.toNext.map((item, index) => h('li', { key: index }, item))),
+    ));
+  }
+  if (rows.length === 0) return null;
+  return h('div', { className: 'ec-out-gap' }, rows);
+}
+function OutputErrorList(props) {
+  const errors = Array.isArray(props.errors) ? props.errors : [];
+  if (errors.length === 0) return null;
+  return h(Card, { title: L('逐句修改', 'Sentence fixes'), subtitle: L('引用你的原句 → 修改后 + 原因', 'Your sentence → fixed version + reason') },
+    h('div', { className: 'ec-out-errors' }, errors.map((item, index) => {
+      const fixed = item.corrected !== undefined ? item.corrected : item.suggested;
+      return h('div', { key: index, className: 'ec-out-error' },
+        h('div', { className: 'ec-out-error-top' },
+          item.criterion ? h(Pill, { tone: 'brand' }, String(item.criterion)) : null,
+          h('span', { className: 'ec-out-error-origin' }, item.original || ''),
+        ),
+        fixed ? h('div', { className: 'ec-out-error-fixed' }, h('span', { className: 'ec-out-arrow' }, '→'), ' ', fixed) : null,
+        item.reason ? h('div', { className: 'ec-small ec-muted' }, item.reason) : null,
+      );
+    })),
+  );
+}
+function OutputUpgradeList(props) {
+  const upgrades = Array.isArray(props.upgrades) ? props.upgrades : [];
+  if (upgrades.length === 0) return null;
+  return h(Card, { title: L('升格表达', 'Upgrade'), subtitle: L('把得分句升级成更高一档的写法', 'Turn a passing sentence into a higher-band one') },
+    h('div', { className: 'ec-out-upgrades' }, upgrades.map((item, index) => h('div', { key: index, className: 'ec-out-upgrade' },
+      h('div', { className: 'ec-out-upgrade-row' },
+        h('span', { className: 'ec-out-upgrade-before' }, item.before || ''),
+        h('span', { className: 'ec-out-arrow' }, '→'),
+        h('span', { className: 'ec-out-upgrade-after' }, item.after || ''),
+        item.targetBand ? h(Pill, { tone: 'ok' }, item.targetBand) : null,
+      ),
+      item.why ? h('div', { className: 'ec-small ec-muted' }, item.why) : null,
+    ))),
+  );
+}
+function OutputPhraseList(props) {
+  const phrases = Array.isArray(props.phrases) ? props.phrases : [];
+  if (phrases.length === 0) return null;
+  return h(Card, { title: L('更好表达', 'Better phrasing') },
+    h('div', { className: 'ec-out-phrases' }, phrases.map((item, index) => h('div', { key: index, className: 'ec-out-phrase' },
+      h('div', { className: 'ec-out-phrase-en' }, item.en || ''),
+      item.cn ? h('div', { className: 'ec-out-phrase-cn' }, item.cn) : null,
+      item.why ? h('div', { className: 'ec-small ec-muted' }, item.why) : null,
+    ))),
+  );
+}
+function OutputRewriteList(props) {
+  const rewrites = Array.isArray(props.rewrites) ? props.rewrites : [];
+  if (rewrites.length === 0) return null;
+  return h(Card, { title: L('地道改写', 'Native rewrite'), subtitle: L('中式表达 / 生硬表达 → 母语者说法', 'Chinglish → natural English') },
+    h('div', { className: 'ec-out-upgrades' }, rewrites.map((item, index) => h('div', { key: index, className: 'ec-out-upgrade' },
+      h('div', { className: 'ec-out-upgrade-row' },
+        h('span', { className: 'ec-out-upgrade-before' }, item.original || ''),
+        h('span', { className: 'ec-out-arrow' }, '→'),
+        h('span', { className: 'ec-out-upgrade-after' }, item.improved || ''),
+      ),
+      item.why ? h('div', { className: 'ec-small ec-muted' }, item.why) : null,
+    ))),
+  );
+}
+function OutputTextList(props) {
+  const items = Array.isArray(props.items) ? props.items.filter(Boolean) : [];
+  if (items.length === 0) return null;
+  return h(Card, { title: props.title, subtitle: props.subtitle },
+    props.numbered
+      ? h('ol', { className: 'ec-out-list' }, items.map((item, index) => h('li', { key: index }, item)))
+      : h('ul', { className: 'ec-out-list' }, items.map((item, index) => h('li', { key: index }, item))),
+  );
+}
+function OutputFeedback(props) {
+  const attempt = props.attempt || {};
+  const feedback = attempt.feedback || {};
+  return h('div', { className: 'ec-out-feedback' },
+    h(OutputScoreHeader, { attempt }),
+    h(OutputErrorList, { errors: feedback.errors }),
+    h(OutputPhraseList, { phrases: feedback.betterPhrases }),
+    h(OutputRewriteList, { rewrites: feedback.nativeRewrite }),
+    h(OutputUpgradeList, { upgrades: feedback.upgrades }),
+    feedback.referenceCompare
+      ? h(Card, { title: L('与参考译文对比', 'Against the reference') },
+        h(RichText, { text: feedback.referenceCompare, className: 'ec-small' }))
+      : null,
+    h(OutputTextList, { title: L('可以保持的亮点', 'What worked'), items: feedback.highlights }),
+    h(OutputTextList, { title: L('下一步', 'Next steps'), items: feedback.nextSteps, numbered: true }),
+    Array.isArray(feedback.followUps) && feedback.followUps.length > 0
+      ? h(Card, { title: L('考官可能追问', 'Possible follow-ups') },
+        h(Bullets, { items: feedback.followUps }))
+      : null,
+  );
+}
+/** 最近批改记录；点击「查看」把那条记录送回反馈区。 */
+function OutputHistoryPanel(props) {
+  const request = useAsync(
+    () => api.get('/output/history?kind=' + encodeURIComponent(props.kind) + '&limit=12'),
+    [props.kind, props.reloadKey || 0],
+  );
+  const [busy, setBusy] = React.useState(false);
+  function remove(id) {
+    if (busy) return;
+    setBusy(true);
+    api.post('/output/attempt/delete', { kind: props.kind, id })
+      .then(() => { request.reload(); if (props.onDeleted) props.onDeleted(id); })
+      .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
+      .finally(() => setBusy(false));
+  }
+  const items = request.data && Array.isArray(request.data.items) ? request.data.items : [];
+  return h(Card, {
+    title: L('批改历史', 'History'),
+    subtitle: L('最近 12 条；可点开复盘或删除', 'Last 12 attempts; reopen or delete'),
+    right: request.loading ? h('span', { className: 'ec-spinner' }) : null,
+  },
+  items.length === 0
+    ? h(Empty, { icon: 'pen', title: L('还没有批改记录', 'No attempts yet'), desc: L('交卷后会出现在这里。', 'Graded attempts appear here.') })
+    : h('div', { className: 'ec-out-history' }, items.map((item) => h('div', { key: item.id, className: 'ec-out-history-row' },
+      h('div', { className: 'ec-out-history-main' },
+        h('div', { className: 'ec-out-history-top' },
+          OutModeBadge(item),
+          h('span', { className: 'ec-out-history-score' }, OutScoreText(item)),
+        ),
+        h('div', { className: 'ec-small ec-muted ec-out-history-snippet' },
+          (item.feedback && item.feedback.summary) || item.prompt || item.sourceCn || item.transcript || ''),
+      ),
+      h('div', { className: 'ec-out-history-actions' },
+        h('span', { className: 'ec-tiny ec-faint' }, fmtDateTime(item.at)),
+        h(Btn, { size: 'sm', variant: 'ghost', icon: 'eye', onClick: () => props.onOpen(item) }, L('查看', 'View')),
+        h(Btn, { size: 'sm', variant: 'ghost', icon: 'trash', disabled: busy, onClick: () => remove(item.id) }, L('删除', 'Delete')),
+      ),
+    ))),
+  );
+}
+/** 题库下拉：来自 /data/open-prompts（真实真题题干，只读）。 */
+function OutputBankSelect(props) {
+  const bank = props.bank;
+  const all = bank && Array.isArray(bank.data && bank.data.items) ? bank.data.items : [];
+  const items = props.exam ? all.filter((item) => item.exam === props.exam) : all;
+  if (bank && bank.loading) {
+    return h('div', { className: 'ec-small ec-muted' }, L('正在载入真题题干…', 'Loading prompt bank…'));
+  }
+  if (items.length === 0) {
+    return h('div', { className: 'ec-small ec-muted' },
+      L('题库暂不可用：可直接粘贴任意真题题干练习。', 'Bank unavailable — paste any prompt you have.'));
+  }
+  return h('div', { className: 'ec-out-bank' },
+    h('select', {
+      className: 'ec-select',
+      value: props.value || '',
+      onChange: (event) => props.onChange(event.target.value),
+    },
+    h('option', { value: '' }, L('（不选，自行粘贴题干）', '(none — paste your own)')),
+    items.map((item) => h('option', { key: item.id, value: item.id },
+      [item.year ? item.year + (item.month ? '.' + item.month : '') : '', item.set ? '第 ' + item.set + ' 套' : '', item.title || item.titleEn || item.prompt.slice(0, 40)].filter(Boolean).join(' · '))),
+    ),
+    items.length > 0 ? h('div', { className: 'ec-tiny ec-faint' }, L('共 ' + items.length + ' 道真题题干', items.length + ' verified prompts')) : null,
+  );
+}
+CSS_CHUNKS.push(`
+.ec-out { display: flex; flex-direction: column; gap: 16px; }
+.ec-out-head { display: flex; flex-direction: column; gap: 4px; }
+.ec-out-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .04em; color: var(--ec-brand); font-weight: 600; }
+.ec-out-title { font-size: 20px; font-weight: 780; line-height: 1.35; color: var(--ec-text); }
+.ec-out-sub { font-size: 12.5px; color: var(--ec-text-2); }
+.ec-out-config { display: flex; flex-direction: column; gap: 14px; }
+.ec-out-config-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ec-out-config-grow { flex: 1 1 220px; min-width: 0; }
+.ec-out-bank { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ec-out-bank .ec-select { flex: 1 1 260px; min-width: 0; }
+.ec-out-editor { display: flex; flex-direction: column; gap: 10px; }
+.ec-out-editor-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ec-out-timer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ec-out-timer-value { font-size: 22px; letter-spacing: .02em; }
+.ec-out-counter { font-size: 12px; color: var(--ec-text-3); font-variant-numeric: tabular-nums; }
+.ec-out-counter[data-ok="true"] { color: var(--ec-ok); }
+.ec-out-score-head { background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ec-brand) 8%, transparent), transparent 62%), var(--ec-surface); }
+.ec-out-score-main { display: flex; align-items: baseline; gap: 12px; margin: 12px 0 4px; }
+.ec-out-score-num { font-size: 44px; font-weight: 820; line-height: 1; color: var(--ec-text); font-variant-numeric: tabular-nums; }
+.ec-out-score-side { display: flex; flex-direction: column; gap: 2px; }
+.ec-out-score-cap { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ec-text-3); }
+.ec-out-criteria { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+.ec-out-criterion-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ec-out-criterion-label { font-size: 12px; color: var(--ec-text-2); }
+.ec-out-criterion-value { font-size: 14px; font-weight: 700; color: var(--ec-text); font-variant-numeric: tabular-nums; }
+.ec-out-gap { display: grid; gap: 10px; margin-top: 12px; }
+.ec-out-gap-row { padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2); }
+.ec-out-gap-row .ec-pill { margin-bottom: 6px; }
+.ec-out-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: var(--ec-text-2); }
+.ec-out-summary { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2); line-height: 1.7; }
+.ec-out-feedback { display: flex; flex-direction: column; gap: 16px; }
+.ec-out-errors, .ec-out-upgrades, .ec-out-phrases { display: flex; flex-direction: column; gap: 10px; }
+.ec-out-error { padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2); border-left: 3px solid color-mix(in srgb, var(--ec-warn) 55%, transparent); }
+.ec-out-error-top { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+.ec-out-error-origin { flex: 1; min-width: 0; font-size: 13px; line-height: 1.6; color: var(--ec-text-2); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ec-bad) 55%, transparent); }
+.ec-out-error-fixed { font-size: 13.5px; line-height: 1.6; color: var(--ec-text); font-weight: 560; }
+.ec-out-arrow { color: var(--ec-brand); font-weight: 700; }
+.ec-out-upgrade { padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2); }
+.ec-out-upgrade-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; line-height: 1.6; }
+.ec-out-upgrade-before { color: var(--ec-text-2); }
+.ec-out-upgrade-after { color: var(--ec-text); font-weight: 600; }
+.ec-out-phrase { padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2); }
+.ec-out-phrase-en { font-size: 14px; font-weight: 620; color: var(--ec-text); }
+.ec-out-phrase-cn { font-size: 12.5px; color: var(--ec-text-2); margin-top: 2px; }
+.ec-out-history { display: flex; flex-direction: column; gap: 8px; }
+.ec-out-history-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2); flex-wrap: wrap; }
+.ec-out-history-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 260px; }
+.ec-out-history-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ec-out-history-score { font-size: 13px; font-weight: 700; color: var(--ec-text); font-variant-numeric: tabular-nums; }
+.ec-out-history-snippet { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ec-out-history-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ec-out-hint { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ec-brand) 7%, transparent); font-size: 12.5px; line-height: 1.7; color: var(--ec-text-2); }
+@media (max-width: 720px) {
+  .ec-out-title { font-size: 17px; }
+  .ec-out-score-num { font-size: 34px; }
+  .ec-out-timer-value { font-size: 19px; }
+  .ec-out-history-actions { width: 100%; justify-content: flex-end; }
+}
+`);
+
     // ===== parts/50-app.js ===================================================
 const TAB_ICONS = {
   dashboard: 'grid',
@@ -2731,6 +3114,12 @@ function renderView(tabId, viewProps) {
       return h(ListeningView, viewProps);
     case 'reading':
       return h(ReadingView, viewProps);
+    case 'writing':
+      return h(WritingView, viewProps);
+    case 'translation':
+      return h(TranslationView, viewProps);
+    case 'speaking':
+      return h(SpeakingView, viewProps);
     case 'shadowing':
       return h(ShadowingView, viewProps);
     case 'settings':
@@ -3139,6 +3528,27 @@ CSS_CHUNKS.push(`
 .ec-dash-radar-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 7px; background: var(--dsw-alias-brand-primary, #5b6cff); }
 `);
 CSS_CHUNKS.push(`
+.ec-dash-track-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ec-dash-track-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 0; border: 0; border-radius: 999px;
+  background: none; font: inherit; color: inherit; cursor: pointer;
+}
+.ec-dash-track-pill .ec-pill { transition: box-shadow .16s ease; }
+.ec-dash-track-pill:hover .ec-pill { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-brand) 12%, transparent); }
+.ec-dash-track-pill:focus-visible { outline: 2px solid var(--ec-brand); outline-offset: 2px; }
+.ec-dash-track-switch {
+  font-size: 11px; font-weight: 560; color: var(--ec-text-3);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.ec-dash-track-pill:hover .ec-dash-track-switch { color: var(--ec-brand); }
+.ec-dash-kpi-ielts {
+  border-color: color-mix(in srgb, var(--ec-ok) 26%, var(--ec-border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ec-ok) 5%, var(--ec-surface)), var(--ec-surface));
+}
+.ec-dash-kpi-ielts:hover { border-color: color-mix(in srgb, var(--ec-ok) 42%, var(--ec-border)); }
+`);
+CSS_CHUNKS.push(`
 .ec-dash-skill-card {
   padding: 14px 15px; border-radius: var(--ec-radius);
   border: 1px solid var(--ec-border); background: var(--ec-surface);
@@ -3212,6 +3622,92 @@ function DashboardHeatStyle(count, max) {
   const level = Math.max(1, Math.min(4, Math.ceil(ratio * 4)));
   const alpha = [0, 22, 42, 64, 86][level];
   return { background: `color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) ${alpha}%, transparent)` };
+}
+const DASH_TRACK_VALUES = ['cet6', 'ielts', 'both'];
+/** One raw track value → 'cet6' | 'ielts' | 'both', or '' when unknown. */
+function DashboardTrackValue(value) {
+  const text = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+  return DASH_TRACK_VALUES.indexOf(text) >= 0 ? text : '';
+}
+/** Effective track: profile.examTrack wins, then examInfo.track, else cet6. */
+function DashboardTrack(profile, examInfo) {
+  const fromProfile = DashboardTrackValue(profile && profile.examTrack);
+  if (fromProfile) return fromProfile;
+  const fromExamInfo = DashboardTrackValue(examInfo && examInfo.track);
+  if (fromExamInfo) return fromExamInfo;
+  return 'cet6';
+}
+/** Badge label + pill tone for a normalized track. */
+function DashboardTrackLabel(track) {
+  if (track === 'ielts') return { zh: '雅思', en: 'IELTS', tone: 'ok' };
+  if (track === 'both') return { zh: '双轨', en: 'Dual track', tone: 'brand' };
+  return { zh: '六级', en: 'CET-6', tone: 'brand' };
+}
+/** Strict local 'YYYY-MM-DD' text, or '' when the value is not a real date. */
+function DashboardDateText(value) {
+  const text = String(value === null || value === undefined ? '' : value).trim().slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return '';
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (Number.isNaN(date.getTime())) return '';
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return '';
+  return text;
+}
+/** 'YYYY/MM/DD' from a validated date, formatted without any UTC shift. */
+function DashboardDateLabel(value) {
+  const text = DashboardDateText(value);
+  return text ? text.split('-').join('/') : '';
+}
+/**
+ * Whole days from today to an ISO date, counted on local calendar days
+ * (so "today" is always 0 regardless of the time of day). `now` is only
+ * there to make the helper testable.
+ */
+function DashboardDaysLeft(iso, now) {
+  const text = DashboardDateText(iso);
+  if (!text) return null;
+  const base = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+  if (Number.isNaN(base.getTime())) return null;
+  const parts = text.split('-').map(Number);
+  const start = Date.UTC(base.getFullYear(), base.getMonth(), base.getDate());
+  const end = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+  return Math.round((end - start) / 86400000);
+}
+/** Finite number or null (Number(null | '' | undefined) would become 0). */
+function DashboardNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+/** IELTS band snapped to the official 0.5 step and clamped to 0–9. */
+function DashboardBand(value) {
+  const band = DashboardNumber(value);
+  if (band === null) return null;
+  return Math.round(clampNumber(band, 0, 9) * 2) / 2;
+}
+/** '6.5' / '7.0' for display; '' when there is no usable band. */
+function DashboardBandText(value) {
+  const band = DashboardBand(value);
+  return band === null ? '' : band.toFixed(1);
+}
+/** IELTS countdown fallback chain → { date, daysLeft, targetBand }. */
+function DashboardIelts(examInfo, stats, profile) {
+  const info = profile || {};
+  const fromExamInfo = (examInfo && examInfo.ielts) || {};
+  const fromStats = (stats && stats.exam && stats.exam.ielts) || {};
+  const date = DashboardDateText(fromExamInfo.date || fromStats.date || info.ieltsExamDate);
+  let daysLeft = DashboardNumber(fromExamInfo.daysLeft);
+  if (daysLeft === null) daysLeft = DashboardNumber(fromStats.daysLeft);
+  if (daysLeft === null && date) daysLeft = DashboardDaysLeft(date);
+  if (daysLeft !== null) daysLeft = Math.round(daysLeft);
+  let targetBand = DashboardBand(fromExamInfo.targetBand);
+  if (targetBand === null) targetBand = DashboardBand(fromStats.targetBand);
+  if (targetBand === null) targetBand = DashboardBand(info.ieltsTargetBand);
+  if (targetBand === null) targetBand = 6.5;
+  return { date: date || null, daysLeft: daysLeft, targetBand: targetBand };
 }
 const DASH_RADAR_AXES = [
   { key: 'vocab', zh: '词汇', en: 'Vocab' },
@@ -3441,13 +3937,21 @@ function DashboardView(props) {
   const todayMinutes = Number(todayStats.minutes) || 0;
   const streak = stats.streak || { current: 0, best: 0 };
   const exam = stats.exam || {};
-  const examDate = exam.date || (props.examInfo && props.examInfo.date) || '';
+  const examInfo = props.examInfo || {};
+  const examDate = exam.date || examInfo.date || '';
   const examDaysLeft = examDate && Number.isFinite(Number(exam.daysLeft))
     ? Number(exam.daysLeft)
-    : examDate && Number.isFinite(Number(props.examInfo && props.examInfo.daysLeft))
-      ? Number(props.examInfo.daysLeft)
+    : examDate && Number.isFinite(Number(examInfo.daysLeft))
+      ? Number(examInfo.daysLeft)
       : null;
   const targetScore = Number(exam.targetScore) || Number(profile.targetScore) || 500;
+  const examTrack = DashboardTrack(profile, examInfo.track ? examInfo : { track: exam.track });
+  const trackLabel = DashboardTrackLabel(examTrack);
+  const ielts = DashboardIelts(examInfo, stats, profile);
+  const hasIeltsDate = Boolean(ielts.date);
+  const ieltsPrimary = examTrack === 'ielts' && hasIeltsDate;
+  const showIeltsCard = examTrack === 'both' && hasIeltsDate;
+  const showTrackBadge = examTrack !== 'cet6';
   const dueNow = Number(stats.dueNow) || 0;
   const newAvailable = Number(
     stats && stats.availableNew !== undefined && stats.availableNew !== null
@@ -3465,6 +3969,18 @@ function DashboardView(props) {
   function startNew() {
     writeLocal('vocab-focus', 'new');
     go('vocabulary');
+  }
+  function openTrackSettings() {
+    if (typeof props.toast === 'function') {
+      props.toast(
+        L(
+          `当前是「${trackLabel.zh}」备考轨道，可在「设置 → 备考设置」里切换。`,
+          `Current track: ${trackLabel.en}. You can change it in Settings → Study plan.`,
+        ),
+        'info',
+      );
+    }
+    if (typeof go === 'function') go('settings');
   }
   function renderProgressRow(label, value, total) {
     const percent = Math.round(percentOf(value, total));
@@ -3536,6 +4052,30 @@ function DashboardView(props) {
     for (let index = 0; index < fillers.length && items.length < 2; index += 1) items.push(fillers[index]);
     return items.slice(0, 3);
   }
+  const cet6ExamCard = {
+    key: 'exam',
+    title: L('考试倒计时', 'Exam countdown'),
+    icon: 'timer',
+    value: examDate && examDaysLeft !== null && examDaysLeft >= 0 ? String(examDaysLeft) : '—',
+    hint: examDate
+      ? `${fmtDate(examDate, true)} · ${L('目标', 'Target')} ${targetScore}`
+      : L(`目标 ${targetScore} 分`, `Target ${targetScore}`),
+    tone: undefined,
+  };
+  const ieltsDaysText = ielts.daysLeft !== null && ielts.daysLeft >= 0 ? String(ielts.daysLeft) : '—';
+  const ieltsBandText = DashboardBandText(ielts.targetBand);
+  const ieltsCard = {
+    key: 'ielts',
+    title: L('雅思倒计时', 'IELTS'),
+    icon: 'timer',
+    value: ieltsDaysText,
+    hint: ielts.date
+      ? `${DashboardDateLabel(ielts.date)} · ${L('目标', 'Target')} ${ieltsBandText}`
+      : L(`目标 ${ieltsBandText}`, `Target ${ieltsBandText}`),
+    tone: ieltsDaysText === '—' ? undefined : 'ok',
+    iconTone: 'ok',
+    className: 'ec-dash-kpi-ielts',
+  };
   const kpiCards = [
     {
       key: 'review',
@@ -3561,17 +4101,9 @@ function DashboardView(props) {
       hint: L(`最佳 ${streak.best || 0} 天`, `Best ${streak.best || 0} days`),
       tone: undefined,
     },
-    {
-      key: 'exam',
-      title: L('考试倒计时', 'Exam countdown'),
-      icon: 'timer',
-      value: examDate && examDaysLeft >= 0 ? String(examDaysLeft) : '—',
-      hint: examDate
-        ? `${fmtDate(examDate, true)} · ${L('目标', 'Target')} ${targetScore}`
-        : L(`目标 ${targetScore} 分`, `Target ${targetScore}`),
-      tone: undefined,
-    },
+    ieltsPrimary ? ieltsCard : cet6ExamCard,
   ];
+  if (showIeltsCard) kpiCards.push(ieltsCard);
   const skills = [
     { tab: 'listening', icon: 'headphones', zh: '真题听力', en: 'Past listening', count: realSummary.listeningPapers || 0, unitZh: '套', unitEn: 'papers' },
     { tab: 'reading', icon: 'reading', zh: '真题阅读', en: 'Past reading', count: realSummary.readingSections || 0, unitZh: '篇', unitEn: 'sections' },
@@ -3580,13 +4112,27 @@ function DashboardView(props) {
   const activityItems = activityRequest.data && Array.isArray(activityRequest.data.items)
     ? activityRequest.data.items
     : [];
+  const eyebrowNode = h('div', { className: 'ec-hero-eyebrow' },
+    h(Icon, { name: 'sparkles', size: 13 }),
+    L('今日学习计划', 'Today’s study plan'),
+  );
   return h('div', null,
     h('div', { className: 'ec-hero' },
       h('div', { className: 'ec-hero-main' },
-        h('div', { className: 'ec-hero-eyebrow' },
-          h(Icon, { name: 'sparkles', size: 13 }),
-          L('今日学习计划', 'Today’s study plan'),
-        ),
+        showTrackBadge
+          ? h('div', { className: 'ec-dash-track-row' },
+            eyebrowNode,
+            h('button', {
+              type: 'button',
+              className: 'ec-dash-track-pill',
+              title: L('当前备考轨道，点击去设置里切换', 'Current study track — click to change it in Settings'),
+              onClick: openTrackSettings,
+            },
+              h(Pill, { tone: trackLabel.tone }, L(trackLabel.zh, trackLabel.en)),
+              h('span', { className: 'ec-dash-track-switch' }, L('切换', 'Switch')),
+            ),
+          )
+          : eyebrowNode,
         h('div', { className: 'ec-hero-title' },
           `${DashboardGreeting()}，${L('继续冲刺六级', 'keep pushing for CET-6')}`,
         ),
@@ -3660,13 +4206,17 @@ function DashboardView(props) {
     ),
     h('div', { className: 'ec-grid ec-grid-4' }, kpiCards.map(function (item) {
       return h('div', { key: item.key },
-        h(Card, { style: { height: '100%' } },
+        h(Card, { style: { height: '100%' }, className: item.className },
           h('div', { className: 'ec-row-between' },
             h('span', { className: 'ec-stat-label' }, item.title),
             h(Icon, {
               name: item.icon,
               size: 14,
-              style: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)' },
+              style: {
+                color: item.iconTone
+                  ? `var(--ec-${item.iconTone})`
+                  : 'var(--dsw-alias-label-tertiary, #8a8f98)',
+              },
             }),
           ),
           h('div', {
@@ -3904,6 +4454,40 @@ CSS_CHUNKS.push(`
 .ec-stats-table tr:last-child td { border-bottom: 0; }
 .ec-stats-table td b { color: var(--ec-text); font-weight: 600; }
 .ec-stats-empty-mini { font-size: 12.5px; color: var(--ec-text-3); padding: 14px 0 4px; }
+.ec-out-trend-dims { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.ec-out-trend-dim-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ec-out-trend-rows { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
+.ec-out-trend-row {
+  display: flex; align-items: center; gap: 10px; padding: 7px 8px;
+  border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  text-align: left; color: var(--ec-text);
+}
+.ec-out-trend-row:hover { background: var(--ec-surface-2); }
+.ec-out-trend-kind { font-size: 12.5px; font-weight: 600; min-width: 42px; }
+.ec-out-trend-score { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ec-out-trend-when { margin-left: auto; }
+.ec-mistakes-toolbar { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.ec-mistakes-causes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ec-mistakes-cause {
+  border: 1px solid var(--ec-border); background: var(--ec-surface); color: var(--ec-text-2);
+  font-size: 12px; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+}
+.ec-mistakes-cause:hover { background: var(--ec-surface-3); }
+.ec-mistakes-cause.is-active { border-color: var(--ec-brand); color: var(--ec-brand); background: color-mix(in srgb, var(--ec-brand) 10%, transparent); }
+.ec-mistakes-list { display: flex; flex-direction: column; gap: 10px; }
+.ec-mistake {
+  padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2);
+  border-left: 3px solid color-mix(in srgb, var(--ec-warn) 55%, transparent);
+}
+.ec-mistake.is-resolved { border-left-color: color-mix(in srgb, var(--ec-ok) 55%, transparent); opacity: .85; }
+.ec-mistake-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.ec-mistake-question { font-size: 13px; line-height: 1.6; color: var(--ec-text); margin-bottom: 4px; }
+.ec-mistake-answers { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; margin-bottom: 8px; }
+.ec-mistake-yours { color: var(--ec-bad); }
+.ec-mistake-correct { color: var(--ec-ok); font-weight: 600; }
+.ec-mistake-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ec-mistake-cause-select { width: auto; min-width: 130px; }
+.ec-mistake-note { flex: 1 1 220px; min-width: 0; }
 @media (max-width: 760px) {
   .ec-stats-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ec-stats-vocab-rows { grid-template-columns: 1fr; }
@@ -4176,11 +4760,176 @@ function StatsLocalDaily() {
   return out;
 }
 let StatsViewCache = null;
+/** 输出训练（写作/翻译/口语）的分项均值与最近记录，用于定位短板维度。 */
+function StatsOutputTrend(items) {
+  const list = Array.isArray(items) ? items : [];
+  const dimensions = {};
+  for (const item of list) {
+    const scores = (item && item.scores) || {};
+    const criteria = scores.criteria && typeof scores.criteria === 'object' ? scores.criteria : {};
+    const max = scores.scale === 'ielts' ? 9 : 15;
+    for (const [key, value] of Object.entries(criteria)) {
+      const n = Number(value);
+      if (!Number.isFinite(n)) continue;
+      const slot = dimensions[key] || (dimensions[key] = { sum: 0, count: 0, max });
+      slot.sum += n;
+      slot.count += 1;
+      slot.max = Math.max(slot.max, max);
+    }
+  }
+  const dims = Object.keys(dimensions)
+    .map((key) => ({
+      key,
+      avg: dimensions[key].sum / dimensions[key].count,
+      max: dimensions[key].max,
+      count: dimensions[key].count,
+    }))
+    .sort((a, b) => a.avg / a.max - b.avg / b.max);
+  return { rows: list.slice(0, 8), dims };
+}
+const STATS_MISTAKE_CAUSES = ['词汇障碍', '同义替换未识别', '长难句误解', '定位偏差', '粗心'];
+/** 错题复盘：按错因统计、标记攻克、写笔记、跳回对应题库重做。 */
+function StatsMistakes(props) {
+  const { api, toast, go, L } = props;
+  const [cause, setCause] = React.useState('');
+  const [status, setStatus] = React.useState('open');
+  const [nonce, setNonce] = React.useState(0);
+  const [drafts, setDrafts] = React.useState({});
+  const [saving, setSaving] = React.useState('');
+  const request = useAsync(
+    () => api.get('/mistakes?status=' + status + (cause ? '&cause=' + encodeURIComponent(cause) : '') + '&limit=100'),
+    [cause, status, nonce],
+  );
+  function patch(id, body, label) {
+    if (saving !== '') return;
+    setSaving(id);
+    api.post('/mistakes/update', Object.assign({ id }, body))
+      .then(() => {
+        if (label) toast(label, 'success');
+        request.reload();
+      })
+      .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
+      .finally(() => setSaving(''));
+  }
+  function remove(id) {
+    if (saving !== '') return;
+    setSaving(id);
+    api.post('/mistakes/delete', { id })
+      .then(() => request.reload())
+      .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
+      .finally(() => setSaving(''));
+  }
+  const data = request.data || {};
+  const items = Array.isArray(data.items) ? data.items : [];
+  const stats = data.stats || { total: 0, open: 0, resolved: 0, byCause: {} };
+  return h(Card, {
+    title: L('错题复盘', 'Mistake review'),
+    subtitle: L('阅读 / 听力交卷自动收录；按错因定位薄弱环节，标记攻克或重做。',
+      'Wrong answers from reading and listening, grouped by cause.'),
+    right: request.loading ? h('span', { className: 'ec-spinner' }) : null,
+  },
+  h('div', { className: 'ec-mistakes-toolbar' },
+    h(Segmented, {
+      options: [{ value: 'open', label: L('待复盘 ' + stats.open, 'Open ' + stats.open) }, { value: 'resolved', label: L('已攻克 ' + stats.resolved, 'Fixed ' + stats.resolved) }],
+      value: status,
+      onChange: (next) => setStatus(next === 'resolved' ? 'resolved' : 'open'),
+      size: 'sm',
+    }),
+    h('div', { className: 'ec-mistakes-causes' },
+      h('button', {
+        type: 'button',
+        className: 'ec-mistakes-cause' + (cause === '' ? ' is-active' : ''),
+        onClick: () => setCause(''),
+      }, L('全部错因', 'All causes')),
+      STATS_MISTAKE_CAUSES.map((name) => {
+        const count = Number(stats.byCause && stats.byCause[name]) || 0;
+        return h('button', {
+          key: name,
+          type: 'button',
+          className: 'ec-mistakes-cause' + (cause === name ? ' is-active' : ''),
+          onClick: () => setCause(cause === name ? '' : name),
+        }, name + (count > 0 ? ' ' + count : ''));
+      }),
+    ),
+  ),
+  request.loading && items.length === 0
+    ? h('div', { className: 'ec-stats-empty-mini' }, L('正在读取错题…', 'Loading mistakes…'))
+    : items.length === 0
+      ? h(Empty, {
+        icon: 'target',
+        title: status === 'resolved' ? L('还没有标记攻克的错题', 'No fixed mistakes yet') : L('这个筛选下没有错题', 'No mistakes in this filter'),
+        desc: L('交卷时系统会自动把错题收进来；也可以切到「全部错因」看看。', 'Submit a reading/listening paper and wrong answers land here.'),
+      })
+      : h('div', { className: 'ec-mistakes-list' }, items.map((item) => {
+        const draft = drafts[item.id] !== undefined ? drafts[item.id] : item.note;
+        return h('div', { key: item.id, className: 'ec-mistake' + (item.resolved ? ' is-resolved' : '') },
+          h('div', { className: 'ec-mistake-top' },
+            h(Pill, { tone: item.source === 'listening' ? 'brand' : 'ok' },
+              item.source === 'listening' ? L('听力', 'Listening') : L('阅读', 'Reading')),
+            h('span', { className: 'ec-small ec-muted' },
+              [item.paperTitle || item.paperId, item.sectionTitle, item.questionId ? L('第 ' + item.questionId + ' 题', 'Q' + item.questionId) : ''].filter(Boolean).join(' · ')),
+            item.kind ? h('span', { className: 'ec-tiny ec-faint' }, String(item.kind)) : null,
+            item.resolved ? h(Pill, { tone: 'ok' }, L('已攻克', 'Fixed')) : null,
+          ),
+          item.question ? h('div', { className: 'ec-mistake-question' }, String(item.question)) : null,
+          h('div', { className: 'ec-mistake-answers' },
+            h('span', { className: 'ec-mistake-yours' }, L('你的作答 ', 'Yours ') + (item.userAnswer || '—')),
+            h('span', { className: 'ec-mistake-correct' }, L('正确答案 ', 'Correct ') + (item.correctAnswer || '—')),
+          ),
+          h('div', { className: 'ec-mistake-controls' },
+            h('select', {
+              className: 'ec-select ec-mistake-cause-select',
+              value: item.cause || '',
+              onChange: (event) => patch(item.id, { cause: event.target.value }, L('错因已记录', 'Cause saved')),
+            },
+            h('option', { value: '' }, L('选择错因…', 'Pick a cause…')),
+            STATS_MISTAKE_CAUSES.map((name) => h('option', { key: name, value: name }, name)),
+            ),
+            h('input', {
+              className: 'ec-input ec-mistake-note',
+              value: draft === undefined ? '' : draft,
+              placeholder: L('复盘笔记：错在哪、下次怎么避免', 'Review note: what went wrong, how to avoid it'),
+              onChange: (event) => setDrafts(Object.assign({}, drafts, { [item.id]: event.target.value })),
+            }),
+            h(Btn, {
+              size: 'sm',
+              variant: 'ghost',
+              icon: 'check',
+              disabled: saving === item.id || draft === item.note,
+              onClick: () => patch(item.id, { note: draft }, L('笔记已保存', 'Note saved')),
+            }, L('保存笔记', 'Save note')),
+            h(Btn, {
+              size: 'sm',
+              variant: item.resolved ? 'outline' : 'primary',
+              icon: item.resolved ? 'rotate' : 'check',
+              disabled: saving === item.id,
+              onClick: () => patch(item.id, { resolved: !item.resolved }, item.resolved ? L('已重新打开', 'Reopened') : L('标记为已攻克', 'Marked as fixed')),
+            }, item.resolved ? L('重新打开', 'Reopen') : L('标记攻克', 'Mark fixed')),
+            h(Btn, {
+              size: 'sm',
+              variant: 'ghost',
+              icon: 'arrow-right',
+              onClick: () => go(item.source === 'listening' ? 'listening' : 'reading'),
+            }, L('去重做', 'Practice')),
+            h(Btn, {
+              size: 'sm',
+              variant: 'ghost',
+              icon: 'trash',
+              disabled: saving === item.id,
+              onClick: () => remove(item.id),
+            }, L('删除', 'Delete')),
+          ),
+        );
+      })),
+  );
+}
 function StatsView(props) {
   const { api, stats: bootStats, go, L } = props;
   const [range, setRange] = React.useState(30);
   const now = useNow(60000, true);
   const request = useAsync(() => api.get('/data/export'), []);
+  const outputRequest = useAsync(() => api.get('/output/history?limit=20'), []);
+  const outputTrend = StatsOutputTrend(outputRequest.data && outputRequest.data.items);
   if (request.data) StatsViewCache = request.data;
   const cached = request.data || StatsViewCache;
   const loading = request.loading && !cached;
@@ -4282,6 +5031,43 @@ function StatsView(props) {
         h('span', null, L('活跃 ', 'Active '), h('b', null, String(rangeTotals.activeDays)), L(' 天', ' days')),
       ),
     ),
+    h(Card, {
+      title: L('输出训练趋势', 'Output trend'),
+      subtitle: L('写作 / 翻译 / 口语最近批改的分项均值（越靠前越需要补）', 'Recent writing / translation / speaking criteria, weakest first'),
+    },
+    outputRequest.loading
+      ? h('div', { className: 'ec-stats-empty-mini' }, L('正在读取批改记录…', 'Loading attempts…'))
+      : outputTrend.rows.length === 0
+        ? h('div', { className: 'ec-stats-empty-mini' },
+          L('还没有批改记录：去「写作 / 翻译 / 口语」交一次卷，这里就会出现分项趋势。',
+            'No graded attempts yet — submit one in Writing / Translation / Speaking.'))
+        : h('div', null,
+          h('div', { className: 'ec-out-trend-dims' }, outputTrend.dims.map((dim) =>
+            h('div', { key: dim.key, className: 'ec-out-trend-dim' },
+              h('div', { className: 'ec-out-trend-dim-top' },
+                h('span', { className: 'ec-small' }, OutDimLabel(dim.key)),
+                h('span', { className: 'ec-small ec-muted' }, dim.avg.toFixed(1) + ' / ' + dim.max + ' · ' + dim.count + L(' 次', 'x')),
+              ),
+              h(ProgressBar, {
+                value: dim.avg,
+                total: dim.max,
+                tone: dim.avg / dim.max >= 0.7 ? 'ok' : dim.avg / dim.max >= 0.5 ? 'brand' : 'warn',
+              }),
+            ))),
+          h('div', { className: 'ec-out-trend-rows' }, outputTrend.rows.map((item, index) =>
+            h('button', {
+              key: item.id || index,
+              type: 'button',
+              className: 'ec-out-trend-row',
+              onClick: () => go(item.kind === 'speaking' ? 'speaking' : item.kind === 'translation' ? 'translation' : 'writing'),
+            },
+            h('span', { className: 'ec-out-trend-kind' }, OutKindLabel(item.kind)),
+            h('span', { className: 'ec-out-trend-score' }, OutScoreText(item)),
+            h('span', { className: 'ec-small ec-muted ec-out-trend-when' }, fmtDateTime(item.at)),
+            ))),
+        ),
+    ),
+    h(StatsMistakes, { api, toast, go, L }),
     h('div', { className: 'ec-grid-2' },
       h(Card, { title: L('词汇掌握', 'Vocabulary'), subtitle: L(`生词本共 ${vocab.totalWords} 个词`, `${vocab.totalWords} words in your notebook`) },
         h('div', { className: 'ec-stats-vocab-bar' },
@@ -4452,11 +5238,145 @@ CSS_CHUNKS.push(`
   border-radius: 8px;
 }
 .ec-vocab-ai-example + .ec-vocab-ai-example { margin-top: 6px; }
+.ec-vocab-ai-list { display: flex; flex-direction: column; gap: 6px; }
+.ec-vocab-ai-tag { margin-left: 6px; }
+.ec-vocab-ai-tip {
+  display: flex; align-items: flex-start; gap: 6px;
+  padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--ec-warn) 9%, transparent);
+  color: var(--ec-warn); font-size: 12.5px; line-height: 1.65;
+}
+`);
+CSS_CHUNKS.push(`
+.ec-vocab-spell-card { text-align: left; }
+.ec-vocab-spell-prompt-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.ec-vocab-spell-prompt {
+  font-size: 15px; line-height: 1.6; font-weight: 560;
+  color: var(--dsw-alias-label-primary, #1f2329);
+}
+.ec-vocab-spell-speak {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; flex: 0 0 auto; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ec-brand, #4e6bff) 34%, transparent);
+  background: color-mix(in srgb, var(--ec-brand, #4e6bff) 9%, transparent);
+  color: var(--ec-brand, #4e6bff); cursor: pointer;
+  transition: background .12s ease, transform .12s ease;
+}
+.ec-vocab-spell-speak:hover { background: color-mix(in srgb, var(--ec-brand, #4e6bff) 18%, transparent); }
+.ec-vocab-spell-speak:active { transform: scale(.94); }
+.ec-vocab-spell-speak:focus-visible { outline: 2px solid var(--ec-brand, #4e6bff); outline-offset: 2px; }
+.ec-vocab-spell-speak.is-speaking svg { animation: ec-vocab-speak-spin .9s linear infinite; }
+.ec-vocab-spell-context {
+  margin-top: 12px; padding: 9px 12px; border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
+  font-size: 13.5px; line-height: 1.8;
+  color: var(--dsw-alias-label-secondary, #5c6370);
+}
+.ec-vocab-spell-blank {
+  display: inline-block; min-width: 62px; margin: 0 2px;
+  border-bottom: 2px solid var(--dsw-alias-brand-primary, #5b6cff);
+  text-align: center; line-height: 1.2;
+}
+.ec-vocab-spell-input {
+  margin-top: 12px; width: 100%; text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 19px; letter-spacing: 3px; font-weight: 620;
+}
+.ec-vocab-spell-input[data-verdict="ok"] { border-color: color-mix(in srgb, var(--ec-ok) 60%, transparent); }
+.ec-vocab-spell-input[data-verdict="warn"] { border-color: color-mix(in srgb, var(--ec-warn) 60%, transparent); }
+.ec-vocab-spell-input[data-verdict="bad"] { border-color: color-mix(in srgb, var(--ec-bad) 60%, transparent); }
+.ec-vocab-spell-chars {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 2px; margin-top: 10px; min-height: 24px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 17px; letter-spacing: 1px;
+}
+.ec-vocab-spell-char {
+  min-width: 12px; text-align: center;
+  color: var(--dsw-alias-label-primary, #1f2329);
+}
+.ec-vocab-spell-char[data-ok="false"] {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+  text-decoration: underline wavy var(--dsw-alias-state-error-primary, #e5484d);
+  text-underline-offset: 3px;
+}
+.ec-vocab-spell-char.is-missing { color: var(--dsw-alias-label-tertiary, #8a8f98); text-decoration: none; }
+.ec-vocab-spell-char.is-extra { text-decoration: line-through; }
+.ec-vocab-spell-caret {
+  width: 2px; height: 20px; border-radius: 1px; margin-left: 1px;
+  background: var(--dsw-alias-brand-primary, #5b6cff);
+  animation: ec-vocab-spell-blink 1s steps(2, start) infinite;
+}
+@keyframes ec-vocab-spell-blink { 50% { opacity: 0; } }
+.ec-vocab-spell-answer {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  margin-top: 10px; padding: 8px 12px; border-radius: 10px;
+  border: 1px dashed var(--dsw-alias-border-l2, #cfd4da);
+}
+.ec-vocab-spell-target {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 18px; font-weight: 700; letter-spacing: 1.5px;
+}
+.ec-vocab-spell-target > span[data-ok="false"] {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+  text-decoration: underline wavy var(--dsw-alias-state-error-primary, #e5484d);
+  text-underline-offset: 3px;
+}
+.ec-vocab-spell-verdict {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 12px; padding: 9px 12px; border-radius: 10px;
+  font-size: 13px; font-weight: 560;
+  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  background: var(--dsw-alias-bg-layer-1, #ffffff);
+}
+.ec-vocab-spell-verdict[data-tone="ok"] {
+  color: var(--ec-ok);
+  border-color: color-mix(in srgb, var(--ec-ok) 38%, transparent);
+  background: color-mix(in srgb, var(--ec-ok) 8%, transparent);
+}
+.ec-vocab-spell-verdict[data-tone="warn"] {
+  color: var(--ec-warn);
+  border-color: color-mix(in srgb, var(--ec-warn) 38%, transparent);
+  background: color-mix(in srgb, var(--ec-warn) 8%, transparent);
+}
+.ec-vocab-spell-verdict[data-tone="bad"] {
+  color: var(--ec-bad);
+  border-color: color-mix(in srgb, var(--ec-bad) 38%, transparent);
+  background: color-mix(in srgb, var(--ec-bad) 8%, transparent);
+}
+.ec-vocab-spell-suggest {
+  margin-left: auto; font-size: 11.5px; font-weight: 500;
+  color: var(--dsw-alias-label-secondary, #5c6370);
+}
+.ec-vocab-spell-toggles {
+  display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap;
+  margin-top: 12px;
+}
+.ec-vocab-spell-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--dsw-alias-label-secondary, #5c6370);
+}
+.ec-vocab-spell-toggle[data-disabled="true"] { opacity: .55; }
+.ec-vocab-spell-grade-btn[data-suggested="true"] {
+  border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 62%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ec-brand, #4e6bff) 32%, transparent);
+}
+.ec-vocab-spell-hint {
+  margin-top: 8px; font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary, #8a8f98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ec-vocab-spell-caret { animation: none; }
+  .ec-vocab-spell-speak.is-speaking svg { animation: none; }
+}
 `);
 const VocabPageSize = 50;
 const VocabModes = [
   { value: 'lookup', zh: '查词', en: 'Look up' },
   { value: 'review', zh: '复习', en: 'Review' },
+  { value: 'spell', zh: '拼写', en: 'Spell' },
   { value: 'book', zh: '生词本', en: 'Wordbook' },
 ];
 const VocabGrades = [
@@ -4497,6 +5417,100 @@ function VocabWordOf(item) {
   const entry = VocabEntryOf(item);
   if (entry && entry.word) return String(entry.word);
   return '';
+}
+/** Comparison key for a spelling attempt: trimmed, inner spaces collapsed, lower-case. */
+function VocabSpellKey(text) {
+  return String(text === undefined || text === null ? '' : text)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+function VocabSpellEscape(text) {
+  return String(text === undefined || text === null ? '' : text)
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+/** Levenshtein distance (two-row DP); inputs are single short words. */
+function VocabSpellDistance(left, right) {
+  const a = String(left === undefined || left === null ? '' : left);
+  const b = String(right === undefined || right === null ? '' : right);
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let previous = [];
+  let current = [];
+  for (let j = 0; j <= b.length; j += 1) previous[j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    current[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost);
+    }
+    const swap = previous;
+    previous = current;
+    current = swap;
+  }
+  return previous[b.length];
+}
+/** Suggested SRS grade + edit distance for one spelling attempt.
+ *  exact -> good; distance 1 -> hard; distance >= 2 or empty -> again. */
+function VocabSpellSuggest(typed, target) {
+  const key = VocabSpellKey(target);
+  const attempt = VocabSpellKey(typed);
+  if (!attempt) return { grade: 'again', distance: key.length, empty: true };
+  const distance = VocabSpellDistance(attempt, key);
+  if (distance === 0) return { grade: 'good', distance: 0, empty: false };
+  if (distance === 1) return { grade: 'hard', distance: 1, empty: false };
+  return { grade: 'again', distance: distance, empty: false };
+}
+/** Per-character comparison of `typed` against `target` (case-insensitive). */
+function VocabSpellChars(typed, target) {
+  const attempt = String(typed === undefined || typed === null ? '' : typed);
+  const goal = String(target === undefined || target === null ? '' : target);
+  const length = Math.max(attempt.length, goal.length);
+  const rows = [];
+  for (let index = 0; index < length; index += 1) {
+    const typedChar = index < attempt.length ? attempt.charAt(index) : '';
+    const targetChar = index < goal.length ? goal.charAt(index) : '';
+    rows.push({
+      index: index,
+      typed: typedChar,
+      target: targetChar,
+      ok: Boolean(typedChar) && typedChar.toLowerCase() === targetChar.toLowerCase(),
+      missing: !typedChar,
+      extra: !targetChar,
+    });
+  }
+  return rows;
+}
+/** Replace the target word (and its common inflections) in `context` with a blank.
+ *  Returns '' when nothing matched, so the answer never leaks through the hint. */
+function VocabSpellCloze(context, word) {
+  const text = String(context === undefined || context === null ? '' : context).trim();
+  const raw = String(word === undefined || word === null ? '' : word).trim();
+  if (!text || !raw) return '';
+  const tokens = raw.toLowerCase().split(/[\s-]+/).filter(Boolean);
+  if (tokens.length === 0) return '';
+  const exactPattern = '\\b' + tokens.map(VocabSpellEscape).join('[\\s-]+') + '\\b';
+  try {
+    const exact = text.replace(new RegExp(exactPattern, 'gi'), '____');
+    if (exact !== text) return exact;
+  } catch (error) {
+    return '';
+  }
+  const last = tokens[tokens.length - 1];
+  const stem = last.length > 3 ? last.replace(/[ey]$/, '') : last;
+  if (!stem) return '';
+  const head = tokens.slice(0, -1).map(VocabSpellEscape).join('[\\s-]+');
+  const pattern = head
+    ? head + '\\s+' + VocabSpellEscape(stem) + '[a-z]*'
+    : '\\b' + VocabSpellEscape(stem) + '[a-z]*';
+  let replaced;
+  try {
+    replaced = text.replace(new RegExp(pattern, 'gi'), '____');
+  } catch (error) {
+    return '';
+  }
+  return replaced === text ? '' : replaced;
 }
 function VocabIsMasteredSrs(srs) {
   if (!srs) return false;
@@ -4605,6 +5619,33 @@ function VocabAiCollocations(collocations) {
   const text = VocabToText(collocations);
   return text ? h('div', { className: 'ec-small' }, text) : null;
 }
+/** 写作/阅读高频同义替换（wordDetail.paraphrases）。 */
+function VocabAiParaphrases(paraphrases) {
+  const list = Array.isArray(paraphrases) ? paraphrases : [];
+  if (list.length === 0) return null;
+  return h('div', { className: 'ec-vocab-ai-list' }, list.map(function renderParaphrase(item, index) {
+    const term = item && typeof item === 'object' ? String(item.term || '') : String(item || '');
+    if (!term) return null;
+    const register = item && item.register ? String(item.register) : '';
+    return h('div', { key: index, className: 'ec-vocab-ai-example' },
+      h('div', { className: 'ec-small' },
+        h('span', { className: 'ec-mono', style: { fontWeight: 640 } }, term),
+        register ? h(Pill, { tone: 'brand', className: 'ec-vocab-ai-tag' }, register) : null,
+      ),
+      item && item.usage ? h('div', { className: 'ec-tiny ec-muted' }, String(item.usage)) : null,
+      item && item.example ? h('div', { className: 'ec-tiny ec-faint' }, String(item.example)) : null,
+    );
+  }));
+}
+/** 六级/雅思高频考点提醒（wordDetail.examTip）。 */
+function VocabAiExamTip(examTip) {
+  const tip = VocabToText(examTip);
+  if (!tip) return null;
+  return h('div', { className: 'ec-vocab-ai-tip' },
+    h(Icon, { name: 'target', size: 13 }),
+    h('span', null, tip),
+  );
+}
 const VocabAiCachePrefix = 'ai-word:';
 const VocabAiCacheMaxAge = 30 * 24 * 60 * 60 * 1000;
 function VocabAiCacheRead(word) {
@@ -4637,7 +5678,9 @@ function VocabAiModal(props) {
   const mnemonic = VocabToText(detail.mnemonic);
   const examplesNode = VocabAiExamples(detail.examples);
   const collocationsNode = VocabAiCollocations(detail.collocations);
-  const hasContent = Boolean(meaning || usage || mnemonic || examplesNode || collocationsNode);
+  const paraphrasesNode = VocabAiParaphrases(detail.paraphrases);
+  const examTipNode = VocabAiExamTip(detail.examTip);
+  const hasContent = Boolean(meaning || usage || mnemonic || examplesNode || collocationsNode || paraphrasesNode || examTipNode);
   const loading = props.loading === true;
   const errorText = props.error ? String(props.error) : '';
   const elapsed = Number(props.elapsedSeconds) || 0;
@@ -4693,6 +5736,18 @@ function VocabAiModal(props) {
         ? h('div', { className: 'ec-vocab-ai-section' },
           h('div', { className: 'ec-vocab-ai-label' }, L('常见搭配', 'Collocations')),
           collocationsNode,
+        )
+        : null,
+      paraphrasesNode
+        ? h('div', { className: 'ec-vocab-ai-section' },
+          h('div', { className: 'ec-vocab-ai-label' }, L('同义替换', 'Paraphrases')),
+          paraphrasesNode,
+        )
+        : null,
+      examTipNode
+        ? h('div', { className: 'ec-vocab-ai-section' },
+          h('div', { className: 'ec-vocab-ai-label' }, L('考点提醒', 'Exam tip')),
+          examTipNode,
         )
         : null,
       mnemonic
@@ -5181,6 +6236,150 @@ function VocabularyView(props) {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [mode, anyModalOpen, currentCard, flipped, grading, flipCard, submitGrade, speakText]);
+  const [spellIndex, setSpellIndex] = React.useState(0);
+  const [spellInput, setSpellInput] = React.useState('');
+  const [spellJudged, setSpellJudged] = React.useState(false);
+  const [spellSuggest, setSpellSuggest] = React.useState(null);
+  const [spellGraded, setSpellGraded] = React.useState([]);
+  const [spellGrading, setSpellGrading] = React.useState(false);
+  const [spellInstant, setSpellInstant] = React.useState(function initialSpellInstant() {
+    return readLocal('vocab-spell-instant', true) !== false;
+  });
+  const [spellStrict, setSpellStrict] = React.useState(function initialSpellStrict() {
+    return readLocal('vocab-spell-strict', false) === true;
+  });
+  const spellLock = React.useRef(false);
+  const spellInputRef = React.useRef(null);
+  const spellLive = Boolean(spellInstant) && !spellStrict;
+  const spellCard = spellIndex >= 0 && spellIndex < queue.length ? queue[spellIndex] : null;
+  const spellCorrectCount = spellGraded.filter(function countExact(entry) {
+    return entry.exact === true;
+  }).length;
+  const spellAccuracy = spellGraded.length > 0
+    ? Math.round((spellCorrectCount / spellGraded.length) * 100)
+    : 0;
+  React.useEffect(function focusSpellInput() {
+    if (mode !== 'spell') return;
+    const node = spellInputRef.current;
+    if (!node || typeof node.focus !== 'function') return;
+    try {
+      node.focus();
+    } catch (error) {
+    }
+  }, [mode, spellIndex, spellJudged]);
+  React.useEffect(function autoSpeakSpellCard() {
+    if (mode !== 'spell' || !spellCard) return;
+    if (!settings.autoPlay) return;
+    speakText(VocabWordOf(spellCard));
+  }, [mode, spellIndex, spellCard, settings.autoPlay]);
+  React.useEffect(function prefetchSpellAudio() {
+    if (mode !== 'spell' || queue.length === 0) return;
+    const words = [];
+    for (let index = spellIndex; index < queue.length && words.length < 6; index += 1) {
+      const word = VocabWordOf(queue[index]);
+      if (word) words.push(word);
+    }
+    if (words.length === 0) return;
+    try {
+      api.post('/words/audio-prefetch', { words: words }).catch(function ignorePrefetch() {});
+    } catch (error) {
+    }
+  }, [mode, spellIndex, queue, api]);
+  function changeSpellInstant(value) {
+    setSpellInstant(value);
+    writeLocal('vocab-spell-instant', value);
+  }
+  function changeSpellStrict(value) {
+    setSpellStrict(value);
+    writeLocal('vocab-spell-strict', value);
+  }
+  function resetSpellAttempt() {
+    setSpellInput('');
+    setSpellJudged(false);
+    setSpellSuggest(null);
+  }
+  function judgeSpell() {
+    if (!spellCard || spellJudged) return;
+    setSpellSuggest(VocabSpellSuggest(spellInput, VocabWordOf(spellCard)));
+    setSpellJudged(true);
+  }
+  function submitSpellGrade(gradeName) {
+    const card = spellCard;
+    if (!card || spellLock.current) return;
+    if (!spellJudged) {
+      judgeSpell();
+      return;
+    }
+    const word = VocabWordOf(card);
+    const suggestion = spellSuggest;
+    if (!word) {
+      setSpellIndex(function skipUnspellableCard(index) { return index + 1; });
+      resetSpellAttempt();
+      return;
+    }
+    spellLock.current = true;
+    setSpellGrading(true);
+    api.post('/review/grade', { word: word, grade: gradeName, via: 'spelling' })
+      .then(function onSpellGraded() {
+        spellLock.current = false;
+        setSpellGraded(function appendSpellGrade(previous) {
+          return previous.concat([{
+            word: word,
+            grade: gradeName,
+            exact: Boolean(suggestion && !suggestion.empty && suggestion.distance === 0),
+            distance: suggestion ? suggestion.distance : null,
+          }]);
+        });
+        setSpellIndex(function advanceSpellCard(index) { return index + 1; });
+        resetSpellAttempt();
+        setSpellGrading(false);
+        if (reload) reload();
+      })
+      .catch(function onSpellGradeError(error) {
+        spellLock.current = false;
+        setSpellGrading(false);
+        toast(describeError(error), 'error');
+      });
+  }
+  function restartSpellSession() {
+    spellLock.current = false;
+    setSpellGrading(false);
+    setSpellIndex(0);
+    setSpellGraded([]);
+    resetSpellAttempt();
+    queueRequest.reload();
+    if (reload) reload();
+  }
+  function handleSpellKeyDown(event) {
+    if (event.key === 'Escape') {
+      if (!spellJudged && spellInput) {
+        event.preventDefault();
+        setSpellInput('');
+      }
+      return;
+    }
+    const composing = Boolean(event.nativeEvent && event.nativeEvent.isComposing);
+    if (!spellJudged) {
+      if (event.key !== 'Enter' || composing) return;
+      event.preventDefault();
+      judgeSpell();
+      return;
+    }
+    if (spellGrading) return;
+    if (event.key === 'Enter') {
+      if (composing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      submitSpellGrade(spellSuggest && spellSuggest.grade ? spellSuggest.grade : 'again');
+      return;
+    }
+    const keyGrades = { '1': 'again', '2': 'hard', '3': 'good', '4': 'easy' };
+    const picked = keyGrades[event.key];
+    if (picked) {
+      event.preventDefault();
+      submitSpellGrade(picked);
+    }
+  }
   const modeOptions = VocabModes.map(function toOption(item) {
     return { value: item.value, label: L(item.zh, item.en) };
   });
@@ -5413,6 +6612,317 @@ function VocabularyView(props) {
     if (queue.length === 0) return renderReviewEmpty();
     if (!currentCard) return renderReviewDone();
     return renderReviewCard(currentCard);
+  }
+  function renderSpellChar(row, keyPrefix) {
+    const missing = !row.typed;
+    const extra = Boolean(row.typed) && row.extra;
+    const className = missing
+      ? 'ec-vocab-spell-char is-missing'
+      : extra
+        ? 'ec-vocab-spell-char is-extra'
+        : 'ec-vocab-spell-char';
+    return h('span', {
+      key: `${keyPrefix}-${row.index}`,
+      className: className,
+      'data-ok': row.ok ? 'true' : 'false',
+      'aria-hidden': 'true',
+    }, missing ? '\u00b7' : row.typed);
+  }
+  /** Correct letters, with mismatching positions flagged for the review pass. */
+  function renderSpellTarget(word, typed) {
+    const attempt = String(typed || '');
+    const goal = String(word || '');
+    if (!attempt) return [h('span', { key: 'spell-target-whole', 'data-ok': 'true' }, goal)];
+    const nodes = [];
+    for (let index = 0; index < goal.length; index += 1) {
+      const typedChar = index < attempt.length ? attempt.charAt(index) : '';
+      const ok = Boolean(typedChar) && typedChar.toLowerCase() === goal.charAt(index).toLowerCase();
+      nodes.push(h('span', {
+        key: `spell-target-${index}`,
+        'data-ok': ok ? 'true' : 'false',
+      }, goal.charAt(index)));
+    }
+    return nodes;
+  }
+  /** Render a context sentence with every blanked answer shown as an underline. */
+  function renderSpellCloze(text) {
+    const parts = String(text || '').split('____');
+    const nodes = [];
+    parts.forEach(function pushClozePart(part, index) {
+      if (index > 0) {
+        nodes.push(h('span', {
+          key: `spell-blank-${index}`,
+          className: 'ec-vocab-spell-blank',
+          'aria-label': L('挖空', 'blank'),
+        }, '\u00a0'));
+      }
+      if (part) nodes.push(h('span', { key: `spell-text-${index}` }, part));
+    });
+    return nodes;
+  }
+  function renderSpellCard(card) {
+    if (!card) return null;
+    const entry = VocabEntryOf(card) || {};
+    const word = VocabWordOf(card);
+    const phonetic = entry.phonetic ? String(entry.phonetic) : '';
+    const translationLine = VocabFirstLine(entry.translation);
+    const contextText = card.context ? String(card.context) : '';
+    const clozeText = VocabSpellCloze(contextText, word);
+    const isNew = Boolean(card.isNew);
+    const suggestion = spellSuggest;
+    let suggestionOption = null;
+    if (suggestion && suggestion.grade) {
+      suggestionOption = VocabGrades.filter(function sameGrade(option) {
+        return option.grade === suggestion.grade;
+      })[0] || null;
+    }
+    const typed = String(spellInput);
+    const rows = VocabSpellChars(typed, word);
+    const showJudged = spellJudged;
+    const showLive = spellLive && typed.length > 0 && !showJudged;
+    const inputTone = !showJudged
+      ? undefined
+      : !suggestion || suggestion.empty
+        ? 'bad'
+        : suggestion.distance === 0 ? 'ok' : suggestion.distance === 1 ? 'warn' : 'bad';
+    const accuracyTone = spellAccuracy >= 80 ? 'ok' : spellAccuracy >= 60 ? 'warn' : 'bad';
+    let verdictTone = 'warn';
+    let verdictText = '';
+    if (suggestion) {
+      if (suggestion.empty) {
+        verdictTone = 'bad';
+        verdictText = L('没有输入', 'Nothing typed');
+      } else if (suggestion.distance === 0) {
+        verdictTone = 'ok';
+        verdictText = L('拼写完全正确', 'Spelling is exactly right');
+      } else if (suggestion.distance === 1) {
+        verdictTone = 'warn';
+        verdictText = L('只差 1 个字符', 'One character off');
+      } else {
+        verdictTone = 'bad';
+        verdictText = L(`差 ${suggestion.distance} 个字符`, `${suggestion.distance} characters off`);
+      }
+    }
+    const promptNode = h('div', { className: 'ec-vocab-spell-prompt-row' },
+      h('button', {
+        type: 'button',
+        className: speakingWord ? 'ec-vocab-spell-speak is-speaking' : 'ec-vocab-spell-speak',
+        title: L('再听一遍', 'Play it again'),
+        'aria-label': L('朗读要拼写的单词', 'Play the word to spell'),
+        'aria-busy': speakingWord ? 'true' : 'false',
+        onClick: function spellSpeak() { speakText(word); },
+      }, h(Icon, { name: speakingWord ? 'rotate' : 'volume', size: 20 })),
+      h('div', { style: { minWidth: 0, flex: '1 1 auto' } },
+        h('div', { className: 'ec-vocab-spell-prompt' },
+          translationLine || L('词库里没有收录这个单词的释义，可以听发音拼写。', 'No dictionary entry — listen and spell.')),
+        phonetic
+          ? h('div', { className: 'ec-vocab-phonetic', style: { marginTop: 3 } }, `/${phonetic}/`)
+          : null,
+      ),
+    );
+    const inputNode = h('input', {
+      ref: spellInputRef,
+      className: 'ec-input ec-vocab-spell-input',
+      type: 'text',
+      value: typed,
+      placeholder: L('听发音，按顺序拼写这个单词…', 'Listen and type the word…'),
+      autoFocus: true,
+      autoComplete: 'off',
+      autoCorrect: 'off',
+      autoCapitalize: 'off',
+      spellCheck: false,
+      readOnly: showJudged,
+      'data-verdict': inputTone,
+      'aria-label': L('拼写输入框', 'Spelling input'),
+      onChange: function onSpellInput(event) {
+        if (spellJudged) return;
+        setSpellInput(event.target.value);
+      },
+      onKeyDown: handleSpellKeyDown,
+    });
+    const liveCharsNode = showLive
+      ? h('div', { className: 'ec-vocab-spell-chars', 'aria-hidden': 'true' },
+        rows.slice(0, typed.length).map(function liveChar(row) {
+          return renderSpellChar(row, 'live');
+        }),
+        h('span', { key: 'spell-caret', className: 'ec-vocab-spell-caret' }),
+      )
+      : null;
+    const judgedCharsNode = showJudged
+      ? h('div', { className: 'ec-vocab-spell-chars', 'aria-hidden': 'true' },
+        rows.map(function judgedChar(row) { return renderSpellChar(row, 'judged'); }))
+      : null;
+    const answerNode = showJudged
+      ? h('div', { className: 'ec-vocab-spell-answer' },
+        h('span', { className: 'ec-tiny ec-faint' }, L('正确拼写', 'Correct spelling')),
+        h('span', {
+          className: 'ec-vocab-spell-target',
+          'aria-label': L(`正确拼写：${word}`, `Correct spelling: ${word}`),
+        }, renderSpellTarget(word, typed)),
+      )
+      : null;
+    const verdictNode = showJudged
+      ? h('div', { className: 'ec-vocab-spell-verdict', 'data-tone': verdictTone, 'aria-live': 'polite' },
+        h(Icon, { name: verdictTone === 'ok' ? 'check' : 'alert', size: 15 }),
+        h('span', null, verdictText),
+        suggestionOption
+          ? h('span', { className: 'ec-vocab-spell-suggest' },
+            `${L('建议评分', 'Suggested')}：${L(suggestionOption.zh, suggestionOption.en)}`)
+          : null,
+      )
+      : null;
+    const togglesNode = h('div', { className: 'ec-vocab-spell-toggles' },
+      h('div', { className: 'ec-vocab-spell-toggle', 'data-disabled': spellStrict ? 'true' : 'false' },
+        h(Toggle, {
+          checked: spellLive,
+          disabled: spellStrict,
+          ariaLabel: L('即时校对', 'Live check'),
+          title: L('即时校对：边输入边标出与目标词不一致的字符', 'Live check: mark mismatching characters as you type'),
+          onChange: changeSpellInstant,
+        }),
+        h('span', null, L('即时校对', 'Live check')),
+      ),
+      h('div', { className: 'ec-vocab-spell-toggle', 'data-disabled': 'false' },
+        h(Toggle, {
+          checked: spellStrict,
+          ariaLabel: L('严格模式', 'Strict mode'),
+          title: L('严格模式：关闭即时提示，判定后才显示差异', 'Strict mode: no hints until you check the answer'),
+          onChange: changeSpellStrict,
+        }),
+        h('span', null, L('严格模式', 'Strict mode')),
+      ),
+      h('span', { className: 'ec-vocab-spell-hint', style: { marginTop: 0 } },
+        spellStrict
+          ? L('严格模式：不显示即时提示，判定后才显示差异。', 'Strict mode: hints hidden until you check.')
+        : L('即时校对默认开启；严格模式会关闭边输入边提示。', 'Live check is on by default; strict mode turns the typing hints off.')),
+    );
+    const actionNode = h('div', { className: 'ec-row', style: { marginTop: 10 } },
+      showJudged
+        ? h(Btn, { size: 'sm', icon: 'rotate', onClick: resetSpellAttempt }, L('重写一遍', 'Try again'))
+        : h(Btn, {
+          variant: 'primary',
+          size: 'sm',
+          icon: 'check',
+          disabled: spellGrading,
+          onClick: judgeSpell,
+        }, L('检查拼写', 'Check spelling')),
+    );
+    const cardBody = word
+      ? h('div', null,
+        promptNode,
+        clozeText
+          ? h('div', { className: 'ec-vocab-spell-context' },
+            h('span', { className: 'ec-tiny ec-faint' }, L('语境：', 'Context: ')),
+            renderSpellCloze(clozeText))
+          : null,
+        inputNode,
+        liveCharsNode,
+        judgedCharsNode,
+        answerNode,
+        verdictNode,
+        togglesNode,
+        actionNode,
+      )
+      : h(Empty, {
+        icon: 'info',
+        title: L('这张卡没有可拼写的词形', 'This card has no word to spell'),
+        desc: L('可以直接跳到下一张。', 'Skip to the next card.'),
+        action: h(Btn, {
+          size: 'sm',
+          icon: 'arrow-right',
+          onClick: function skipUnspellableCard() {
+            setSpellIndex(function advance(index) { return index + 1; });
+            resetSpellAttempt();
+          },
+        }, L('跳过', 'Skip')),
+      });
+    return h('div', null,
+      h('div', { className: 'ec-row-between', style: { marginBottom: 10 } },
+        h('div', { className: 'ec-row', style: { gap: 6 } },
+          h(Pill, { tone: 'brand' }, `${L('进度', 'Progress')} ${spellIndex + 1} / ${queue.length}`),
+          isNew ? h(Pill, { tone: 'warn' }, L('新词', 'New')) : h(Pill, { tone: 'ok' }, L('到期复习', 'Due')),
+          h(Pill, {
+            tone: spellGraded.length === 0 ? 'brand' : accuracyTone,
+            title: spellGraded.length > 0
+              ? L(`拼对 ${spellCorrectCount} / ${spellGraded.length}`, `Correct ${spellCorrectCount} / ${spellGraded.length}`)
+              : undefined,
+          },
+            spellGraded.length > 0
+              ? L(`正确率 ${spellAccuracy}%`, `Accuracy ${spellAccuracy}%`)
+              : L('正确率 —', 'Accuracy —')),
+        ),
+        h('span', { className: 'ec-tiny ec-faint' }, L('回车判定 · 判定后再按回车按建议评分', 'Enter checks · Enter again grades')),
+      ),
+      h(ProgressBar, { value: spellIndex, total: Math.max(1, queue.length), style: { marginBottom: 12 } }),
+      h(Card, { className: 'ec-vocab-spell-card' }, cardBody),
+      h('div', { className: 'ec-vocab-grade-row' }, VocabGrades.map(function renderSpellGrade(option) {
+        const label = L(option.zh, option.en);
+        const suggested = Boolean(suggestionOption && suggestionOption.grade === option.grade);
+        return h('button', {
+          key: option.grade,
+          type: 'button',
+          className: 'ec-vocab-grade-btn ec-vocab-spell-grade-btn',
+          'data-suggested': suggested ? 'true' : 'false',
+          disabled: spellGrading || !showJudged,
+          title: `${label} · ${option.key}`,
+          style: { borderColor: `color-mix(in srgb, ${option.tone} 45%, transparent)` },
+          onClick: function spellGradeClick() { submitSpellGrade(option.grade); },
+        },
+          h('span', { style: { color: option.tone } }, label),
+          h('span', { className: 'ec-vocab-kbd' },
+            suggested ? L('建议', 'suggested') : `${L('键', 'key')} ${option.key}`),
+        );
+      })),
+      !showJudged
+        ? h('div', { className: 'ec-vocab-spell-hint', style: { textAlign: 'center' } },
+          L('写完整再按回车；判定后按回车提交建议评分，数字键 1-4 可改判。', 'Type the word and press Enter; after checking, Enter accepts the suggested grade and 1-4 override it.'))
+        : null,
+    );
+  }
+  function renderSpellDone() {
+    const total = spellGraded.length;
+    const accuracyTone = spellAccuracy >= 80 ? 'ok' : spellAccuracy >= 60 ? 'warn' : 'bad';
+    const pending = Math.max(0, queue.length - spellIndex);
+    return h(Card, { title: L('拼写练习完成', 'Spelling practice complete') },
+      h('div', { className: 'ec-row', style: { gap: 22, rowGap: 10, marginBottom: 12 } },
+        h(Stat, { label: L('本次拼写', 'Spelled'), value: String(total) }),
+        h(Stat, { label: L('完全拼对', 'Exact'), value: String(spellCorrectCount), tone: 'ok' }),
+        h(Stat, { label: L('正确率', 'Accuracy'), value: `${spellAccuracy}%`, tone: accuracyTone }),
+        h(Stat, { label: L('队列剩余', 'Left in queue'), value: String(pending) }),
+      ),
+      h(ProgressBar, { value: spellCorrectCount, total: Math.max(1, total), tone: 'ok' }),
+      h('div', { className: 'ec-row', style: { marginTop: 14 } },
+        h(Btn, { variant: 'primary', icon: 'rotate', onClick: restartSpellSession }, L('再练一组', 'Practice another set')),
+        h(Btn, { icon: 'refresh', onClick: queueRequest.reload }, L('刷新队列', 'Refresh queue')),
+        h(Btn, { icon: 'eye', onClick: function spellToReview() { setMode('review'); } }, L('去复习', 'Review')),
+        h(Btn, { icon: 'search', onClick: function spellToLookup() { setMode('lookup'); } }, L('去查词', 'Look up')),
+      ),
+    );
+  }
+  function renderSpellEmpty() {
+    return h(Card, { title: L('拼写 / 听写', 'Spelling / dictation') },
+      h(Empty, {
+        icon: 'check',
+        title: L('复习队列为空', 'The review queue is empty'),
+        desc: L('听写练习用的是同一个复习队列。先去背几张卡片，再回来做听写。', 'Dictation reuses the review queue. Learn a few cards first, then come back.'),
+        action: h('div', { className: 'ec-row', style: { justifyContent: 'center' } },
+          h(Btn, { variant: 'primary', icon: 'refresh', onClick: queueRequest.reload }, L('刷新队列', 'Refresh')),
+          h(Btn, { icon: 'rotate', onClick: function emptySpellToReview() { setMode('review'); } }, L('去复习', 'Review')),
+          h(Btn, { icon: 'search', onClick: function emptySpellToLookup() { setMode('lookup'); } }, L('去查词', 'Look up')),
+        ),
+      }),
+    );
+  }
+  function renderSpellSection() {
+    if (queueRequest.loading && !queueRequest.data) {
+      return h(Loading, { label: L('正在加载听写队列…', 'Loading dictation queue…'), rows: 3 });
+    }
+    if (queueRequest.error) {
+      return h(ErrorNotice, { error: queueRequest.error, onRetry: queueRequest.reload });
+    }
+    if (queue.length === 0) return renderSpellEmpty();
+    if (!spellCard) return renderSpellDone();
+    return renderSpellCard(spellCard);
   }
   function renderLookupResultRow(item, index) {
     const entry = item || {};
@@ -5719,6 +7229,7 @@ function VocabularyView(props) {
       ),
     ),
     mode === 'review' ? renderReviewSection() : null,
+    mode === 'spell' ? renderSpellSection() : null,
     mode === 'lookup' ? h('div', null,
       h(Card, { style: { marginBottom: 12 } },
         h('div', { className: 'ec-vocab-search-row' },
@@ -6085,6 +7596,7 @@ CSS_CHUNKS.push(`
   .ec-listening-daily-words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .ec-listening-real-error { margin-top: 8px; color: var(--ec-bad); font-size: 12px; line-height: 1.6; }
   .ec-listening-real-audio { width: 100%; margin-top: 12px; }
+  .ec-listening-drill { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
   .ec-listening-shadow-text { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2, #f2f4f7); font-size: 13.5px; line-height: 1.75; }
   .ec-listening-lookup-results { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
   .ec-listening-daily-done { display: inline-flex; align-items: center; gap: 6px; color: var(--ec-ok); font-size: 12.5px; }
@@ -6117,6 +7629,9 @@ function ListeningView(props) {
   });
   const [real, setReal] = React.useState(null);
   const [realConfirm, setRealConfirm] = React.useState(null);
+  const [hideConflicting, setHideConflicting] = React.useState(false);
+  const [drill, setDrill] = React.useState({ rate: 1, a: null, b: null, looping: false });
+  const drillAudioRef = React.useRef(null);
   const realClock = useNow(1000, Boolean(real && real.status === 'running'));
   React.useEffect(() => {
     mountedRef.current = true;
@@ -6216,6 +7731,7 @@ function ListeningView(props) {
     const startedAt = saved && Number(saved.startedAt) ? Number(saved.startedAt) : Date.now();
     setRealConfirm(null);
     setReal({ status: 'running', line: store.line, bank, paperId, paper, answers, startedAt, resumed: Boolean(saved && Object.keys(answers).length) });
+    setDrill((previous) => Object.assign({}, previous, { a: null, b: null, looping: false }));
     if (saved && Object.keys(answers).length) {
       toast(L('已恢复上次未交卷的作答。', 'Resumed your previous answers.'), 'info');
     }
@@ -6227,6 +7743,41 @@ function ListeningView(props) {
     const answers = Object.assign({}, current.answers, { [key]: letter });
     setReal(Object.assign({}, current, { answers }));
     ListeningRealProgressWrite(current.paperId, answers, current.startedAt);
+  };
+  const drillAudio = () => drillAudioRef.current;
+  const drillApplyRate = (rate) => {
+    const el = drillAudio();
+    if (el) {
+      try { el.playbackRate = rate; } catch (error) { /* non-fatal */ }
+    }
+    setDrill((previous) => Object.assign({}, previous, { rate }));
+  };
+  const drillSkip = (delta) => {
+    const el = drillAudio();
+    if (!el) return;
+    try {
+      const max = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : Infinity;
+      el.currentTime = Math.max(0, Math.min(max, (el.currentTime || 0) + delta));
+    } catch (error) { /* non-fatal */ }
+  };
+  const drillMark = (edge) => {
+    const el = drillAudio();
+    if (!el) return;
+    const time = Math.max(0, Math.round((el.currentTime || 0) * 10) / 10);
+    setDrill((previous) => Object.assign({}, previous, edge === 'a' ? { a: time } : { b: time }));
+  };
+  const drillClear = () => setDrill((previous) => Object.assign({}, previous, { a: null, b: null, looping: false }));
+  const drillToggleLoop = () => setDrill((previous) => Object.assign({}, previous, { looping: !previous.looping }));
+  const drillTimeUpdate = () => {
+    const el = drillAudio();
+    if (!el) return;
+    if (drill.looping && drill.a !== null && drill.b !== null && drill.b > drill.a && (el.currentTime || 0) >= drill.b) {
+      try {
+        el.currentTime = drill.a;
+        const playing = el.play();
+        if (playing && typeof playing.catch === 'function') playing.catch(() => {});
+      } catch (error) { /* non-fatal */ }
+    }
   };
   const requestRealSubmit = () => {
     const current = real;
@@ -6258,6 +7809,7 @@ function ListeningView(props) {
     let correct = 0;
     let total = 0;
     let weighted = 0;
+    const wrong = [];
     Object.keys(sections).forEach((sectionKey) => {
       ListeningRealPaperOrderedQuestions(sections[sectionKey]).forEach((question) => {
         const qid = String(question.q_num);
@@ -6267,6 +7819,8 @@ function ListeningView(props) {
         if (chosen && chosen === expected) {
           correct += 1;
           weighted += ListeningRealPaperWeight(qid);
+        } else if (expected) {
+          wrong.push({ questionId: qid, sectionId: sectionKey, userAnswer: chosen, correctAnswer: expected });
         }
       });
     });
@@ -6284,7 +7838,15 @@ function ListeningView(props) {
       lastScore: score,
       attempts: (Number(previousBest.attempts) || 0) + 1,
     });
-    RealPracticeSaveListening({ id: current.paperId, score, correct, total, seconds: elapsed })
+    RealPracticeSaveListening({
+      id: current.paperId,
+      score,
+      correct,
+      total,
+      seconds: elapsed,
+      paperTitle: String(paper.title || ''),
+      wrong,
+    })
       .then(function listeningSaved() { if (reload) reload(); })
       .catch(function listeningSaveFailed(error) { toast(describeError(error), 'warn'); });
     ListeningRealProgressClear(current.paperId);
@@ -6300,6 +7862,12 @@ function ListeningView(props) {
     const source = ListeningRealPaperSource(store.line || realSource);
     const history = ListeningRealHistoryRead();
     const daily = ListeningRealDailyPaper(bank, history);
+    const visibleIds = hideConflicting
+      ? ids.filter((paperId) => {
+        const meta = ListeningRealAnswerMeta(paperId);
+        return !meta || meta.confidence === 'ok';
+      })
+      : ids;
     return h('div', null,
       h('div', { className: 'ec-row-between', style: { marginBottom: 8 } },
         h(Btn, { variant: 'ghost', size: 'sm', icon: 'arrow-left', onClick: realExit }, L('返回听力', 'Back')),
@@ -6311,14 +7879,24 @@ function ListeningView(props) {
             onChange: changeRealSource,
             size: 'sm',
           }),
+          h(Btn, {
+            size: 'sm',
+            variant: hideConflicting ? 'primary' : 'ghost',
+            icon: hideConflicting ? 'eye' : 'eye-off',
+            onClick: () => setHideConflicting((previous) => !previous),
+          }, hideConflicting ? L('显示存疑套题', 'Show disputed') : L('隐藏答案存疑套题', 'Hide disputed')),
         ),
       ),
       h(SectionHead, {
-        title: L('真题听力 · ' + String(ids.length) + ' 套', 'Past CET-6 listening papers'),
+        title: L('真题听力 · ' + String(visibleIds.length) + ' 套', 'Past CET-6 listening papers'),
         desc: source.id === 'local'
           ? L('题库与音频已下载到插件本地（data/listening-audio），播放不再依赖网络。', 'Bank and audio are stored locally; playback no longer needs the network.')
           : L('当前用在线线路：音频会从 CDN / GitHub 流式加载（每套约 5MB）；本地线路无需联网。', 'Online source: audio streams from CDN / GitHub (~5MB per paper); local source needs no network.'),
       }),
+      hideConflicting && visibleIds.length !== ids.length
+        ? h('div', { className: 'ec-tiny ec-muted', style: { marginBottom: 6 } },
+          L(`已隐藏 ${ids.length - visibleIds.length} 套答案存疑的套题（判分仅参考）。`, `${ids.length - visibleIds.length} disputed papers hidden (scores are indicative).`))
+        : null,
       daily
         ? h(Card, {
           className: 'ec-listening-daily',
@@ -6335,7 +7913,7 @@ function ListeningView(props) {
         )
         : null,
       h('div', { className: 'ec-list' },
-        ids.map((paperId) => {
+        visibleIds.map((paperId) => {
           const paper = bank[paperId] || {};
           const best = history[paperId];
           const progress = ListeningRealProgressRead(paperId);
@@ -6496,6 +8074,43 @@ function ListeningView(props) {
           h(Btn, { variant: 'primary', size: 'sm', icon: 'rotate', onClick: () => realStart(store.paperId) }, L('再做一次', 'Retry')),
           h(Btn, { variant: 'outline', size: 'sm', icon: 'arrow-left', onClick: realExit }, L('返回真题库', 'Back')),
         ),
+      ),
+      h(Card, {
+        title: L('精听工具栏', 'Intensive listening'),
+        subtitle: L('复盘时反复听错题定位句：变速、前后跳 5 秒、A-B 区间循环', 'Slow it down, jump ±5s, and loop the sentence you missed'),
+      },
+      h('audio', {
+        ref: drillAudioRef,
+        className: 'ec-listening-real-audio',
+        controls: true,
+        preload: 'none',
+        src: ListeningRealPaperAudioUrl(store.line, paper.meta && paper.meta.mp3_file),
+        onTimeUpdate: drillTimeUpdate,
+        onLoadedMetadata: () => drillApplyRate(drill.rate),
+      }),
+      h('div', { className: 'ec-listening-drill' },
+        h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('倍速', 'Speed')),
+        h(Segmented, {
+          options: [{ value: 0.75, label: '0.75x' }, { value: 0.9, label: '0.9x' }, { value: 1, label: '1.0x' }, { value: 1.25, label: '1.25x' }],
+          value: drill.rate,
+          onChange: (next) => drillApplyRate(Number(next) || 1),
+          size: 'sm',
+        }),
+        h(Btn, { size: 'sm', variant: 'ghost', icon: 'arrow-left', onClick: () => drillSkip(-5) }, L('后退 5 秒', '-5s')),
+        h(Btn, { size: 'sm', variant: 'ghost', icon: 'arrow-right', onClick: () => drillSkip(5) }, L('前进 5 秒', '+5s')),
+        h(Btn, { size: 'sm', variant: 'outline', icon: 'target', onClick: () => drillMark('a') }, L('标记 A', 'Mark A')),
+        h(Btn, { size: 'sm', variant: 'outline', icon: 'target', onClick: () => drillMark('b') }, L('标记 B', 'Mark B')),
+        h(Btn, {
+          size: 'sm',
+          variant: drill.looping ? 'primary' : 'ghost',
+          icon: 'rotate',
+          disabled: drill.a === null || drill.b === null || drill.b <= drill.a,
+          onClick: drillToggleLoop,
+        }, drill.looping ? L('循环中', 'Looping') : L('A-B 循环', 'Loop A-B')),
+        h(Btn, { size: 'sm', variant: 'ghost', icon: 'x', disabled: drill.a === null && drill.b === null, onClick: drillClear }, L('清除', 'Clear')),
+        h('span', { className: 'ec-tiny ec-muted' },
+          L('A ', 'A ') + (drill.a === null ? '—' : fmtClock(drill.a)) + L(' · B ', ' · B ') + (drill.b === null ? '—' : fmtClock(drill.b))),
+      ),
       ),
       Object.keys(sections).sort().map((sectionKey) => {
         const section = sections[sectionKey] || {};
@@ -6989,8 +8604,10 @@ function ReadingRealAiMerge(results) {
   const translation = [];
   const points = [];
   const wordList = [];
+  const phraseList = [];
   const pointKeys = {};
   const wordKeys = {};
+  const phraseKeys = {};
   (Array.isArray(results) ? results : []).forEach((entry) => {
     if (!entry || typeof entry !== 'object') return;
     const textValue = String(entry.translation || '').trim();
@@ -7015,8 +8632,21 @@ function ReadingRealAiMerge(results) {
       wordKeys[key] = true;
       wordList.push({ word, note: String((item && item.note) || '').trim() });
     });
+    (Array.isArray(entry.paraphraseMap) ? entry.paraphraseMap : []).forEach((item) => {
+      const phrase = String((item && item.phrase) || '').trim();
+      if (!phrase) return;
+      const key = phrase.toLowerCase();
+      if (phraseKeys[key]) return;
+      phraseKeys[key] = true;
+      phraseList.push({
+        phrase,
+        meaning: String((item && item.meaning) || '').trim(),
+        usage: String((item && item.usage) || '').trim(),
+        tip: String((item && item.tip) || '').trim(),
+      });
+    });
   });
-  return { translation, points, keyWords: wordList };
+  return { translation, points, keyWords: wordList, paraphraseMap: phraseList };
 }
 CSS_CHUNKS.push(`
 .ec-reading-ai-translation {
@@ -7040,6 +8670,9 @@ CSS_CHUNKS.push(`
 }
 .ec-reading-ai-word { padding: 5px 0; border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec); }
 .ec-reading-ai-word:first-child { border-top: 0; }
+.ec-reading-ai-phrase-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ec-reading-ai-phrase-main .ec-btn { margin-left: auto; }
+.ec-reading-ai-phrase { padding: 8px 0; }
 .ec-reading-ai-loading { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .ec-reading-ai-card .ec-card { border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 22%, transparent); }
 `);
@@ -7147,6 +8780,7 @@ function ReadingView(props) {
   const [realStudyWords, setRealStudyWords] = React.useState({});
   const [realAi, setRealAi] = React.useState(null);
   const [realConfirm, setRealConfirm] = React.useState(false);
+  const [realPhraseSaved, setRealPhraseSaved] = React.useState({});
   const realNow = useNow(1000, Boolean(real && real.status === 'running'));
   const realAiNow = useNow(1000, Boolean(realAi && realAi.status === 'loading'));
   const [realDataRev, setRealDataRev] = React.useState(0);
@@ -7305,6 +8939,15 @@ function ReadingView(props) {
       correct,
       total: details.length,
       seconds,
+      paperTitle: found.paper ? String(found.paper.title || '') : '',
+      sectionTitle: ReadingRealSectionLabel(found),
+      wrong: details.filter((item) => !item.correct && item.your !== '' && item.answer !== '').map((item) => ({
+        key: item.key,
+        question: item.context || item.label,
+        kind: section.kind,
+        your: item.your,
+        answer: item.answer,
+      })),
     })
       .then(function readingSaved() { if (props.reload) props.reload(); })
       .catch(function readingSaveFailed(error) { toast(describeError(error), 'warn'); });
@@ -7344,6 +8987,22 @@ function ReadingView(props) {
       ReadingRealStudyWordsWrite(real.sectionId, next);
       return next;
     });
+  }
+  /** 把精读页提炼出的同义搭配一键收进生词本（多词搭配直接作为词条 key）。 */
+  function realSavePhrase(item) {
+    const phrase = String(item && item.phrase ? item.phrase : '').trim();
+    if (phrase === '') return;
+    const key = phrase.toLowerCase();
+    if (realPhraseSaved[key]) return;
+    const context = [item.meaning, item.usage].filter(Boolean).join(' · ').slice(0, 400);
+    api.post('/words/add', { word: phrase, context })
+      .then((result) => {
+        setRealPhraseSaved((previous) => Object.assign({}, previous, { [key]: true }));
+        toast(result && result.created === false
+          ? L('该搭配已在生词本中', 'Already in your wordbook')
+          : L('已收藏搭配到生词本', 'Phrase saved to wordbook'), 'success');
+      })
+      .catch((error) => toast(describeError(error), 'error'));
   }
   function realStudyFinish() {
     if (!real || !real.sectionId) return;
@@ -7469,6 +9128,33 @@ function ReadingView(props) {
               h('span', { className: 'ec-mono', style: { fontWeight: 620 } }, item.word),
               item.note ? h('span', { className: 'ec-small ec-muted', style: { marginLeft: 8 } }, item.note) : null,
             ))),
+          )
+          : null,
+        Array.isArray(data.paraphraseMap) && data.paraphraseMap.length
+          ? h('div', { className: 'ec-reading-ai-section' },
+            h('div', { className: 'ec-reading-ai-heading' },
+              `${L('同义替换 / 学术搭配', 'Paraphrase map')} · ${data.paraphraseMap.length}`),
+            h('div', null, data.paraphraseMap.map((item, index) => {
+              const key = String(item.phrase || '').toLowerCase();
+              const saved = realPhraseSaved[key] === true;
+              return h('div', { key: index, className: 'ec-reading-ai-word ec-reading-ai-phrase' },
+                h('div', { className: 'ec-reading-ai-phrase-main' },
+                  h('span', { className: 'ec-mono', style: { fontWeight: 640 } }, String(item.phrase || '')),
+                  item.meaning
+                    ? h('span', { className: 'ec-small ec-muted', style: { marginLeft: 8 } }, String(item.meaning))
+                    : null,
+                  h(Btn, {
+                    size: 'sm',
+                    variant: saved ? 'ghost' : 'outline',
+                    icon: saved ? 'check' : 'star',
+                    className: 'ec-reading-ai-save',
+                    onClick: () => realSavePhrase(item),
+                  }, saved ? L('已收藏', 'Saved') : L('收藏搭配', 'Save')),
+                ),
+                item.usage ? h('div', { className: 'ec-tiny ec-muted' }, String(item.usage)) : null,
+                item.tip ? h('div', { className: 'ec-tiny ec-faint' }, String(item.tip)) : null,
+              );
+            })),
           )
           : null,
         h('div', { className: 'ec-row-between', style: { gap: 8, marginTop: 10 } },
@@ -8002,8 +9688,607 @@ function ReadingView(props) {
   return renderRealEntry();
 }
 
+    // ===== views/40-writing.js ===============================================
+function WritingView(props) {
+  const profile = props.profile || {};
+  const defaultMode = OutTrackMode(profile);
+  const [mode, setMode] = React.useState(defaultMode);
+  const [taskType, setTaskType] = React.useState(defaultMode === 'ielts' ? 'task2' : 'essay');
+  const [bankId, setBankId] = React.useState('');
+  const [prompt, setPrompt] = React.useState('');
+  const [promptCn, setPromptCn] = React.useState('');
+  const [essay, setEssay] = React.useState('');
+  const [minutes, setMinutes] = React.useState(defaultMode === 'ielts' ? 40 : 30);
+  const [busy, setBusy] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(null);
+  const [historyKey, setHistoryKey] = React.useState(0);
+  const timer = useTimer(minutes * 60);
+  const bank = useAsync(() => api.get('/data/open-prompts?kind=writing'), []);
+  const words = OutWordCount(essay);
+  const minWords = mode === 'ielts' ? (taskType === 'task1' ? 150 : 250) : 150;
+  const maxWords = mode === 'ielts' ? 0 : 200;
+  const targetBand = mode === 'ielts'
+    ? roundHalf(clampNumber(Number(profile.ieltsTargetBand) || 6.5, 4, 9))
+    : 'B';
+  function changeMode(next) {
+    const nextTask = next === 'ielts' ? 'task2' : 'essay';
+    const nextMinutes = next === 'ielts' ? 40 : 30;
+    setMode(next);
+    setTaskType(nextTask);
+    setMinutes(nextMinutes);
+    timer.reset(nextMinutes * 60);
+  }
+  function changeTask(nextTask) {
+    const nextMinutes = nextTask === 'task1' ? 20 : 40;
+    setTaskType(nextTask);
+    setMinutes(nextMinutes);
+    timer.reset(nextMinutes * 60);
+  }
+  function applyPrompt(id) {
+    setBankId(id);
+    const items = bank.data && Array.isArray(bank.data.items) ? bank.data.items : [];
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+    const nextMode = item.exam === 'ielts' ? 'ielts' : 'cet6';
+    const nextTask = nextMode === 'ielts' ? (item.subtype === 'task1' ? 'task1' : 'task2') : 'essay';
+    const nextMinutes = Number(item.minutes) || (nextMode === 'ielts' ? (nextTask === 'task1' ? 20 : 40) : 30);
+    setMode(nextMode);
+    setTaskType(nextTask);
+    setMinutes(nextMinutes);
+    timer.reset(nextMinutes * 60);
+    setPrompt(item.prompt || '');
+    setPromptCn(item.promptCn || '');
+  }
+  function toggleTimer() {
+    if (timer.running) timer.stop();
+    else timer.start();
+  }
+  function submit() {
+    if (busy) return;
+    const text = essay.trim();
+    if (text === '') {
+      toast(L('先写点什么再交卷', 'Write something first'), 'warn');
+      return;
+    }
+    setBusy(true);
+    const elapsedSec = timer.started ? Math.max(0, minutes * 60 - timer.seconds) : 0;
+    api.post('/ai/writing', {
+      mode,
+      taskType: mode === 'ielts' ? taskType : 'essay',
+      prompt: prompt.trim(),
+      promptCn: promptCn.trim(),
+      text,
+      minutes,
+      minWords,
+      targetBand,
+      elapsedSec,
+    })
+      .then((data) => {
+        setAttempt(data && data.attempt ? data.attempt : null);
+        setHistoryKey((value) => value + 1);
+        toast(L('批改完成', 'Graded'), 'ok');
+      })
+      .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
+      .finally(() => setBusy(false));
+  }
+  function renderConfig() {
+    return h(Card, null,
+      h('div', { className: 'ec-out-config' },
+        h('div', { className: 'ec-out-config-row' },
+          h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('评分标准', 'Standard')),
+          h(Segmented, {
+            options: [{ value: 'cet6', label: L('六级 15 分制', 'CET-6 / 15') }, { value: 'ielts', label: 'IELTS 9 分制' }],
+            value: mode,
+            onChange: changeMode,
+          }),
+          mode === 'ielts'
+            ? h(Segmented, {
+              options: [{ value: 'task1', label: 'Task 1' }, { value: 'task2', label: 'Task 2' }],
+              value: taskType,
+              onChange: changeTask,
+              size: 'sm',
+            })
+            : null,
+          mode === 'ielts'
+            ? h(Pill, { tone: 'ok' }, L('目标 ' + targetBand, 'Target ' + targetBand))
+            : null,
+        ),
+        h(OutputBankSelect, { bank, exam: mode, value: bankId, onChange: applyPrompt }),
+        h('div', { className: 'ec-grid ec-grid-2', style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 } },
+          h(Field, { label: L('英文题干', 'Question (English)') },
+            h(Input, { value: prompt, onChange: setPrompt, placeholder: L('从上方真题题库选择，或粘贴任意真题题干', 'Pick a verified prompt above or paste your own') }),
+          ),
+          h(Field, { label: L('题干中文说明（可选）', 'Question notes (optional)') },
+            h(Input, { value: promptCn, onChange: setPromptCn, placeholder: L('中文提示/翻译', 'Chinese notes') }),
+          ),
+        ),
+        h('div', { className: 'ec-small ec-muted' },
+          mode === 'ielts'
+            ? L('Task 1 建议 20 分钟 / 至少 150 词；Task 2 建议 40 分钟 / 至少 250 词。评分会给出 TR、CC、LR、GRA 四维和离目标分差在哪。',
+              'Task 1: 20 min / 150+ words. Task 2: 40 min / 250+ words. Scored on TR, CC, LR and GRA with a target gap.')
+            : L('六级作文：30 分钟、150–200 词，15 分制；批改会给出内容/结构/语言三维分、逐句病句与升格表达。',
+              'CET-6 essay: 30 minutes, 150–200 words, 15-point scale with content / organization / language dimensions.'),
+        ),
+      ),
+    );
+  }
+  function renderEditor() {
+    const overLimit = maxWords > 0 && words > maxWords;
+    return h(Card, { title: L('作答', 'Your answer') },
+      h('div', { className: 'ec-out-editor' },
+        h('div', { className: 'ec-out-editor-top' },
+          h(OutputTimer, { seconds: timer.seconds, running: timer.running, onToggle: toggleTimer, onReset: () => timer.reset(minutes * 60) }),
+          h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap', alignItems: 'center' } },
+            h('span', { className: 'ec-out-counter', 'data-ok': words >= minWords && !overLimit ? 'true' : 'false' },
+              words + ' ' + L('词', 'words') + ' · ' + L('建议 ≥ ' + minWords, 'min ' + minWords) + (maxWords > 0 ? ' · max ' + maxWords : '')),
+            h(Btn, { size: 'sm', variant: 'ghost', icon: 'timer', onClick: () => { setMinutes(minutes); timer.reset(minutes * 60); } }, L('重置计时', 'Reset timer')),
+          ),
+        ),
+        h(Textarea, {
+          value: essay,
+          onChange: setEssay,
+          rows: 12,
+          spellCheck: true,
+          placeholder: mode === 'ielts'
+            ? L('在这里写你的 IELTS 作文（英文）。交卷后 AI 按官方四维评分并逐句批改。', 'Write your IELTS essay here. The AI scores it on the four official criteria and fixes it sentence by sentence.')
+            : L('在这里写你的六级作文（英文）。交卷后 AI 按 15 分制批改并给出升格表达。', 'Write your CET-6 essay here. The AI grades it on the 15-point scale and suggests upgrades.'),
+        }),
+        h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap' } },
+          h(Btn, { variant: 'primary', icon: 'sparkles', disabled: busy, onClick: submit }, busy ? L('批改中…', 'Grading…') : L('交卷批改', 'Submit for grading')),
+          h(Btn, { variant: 'ghost', icon: 'rotate', disabled: busy, onClick: () => { setEssay(''); setAttempt(null); } }, L('清空重写', 'Clear')),
+          !props.ai || props.ai.available !== false
+            ? null
+            : h(Pill, { tone: 'warn' }, L('AI 未配置', 'AI off')),
+        ),
+        h(GradingHint, { active: busy, label: L('AI 正在按评分标准批改作文', 'AI is grading your essay') }),
+        !props.ai || props.ai.available !== false
+          ? null
+          : h('div', { className: 'ec-small ec-muted' }, L('AI 未配置时无法批改：请在 DSH 设置里选择默认模型。', 'Select a default model in DSH settings to enable grading.')),
+      ),
+    );
+  }
+  function renderFeedback() {
+    if (!attempt) {
+      return h(Card, { title: L('评分结果', 'Score sheet') },
+        h(Empty, {
+          icon: 'pen',
+          title: L('交卷后显示评分', 'Your score appears here'),
+          desc: mode === 'ielts'
+            ? L('四维分数、离 6.5/7.0 的差距、逐句病句与 6.5→7.0 升格。', 'Four criteria, the 6.5/7.0 gap, sentence fixes and band-7 upgrades.')
+            : L('三维分数、逐句病句与升格表达。', 'Three dimensions, sentence fixes and upgrades.'),
+        }),
+      );
+    }
+    return h(OutputFeedback, { attempt });
+  }
+  return h('div', { className: 'ec-out' },
+    h('div', { className: 'ec-out-head' },
+      h('div', { className: 'ec-out-eyebrow' }, h(Icon, { name: 'pen', size: 13 }), L('输出训练 · 写作', 'Output · Writing')),
+      h('div', { className: 'ec-out-title' }, L('写作批改台', 'Writing grader')),
+      h('div', { className: 'ec-out-sub' }, L('六级作文按 15 分制，雅思按 TR/CC/LR/GRA 四维 0–9 分；只收录可核验的真题题干，也可粘贴自备题目。', 'CET-6 on a 15-point scale, IELTS on TR/CC/LR/GRA bands 0–9; verified past prompts or your own.')),
+    ),
+    renderConfig(),
+    renderEditor(),
+    renderFeedback(),
+    h(OutputHistoryPanel, {
+      kind: 'writing',
+      reloadKey: historyKey,
+      onOpen: (item) => { setAttempt(item); timer.stop(); },
+      onDeleted: (id) => setAttempt((current) => (current && current.id === id ? null : current)),
+    }),
+  );
+}
+CSS_CHUNKS.push(`
+.ec-out-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .ec-out-grid-2 { grid-template-columns: minmax(0, 1fr); } }
+`);
+
+    // ===== views/50-translation.js ===========================================
+function TranslationView(props) {
+  const [bankId, setBankId] = React.useState('');
+  const [sourceCn, setSourceCn] = React.useState('');
+  const [referenceEn, setReferenceEn] = React.useState('');
+  const [candidate, setCandidate] = React.useState('');
+  const [minutes, setMinutes] = React.useState(30);
+  const [busy, setBusy] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(null);
+  const [historyKey, setHistoryKey] = React.useState(0);
+  const [showReference, setShowReference] = React.useState(false);
+  const timer = useTimer(30 * 60);
+  const bank = useAsync(() => api.get('/data/open-prompts?kind=translation'), []);
+  const words = OutWordCount(candidate);
+  const sourceWords = String(sourceCn || '').replace(/\s+/g, '').length;
+  function applyPrompt(id) {
+    setBankId(id);
+    const items = bank.data && Array.isArray(bank.data.items) ? bank.data.items : [];
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+    const nextMinutes = Number(item.minutes) || 30;
+    setSourceCn(item.sourceCn || '');
+    setReferenceEn(item.referenceEn || '');
+    setMinutes(nextMinutes);
+    setShowReference(Boolean(item.referenceEn));
+    timer.reset(nextMinutes * 60);
+  }
+  function toggleTimer() {
+    if (timer.running) timer.stop();
+    else timer.start();
+  }
+  function submit() {
+    if (busy) return;
+    if (sourceCn.trim() === '') {
+      toast(L('先填中文原文（可从题库选，也可粘贴）', 'Add the Chinese source first'), 'warn');
+      return;
+    }
+    if (candidate.trim() === '') {
+      toast(L('先写译文再交卷', 'Write your translation first'), 'warn');
+      return;
+    }
+    setBusy(true);
+    const elapsedSec = timer.started ? Math.max(0, minutes * 60 - timer.seconds) : 0;
+    api.post('/ai/translation', {
+      sourceCn: sourceCn.trim(),
+      referenceEn: showReference ? referenceEn.trim() : '',
+      text: candidate.trim(),
+      minutes,
+      elapsedSec,
+    })
+      .then((data) => {
+        setAttempt(data && data.attempt ? data.attempt : null);
+        setHistoryKey((value) => value + 1);
+        toast(L('批改完成', 'Graded'), 'ok');
+      })
+      .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
+      .finally(() => setBusy(false));
+  }
+  function renderConfig() {
+    return h(Card, null,
+      h('div', { className: 'ec-out-config' },
+        h('div', { className: 'ec-out-config-row' },
+          h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('评分标准', 'Standard')),
+          h(Pill, { tone: 'ok' }, L('六级 15 分制', 'CET-6 / 15')),
+          h(Pill, { tone: 'brand' }, L('30 分钟', '30 min')),
+        ),
+        h(OutputBankSelect, { bank, exam: 'cet6', value: bankId, onChange: applyPrompt }),
+        h(Field, { label: L('中文原文（必填）', 'Chinese source (required)') },
+          h(Textarea, {
+            value: sourceCn,
+            onChange: setSourceCn,
+            rows: 5,
+            placeholder: L('从上方题库选真题段落，或粘贴任意汉译英段落', 'Pick a verified paragraph above or paste your own'),
+          }),
+        ),
+        h('div', { className: 'ec-out-config-row' },
+          h(Btn, { size: 'sm', variant: showReference ? 'outline' : 'ghost', icon: 'eye', onClick: () => setShowReference((value) => !value) },
+            showReference ? L('隐藏参考译文', 'Hide reference') : L('有参考译文？点此录入', 'Have a reference? Add it')),
+          showReference
+            ? h('span', { className: 'ec-tiny ec-faint' }, L('参考译文只用于对比，不作为评分依据。', 'The reference only informs the comparison.'))
+            : null,
+        ),
+        showReference
+          ? h(Field, { label: L('参考译文（可选）', 'Reference translation (optional)') },
+            h(Textarea, { value: referenceEn, onChange: setReferenceEn, rows: 4, placeholder: L('可选：粘贴参考译文', 'Optional reference translation') }))
+          : null,
+        h('div', { className: 'ec-small ec-muted' },
+          L('六级翻译：30 分钟、约 15 分制；批改会逐句引用你的译文，给出 suggested 译法与中文原因，并对比参考译文。',
+            'CET-6 translation: 30 minutes, 15-point scale; sentence-level fixes plus a reference comparison.'),
+        ),
+      ),
+    );
+  }
+  function renderEditor() {
+    return h(Card, { title: L('作答', 'Your answer') },
+      h('div', { className: 'ec-out-editor' },
+        h('div', { className: 'ec-out-editor-top' },
+          h(OutputTimer, { seconds: timer.seconds, running: timer.running, onToggle: toggleTimer, onReset: () => timer.reset(minutes * 60) }),
+          h('span', { className: 'ec-out-counter' },
+            words + ' ' + L('词', 'words') + ' · ' + L('原文 ' + sourceWords + ' 字', 'source ' + sourceWords + ' chars')),
+        ),
+        h(Textarea, {
+          value: candidate,
+          onChange: setCandidate,
+          rows: 10,
+          spellCheck: true,
+          placeholder: L('在这里写你的英文译文。交卷后 AI 逐句批改并给出更好表达。', 'Write your English translation here.'),
+        }),
+        h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap' } },
+          h(Btn, { variant: 'primary', icon: 'sparkles', disabled: busy, onClick: submit }, busy ? L('批改中…', 'Grading…') : L('交卷批改', 'Submit for grading')),
+          h(Btn, { variant: 'ghost', icon: 'rotate', disabled: busy, onClick: () => { setCandidate(''); setAttempt(null); } }, L('清空重写', 'Clear')),
+        ),
+        h(GradingHint, { active: busy, label: L('AI 正在按六级翻译标准批改', 'AI is grading your translation') }),
+      ),
+    );
+  }
+  function renderFeedback() {
+    if (!attempt) {
+      return h(Card, { title: L('评分结果', 'Score sheet') },
+        h(Empty, {
+          icon: 'languages',
+          title: L('交卷后显示评分', 'Your score appears here'),
+          desc: L('15 分制总分、逐句修改、更好表达与参考译文对比。', 'A 15-point score, sentence fixes, better phrasings and reference comparison.'),
+        }),
+      );
+    }
+    return h(OutputFeedback, { attempt });
+  }
+  return h('div', { className: 'ec-out' },
+    h('div', { className: 'ec-out-head' },
+      h('div', { className: 'ec-out-eyebrow' }, h(Icon, { name: 'languages', size: 13 }), L('输出训练 · 翻译', 'Output · Translation')),
+      h('div', { className: 'ec-out-title' }, L('汉译英批改台', 'Translation grader')),
+      h('div', { className: 'ec-out-sub' }, L('六级汉译英 15 分制；按句给出更好译法与中文原因，避免只给一个分数。', 'CET-6 Chinese→English, 15-point scale, with sentence-level fixes and reasons.')),
+    ),
+    renderConfig(),
+    renderEditor(),
+    renderFeedback(),
+    h(OutputHistoryPanel, {
+      kind: 'translation',
+      reloadKey: historyKey,
+      onOpen: (item) => { setAttempt(item); timer.stop(); },
+      onDeleted: (id) => setAttempt((current) => (current && current.id === id ? null : current)),
+    }),
+  );
+}
+
+    // ===== views/60-speaking.js ==============================================
+function SpeakingView(props) {
+  const profile = props.profile || {};
+  const defaultMode = OutTrackMode(profile);
+  const [mode, setMode] = React.useState(defaultMode);
+  const [part, setPart] = React.useState(defaultMode === 'ielts' ? 'part2' : 'cet');
+  const [bankId, setBankId] = React.useState('');
+  const [prompt, setPrompt] = React.useState('');
+  const [transcript, setTranscript] = React.useState('');
+  const [interim, setInterim] = React.useState('');
+  const [listening, setListening] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(null);
+  const [historyKey, setHistoryKey] = React.useState(0);
+  const recognitionRef = React.useRef(null);
+  const speakSeconds = mode === 'ielts' ? (part === 'part2' ? 120 : part === 'part3' ? 300 : 240) : 180;
+  const prepTimer = useTimer(60);
+  const speakTimer = useTimer(speakSeconds);
+  const bank = useAsync(() => api.get('/data/open-prompts?kind=speaking'), []);
+  const words = OutWordCount(transcript);
+  const targetBand = roundHalf(clampNumber(Number(profile.ieltsTargetBand) || 6.5, 4, 9));
+  function stopRecognition() {
+    const handle = recognitionRef.current;
+    if (handle) handle.stop();
+    recognitionRef.current = null;
+    setListening(false);
+    setInterim('');
+  }
+  function changeMode(next) {
+    stopRecognition();
+    const nextPart = next === 'ielts' ? 'part2' : 'cet';
+    setMode(next);
+    setPart(nextPart);
+    setBankId('');
+    prepTimer.reset(60);
+    speakTimer.reset(next === 'ielts' ? 120 : 180);
+  }
+  function changePart(next) {
+    stopRecognition();
+    setPart(next);
+    prepTimer.reset(60);
+    speakTimer.reset(next === 'part2' ? 120 : next === 'part3' ? 300 : 240);
+  }
+  function applyPrompt(id) {
+    setBankId(id);
+    const items = bank.data && Array.isArray(bank.data.items) ? bank.data.items : [];
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+    const nextMode = item.exam === 'ielts' ? 'ielts' : 'cet6';
+    const nextPart = ['part1', 'part2', 'part3'].includes(item.subtype) ? item.subtype : (nextMode === 'ielts' ? 'part2' : 'cet');
+    setMode(nextMode);
+    setPart(nextPart);
+    setPrompt(item.prompt || '');
+    prepTimer.reset(60);
+    speakTimer.reset(nextPart === 'part2' ? 120 : nextPart === 'part3' ? 300 : 240);
+  }
+  function readPrompt() {
+    const text = prompt.trim();
+    if (text === '') {
+      toast(L('先选或粘贴口语题目', 'Pick or paste a topic first'), 'warn');
+      return;
+    }
+    Speech.speak(text, { rate: 0.92, lang: 'en-US' });
+  }
+  function toggleRecognition() {
+    if (listening) {
+      stopRecognition();
+      return;
+    }
+    if (!Speech.recognitionSupported()) {
+      toast(L('当前浏览器不支持语音转写，请直接输入转写稿', 'Speech recognition is unavailable here — type the transcript'), 'warn');
+      return;
+    }
+    if (speakTimer.running === false && speakTimer.started === false) speakTimer.start();
+    const handle = Speech.startRecognition({
+      lang: 'en-US',
+      interim: true,
+      continuous: true,
+      onTranscript: (result) => {
+        if (result.final) {
+          const finalText = String(result.final || '').trim();
+          if (finalText !== '') setTranscript((previous) => (previous ? previous + ' ' + finalText : finalText));
+        }
+        setInterim(result.interim || '');
+      },
+      onDone: () => {
+        recognitionRef.current = null;
+        setListening(false);
+        setInterim('');
+      },
+      onError: (code) => {
+        recognitionRef.current = null;
+        setListening(false);
+        setInterim('');
+        toast(L('语音转写出错：' + code, 'Recognition error: ' + code), 'warn');
+      },
+    });
+    if (handle) {
+      recognitionRef.current = handle;
+      setListening(true);
+    }
+  }
+  function submit() {
+    if (busy) return;
+    const text = transcript.trim();
+    if (text === '') {
+      toast(L('先输入（或转写）你的口语作答', 'Add your spoken answer first'), 'warn');
+      return;
+    }
+    setBusy(true);
+    const durationSec = speakTimer.started ? Math.max(0, speakSeconds - speakTimer.seconds) : 0;
+    api.post('/ai/speaking', {
+      mode,
+      part: mode === 'ielts' ? part : 'cet',
+      prompt: prompt.trim(),
+      transcript: text,
+      minutes: Math.max(1, Math.round(speakSeconds / 60)),
+      durationSec,
+    })
+      .then((data) => {
+        setAttempt(data && data.attempt ? data.attempt : null);
+        setHistoryKey((value) => value + 1);
+        toast(L('批改完成', 'Graded'), 'ok');
+      })
+      .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
+      .finally(() => setBusy(false));
+  }
+  function renderConfig() {
+    return h(Card, null,
+      h('div', { className: 'ec-out-config' },
+        h('div', { className: 'ec-out-config-row' },
+          h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('评分标准', 'Standard')),
+          h(Segmented, {
+            options: [{ value: 'cet6', label: L('六级 15 分制', 'CET-6 / 15') }, { value: 'ielts', label: 'IELTS 9 分制' }],
+            value: mode,
+            onChange: changeMode,
+          }),
+          mode === 'ielts'
+            ? h(Segmented, {
+              options: [{ value: 'part1', label: 'Part 1' }, { value: 'part2', label: 'Part 2' }, { value: 'part3', label: 'Part 3' }],
+              value: part,
+              onChange: changePart,
+              size: 'sm',
+            })
+            : null,
+          mode === 'ielts' ? h(Pill, { tone: 'ok' }, L('目标 ' + targetBand, 'Target ' + targetBand)) : null,
+        ),
+        h(OutputBankSelect, { bank, exam: mode, value: bankId, onChange: applyPrompt }),
+        h(Field, { label: L('口语题目', 'Speaking topic') },
+          h(Textarea, {
+            value: prompt,
+            onChange: setPrompt,
+            rows: 3,
+            placeholder: mode === 'ielts'
+              ? L('如：Describe a place you like to visit.（可选 Part 2 话题卡）', 'e.g. Describe a place you like to visit.')
+              : L('粘贴任意六级口语话题，或自己拟定题目', 'Paste any CET-6 speaking topic or write your own'),
+          }),
+        ),
+        h('div', { className: 'ec-small ec-muted' },
+          mode === 'ielts'
+            ? L('雅思口语按 FC、LR、GRA、P 四维评分；P（发音）只能依据转写稿推断，AI 会在总评里说明。Part 2 建议先准备 1 分钟、再连续说 2 分钟。',
+              'IELTS speaking uses FC, LR, GRA and P; pronunciation is inferred from the transcript only. Part 2: 1 min prep, 2 min talk.')
+            : L('六级口语按流利度、发音、词汇、语法四维评分；可先用语音转写，也可以直接打字。',
+              'CET-6 speaking uses fluency, pronunciation, vocabulary and grammar; dictate or type.'),
+        ),
+      ),
+    );
+  }
+  function renderTimer() {
+    return h(Card, { title: L('计时器', 'Timer') },
+      h('div', { className: 'ec-out-config-row', style: { alignItems: 'center' } },
+        mode === 'ielts' && part === 'part2'
+          ? h('div', { className: 'ec-row', style: { gap: 8, alignItems: 'center' } },
+            h('span', { className: 'ec-small ec-muted' }, L('准备', 'Prep')),
+            h(OutputTimer, {
+              seconds: prepTimer.seconds,
+              running: prepTimer.running,
+              onToggle: () => (prepTimer.running ? prepTimer.stop() : prepTimer.start()),
+              onReset: () => prepTimer.reset(60),
+            }),
+          )
+          : null,
+        h('div', { className: 'ec-row', style: { gap: 8, alignItems: 'center' } },
+          h('span', { className: 'ec-small ec-muted' }, L('作答', 'Talk')),
+          h(OutputTimer, {
+            seconds: speakTimer.seconds,
+            running: speakTimer.running,
+            onToggle: () => (speakTimer.running ? speakTimer.stop() : speakTimer.start()),
+            onReset: () => speakTimer.reset(speakSeconds),
+          }),
+          h('span', { className: 'ec-out-counter' }, L('目标时长约 ' + Math.round(speakSeconds / 60) + ' 分钟', 'about ' + Math.round(speakSeconds / 60) + ' min')),
+        ),
+        h(Btn, { size: 'sm', variant: 'ghost', icon: 'volume', onClick: readPrompt }, L('朗读题目', 'Read topic')),
+      ),
+    );
+  }
+  function renderTranscript() {
+    return h(Card, { title: L('作答转写', 'Transcript') },
+      h('div', { className: 'ec-out-editor' },
+        h('div', { className: 'ec-out-config-row' },
+          h(Btn, { size: 'sm', variant: listening ? 'danger' : 'outline', icon: listening ? 'pause' : 'mic', onClick: toggleRecognition },
+            listening ? L('停止转写', 'Stop dictation') : L('开始语音转写', 'Start dictation')),
+          Speech.recognitionSupported()
+            ? null
+            : h('span', { className: 'ec-tiny ec-faint' }, L('当前浏览器不支持语音识别，可直接打字。', 'No speech recognition — type instead.')),
+          h('span', { className: 'ec-out-counter' }, words + ' ' + L('词', 'words')),
+        ),
+        h(Textarea, {
+          value: transcript,
+          onChange: setTranscript,
+          rows: 8,
+          placeholder: L('粘贴或输入你的口语转写稿；也可以点“开始语音转写”边说边识别。', 'Type or paste your spoken answer, or dictate it live.'),
+        }),
+        interim
+          ? h('div', { className: 'ec-small ec-muted' }, L('识别中：', 'Listening: ') + interim)
+          : null,
+        h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap' } },
+          h(Btn, { variant: 'primary', icon: 'sparkles', disabled: busy, onClick: submit }, busy ? L('批改中…', 'Grading…') : L('交卷批改', 'Submit for grading')),
+          h(Btn, { variant: 'ghost', icon: 'rotate', disabled: busy, onClick: () => { setTranscript(''); setAttempt(null); } }, L('清空重来', 'Clear')),
+        ),
+        h(GradingHint, { active: busy, label: L('AI 正在按口语评分标准批改转写稿', 'AI is grading your transcript') }),
+      ),
+    );
+  }
+  function renderFeedback() {
+    if (!attempt) {
+      return h(Card, { title: L('评分结果', 'Score sheet') },
+        h(Empty, {
+          icon: 'mic',
+          title: L('交卷后显示评分', 'Your score appears here'),
+          desc: mode === 'ielts'
+            ? L('FC/LR/GRA/P 四维分数、中式表达改写与 Part 3 追问。', 'FC/LR/GRA/P bands, Chinglish rewrites and follow-up questions.')
+            : L('四维分数、逐句病句与改进建议。', 'Four dimensions, sentence fixes and next steps.'),
+        }),
+      );
+    }
+    return h(OutputFeedback, { attempt });
+  }
+  return h('div', { className: 'ec-out' },
+    h('div', { className: 'ec-out-head' },
+      h('div', { className: 'ec-out-eyebrow' }, h(Icon, { name: 'mic', size: 13 }), L('输出训练 · 口语', 'Output · Speaking')),
+      h('div', { className: 'ec-out-title' }, L('口语模拟与批改', 'Speaking studio')),
+      h('div', { className: 'ec-out-sub' }, L('六级口语按 15 分制，雅思按 FC/LR/GRA/P 四维；支持浏览器语音转写，也可手输转写稿。', 'CET-6 / IELTS speaking, dictate live or paste a transcript.')),
+    ),
+    renderConfig(),
+    renderTimer(),
+    renderTranscript(),
+    renderFeedback(),
+    h(OutputHistoryPanel, {
+      kind: 'speaking',
+      reloadKey: historyKey,
+      onOpen: (item) => { setAttempt(item); stopRecognition(); },
+      onDeleted: (id) => setAttempt((current) => (current && current.id === id ? null : current)),
+    }),
+  );
+}
+
     // ===== views/65-shadowing.js =============================================
 const SHADOWING_SCRIPT_ID = 'stocks-gambling-v3';
+let SHADOWING_ACTIVE_ID = SHADOWING_SCRIPT_ID;
 const SHADOWING_RATE_KEY = 'shadowing-rate';
 const SHADOWING_SHOW_ZH_KEY = 'shadowing-show-zh';
 let SHADOWING_SCRIPT = { sections: [], counts: {} };
@@ -8011,8 +10296,9 @@ let SHADOWING_SECTION_META = [];
 let SHADOWING_UNITS = [];
 let SHADOWING_READY = false;
 /** Build the per-sentence index from the Host payload (once). */
-function ShadowingPrepare(script) {
-  if (SHADOWING_READY || !script || !Array.isArray(script.sections)) return SHADOWING_READY;
+function ShadowingPrepare(script, scriptId) {
+  if (!script || !Array.isArray(script.sections)) return false;
+  SHADOWING_ACTIVE_ID = String(scriptId || (script && script.id) || SHADOWING_SCRIPT_ID);
   SHADOWING_SCRIPT = script;
   SHADOWING_SECTION_META = script.sections.map(function mapSection(section, sectionIndex) {
     return {
@@ -8053,6 +10339,25 @@ function ShadowingPrepare(script) {
   SHADOWING_READY = true;
   return true;
 }
+/** 把用户导入的自定义素材转成与内置稿相同的 sections 结构（无预生成音频 → TTS）。 */
+function ShadowingCustomScript(item) {
+  const sentences = (Array.isArray(item && item.sentences) ? item.sentences : []).map(function mapSentence(sentence, index) {
+    const en = String((sentence && sentence.en) || '');
+    const words = en.split(/\s+/).filter(Boolean).length;
+    return {
+      id: String(item.id) + '-s' + (index + 1),
+      en,
+      zh: String((sentence && sentence.zh) || ''),
+      words,
+      estimatedSeconds: Math.max(2, Math.round(words / 2.5)),
+    };
+  });
+  return {
+    id: String(item && item.id ? item.id : 'custom'),
+    sections: [{ id: String(item && item.id ? item.id : 'custom') + '-sec1', title: String((item && item.title) || '自定义跟读'), sentences }],
+    counts: { sentences: sentences.length, estimatedMinutes: Math.max(1, Math.round(sentences.length * 0.25)) },
+  };
+}
 function ShadowingUnitOf(id) {
   return SHADOWING_UNITS.find(function findUnit(unit) {
     return unit.id === id;
@@ -8064,7 +10369,7 @@ function ShadowingSectionOfId(sectionId) {
   }) || null;
 }
 function ShadowingDoneRead() {
-  const raw = RealPracticeShadowingDone(SHADOWING_SCRIPT_ID);
+  const raw = RealPracticeShadowingDone(SHADOWING_ACTIVE_ID);
   const set = new Set();
   raw.forEach(function keep(id) {
     if (SHADOWING_UNITS.some(function has(unit) { return unit.id === id; })) set.add(id);
@@ -8072,14 +10377,14 @@ function ShadowingDoneRead() {
   return set;
 }
 function ShadowingDoneWrite(set) {
-  const known = RealPracticeShadowingDone(SHADOWING_SCRIPT_ID);
+  const known = RealPracticeShadowingDone(SHADOWING_ACTIVE_ID);
   const add = Array.from(set).filter(function isNew(id) { return !known.has(id); });
   if (add.length === 0) return;
   const seconds = add.reduce(function sumSeconds(id) {
     const unit = SHADOWING_UNITS.find(function findUnit(item) { return item.id === id; });
     return sum + Math.max(4, Math.round((unit ? unit.words : 8) * 0.6));
   }, 0);
-  RealPracticeSaveShadowing({ scriptId: SHADOWING_SCRIPT_ID, add, seconds })
+  RealPracticeSaveShadowing({ scriptId: SHADOWING_ACTIVE_ID, add, seconds })
     .catch(function ignoreSaveError() {});
 }
 function ShadowingNormalizeTokens(text) {
@@ -8140,7 +10445,16 @@ function ShadowingLocalAudioUrls(unitId) {
 }
 function ShadowingView(props) {
   const { toast, L, settings } = props;
+  const api = props.api;
   useLocaleRevision(props.locale);
+  const customRequest = useAsync(
+    () => (api && typeof api.get === 'function' ? api.get('/shadowing/custom') : Promise.resolve(null)),
+    [],
+  );
+  const [activeScript, setActiveScript] = React.useState(SHADOWING_ACTIVE_ID);
+  const [importTitle, setImportTitle] = React.useState('');
+  const [importText, setImportText] = React.useState('');
+  const [importing, setImporting] = React.useState(false);
   const [currentId, setCurrentId] = React.useState(SHADOWING_UNITS.length > 0 ? SHADOWING_UNITS[0].id : '');
   const [done, setDone] = React.useState(ShadowingDoneRead);
   const [rate, setRate] = React.useState(function initialRate() {
@@ -8165,7 +10479,8 @@ function ShadowingView(props) {
   useRealData('shadowingAudio');
   React.useEffect(function prepareShadowingScript() {
     if (ready || !scriptRequest.data) return;
-    if (!ShadowingPrepare(scriptRequest.data)) return;
+    if (!ShadowingPrepare(scriptRequest.data, SHADOWING_SCRIPT_ID)) return;
+    setActiveScript(SHADOWING_SCRIPT_ID);
     setDone(ShadowingDoneRead());
     setCurrentId(SHADOWING_UNITS.length > 0 ? SHADOWING_UNITS[0].id : '');
     setExpandedSectionId(SHADOWING_SECTION_META.length > 0 ? SHADOWING_SECTION_META[0].id : '');
@@ -8639,6 +10954,106 @@ function ShadowingView(props) {
   if (!unit) {
     return h('div', null, h(Empty, { icon: 'mic', title: L('还没有演讲稿', 'No script yet'), desc: L('运行 node scripts/build-shadowing.mjs 生成跟读数据', 'Run the build script to generate data') }));
   }
+  /** 切换内置稿 / 自定义素材：重建句子索引与完成度。 */
+  function activateScript(scriptId, script) {
+    try { stopStandard(); } catch (error) { /* non-fatal */ }
+    try { stopMine(); } catch (error) { /* non-fatal */ }
+    try { Speech.stopSpeaking(); } catch (error) { /* non-fatal */ }
+    if (!ShadowingPrepare(script, scriptId)) return;
+    setActiveScript(String(scriptId));
+    setDone(ShadowingDoneRead());
+    setCurrentId(SHADOWING_UNITS.length > 0 ? SHADOWING_UNITS[0].id : '');
+    setExpandedSectionId(SHADOWING_SECTION_META.length > 0 ? SHADOWING_SECTION_META[0].id : '');
+  }
+  function chooseBuiltin() {
+    if (!scriptRequest.data) return;
+    activateScript(SHADOWING_SCRIPT_ID, scriptRequest.data);
+  }
+  function chooseCustom(item) {
+    if (!item) return;
+    activateScript(String(item.id), ShadowingCustomScript(item));
+  }
+  function importCustom() {
+    if (importing || !api || typeof api.post !== 'function') return;
+    const text = importText.trim();
+    if (text === '') {
+      toast(L('先粘贴英文文本', 'Paste some English first'), 'warn');
+      return;
+    }
+    setImporting(true);
+    api.post('/shadowing/custom/add', { title: importTitle.trim(), text })
+      .then(function imported(data) {
+        customRequest.reload();
+        if (data && data.item) chooseCustom(data.item);
+        setImportTitle('');
+        setImportText('');
+        toast(L('已导入，开始逐句跟读', 'Imported — start shadowing'), 'success');
+      })
+      .catch(function importFailed(error) {
+        toast(String(error && error.message ? error.message : error), 'error');
+      })
+      .finally(function importDone() { setImporting(false); });
+  }
+  function removeCustom(item) {
+    if (!item || !api || typeof api.post !== 'function') return;
+    api.post('/shadowing/custom/delete', { id: item.id })
+      .then(function removed() {
+        customRequest.reload();
+        if (activeScript === String(item.id)) chooseBuiltin();
+        toast(L('已删除自定义篇目', 'Custom script deleted'), 'success');
+      })
+      .catch(function removeFailed(error) {
+        toast(String(error && error.message ? error.message : error), 'error');
+      });
+  }
+  function renderCustomCard() {
+    const items = customRequest.data && Array.isArray(customRequest.data.items) ? customRequest.data.items : [];
+    const current = items.find(function byId(item) { return String(item.id) === activeScript; }) || null;
+    return h(Card, {
+      title: L('跟读素材', 'Shadowing material'),
+      subtitle: L('除内置演讲稿外，可导入口语范文、播客脚本或精读段落；一行一句，需要中文时写作「English || 中文」',
+        'Import your own script — one sentence per line, optional Chinese after ||'),
+    },
+    h('div', { className: 'ec-shadow-material' },
+      h('select', {
+        className: 'ec-select',
+        value: activeScript,
+        onChange: function onPick(event) {
+          const value = String(event.target.value);
+          if (value === SHADOWING_SCRIPT_ID) {
+            chooseBuiltin();
+            return;
+          }
+          const item = items.find(function find(entry) { return String(entry.id) === value; });
+          if (item) chooseCustom(item);
+        },
+      },
+      h('option', { value: SHADOWING_SCRIPT_ID }, L('内置：股市与赌博演讲稿', 'Built-in: stocks & gambling speech')),
+      items.map(function option(item) {
+        return h('option', { key: item.id, value: String(item.id) },
+          String(item.title || L('自定义跟读', 'Custom script')) + ' · ' + (Array.isArray(item.sentences) ? item.sentences.length : 0) + L(' 句', ' sentences'));
+      }),
+      ),
+      current
+        ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'trash', onClick: function onDelete() { removeCustom(current); } }, L('删除本篇', 'Delete'))
+        : null,
+      customRequest.loading
+        ? h('span', { className: 'ec-tiny ec-muted' }, L('正在读取自定义篇目…', 'Loading custom scripts…'))
+        : null,
+    ),
+    h('div', { className: 'ec-shadow-import' },
+      h(Input, { value: importTitle, onChange: setImportTitle, placeholder: L('篇名（可选）', 'Title (optional)') }),
+      h(Textarea, {
+        value: importText,
+        onChange: setImportText,
+        rows: 5,
+        placeholder: L('粘贴英文文本，一行一句。例：The city has changed a lot. || 这座城市变化很大。', 'Paste English, one sentence per line.'),
+      }),
+      h(Btn, { variant: 'primary', size: 'sm', icon: 'plus', disabled: importing || importText.trim() === '', onClick: importCustom },
+        importing ? L('导入中…', 'Importing…') : L('导入并开始跟读', 'Import & practice')),
+    ),
+    );
+  }
   function renderHeader() {
     return h(Card, { className: 'ec-shadow-head' },
       h('div', { className: 'ec-shadow-head-main' },
@@ -8804,6 +11219,7 @@ function ShadowingView(props) {
   }
   return h('div', { className: 'ec-shadow' },
     renderHeader(),
+    renderCustomCard(),
     renderCurrent(),
     renderSections(),
     renderTips(),
@@ -8840,6 +11256,9 @@ CSS_CHUNKS.push(`
 .ec-shadow-message { margin: 4px 0 8px; }
 .ec-shadow-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--ec-border); padding-top: 12px; margin-top: 6px; }
 .ec-shadow-sections { display: flex; flex-direction: column; gap: 6px; }
+.ec-shadow-material { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ec-shadow-material .ec-select { flex: 1 1 260px; min-width: 0; }
+.ec-shadow-import { display: flex; flex-direction: column; gap: 8px; }
 .ec-shadow-section { border: 1px solid transparent; border-radius: 12px; }
 .ec-shadow-section.is-open { border-color: var(--ec-border); background: var(--ec-surface-2); }
 .ec-shadow-section-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; background: transparent; border: 0; border-radius: 12px; cursor: pointer; text-align: left; color: var(--ec-text); font-weight: 600; font-size: 13.5px; }
@@ -8920,6 +11339,31 @@ CSS_CHUNKS.push(`
   font-size: 12.5px;
   line-height: 1.8;
 }
+.ec-settings-track-countdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, #fafbfc);
+  color: var(--dsw-alias-label-primary, #1f2329);
+  font-size: 13px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.ec-settings-track-label {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, #5c6370);
+}
+.ec-settings-track-item { font-weight: 560; }
+.ec-settings-track-item[data-empty="true"] {
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary, #9aa0a6);
+}
+.ec-settings-track-sep { color: var(--dsw-alias-label-tertiary, #9aa0a6); }
 `);
 const SettingsVersion = '0.1.0';
 /** Human-readable client bundle build id (injected by scripts/build-client.mjs). */
@@ -8942,6 +11386,9 @@ const SettingsRateOptions = [
   { value: 0.95, label: '0.95×' },
   { value: 1.1, label: '1.1×' },
 ];
+const SettingsExamTrackIds = ['cet6', 'ielts', 'both'];
+const SettingsDefaultIeltsBand = 6.5;
+const SettingsIeltsBandPresets = [6, 6.5, 7];
 /** 默认考试日期：当年 12 月第二个周六（CET-6 笔试惯例），已过则顺延（与宿主端一致）。 */
 function SettingsDefaultExamDate() {
   const now = new Date();
@@ -8965,6 +11412,29 @@ function SettingsClampInt(value, fallback, min, max) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return fallback;
   return Math.round(clampNumber(numeric, min, max));
+}
+/** 备考轨道白名单：cet6 / ielts / both，非法值回退六级。 */
+function SettingsNormalizeExamTrack(value) {
+  return SettingsExamTrackIds.indexOf(value) >= 0 ? value : 'cet6';
+}
+/** 雅思目标分：收敛到 4–9 并四舍五入到 0.5 一档，缺失/非法回退 6.5。 */
+function SettingsNormalizeIeltsBand(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return SettingsDefaultIeltsBand;
+  return roundHalf(clampNumber(numeric, 4, 9));
+}
+/** 严格 YYYY-MM-DD（含日历合法性，拒绝 02-31 这类）：空值/非法一律返回 null。 */
+function SettingsParseIsoDate(value) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const date = new Date(`${text}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return null;
+  const roundTrip = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  return roundTrip === text ? text : null;
+}
+/** 表单显示用：6 → '6.0'，6.5 → '6.5'（草稿保持字符串便于受控输入）。 */
+function SettingsBandText(value) {
+  return SettingsNormalizeIeltsBand(value).toFixed(1);
 }
 function SettingsSame(a, b) {
   try {
@@ -8999,6 +11469,10 @@ function SettingsNormalizeProfile(raw) {
     dailyNewWords: SettingsClampInt(source.dailyNewWords, 20, 5, 60),
     dailyReviewLimit: SettingsClampInt(source.dailyReviewLimit, 200, 20, 500),
     dailyMinutes: SettingsClampInt(source.dailyMinutes, 45, 10, 180),
+    examTrack: SettingsNormalizeExamTrack(source.examTrack),
+    ieltsTargetBand: SettingsNormalizeIeltsBand(source.ieltsTargetBand),
+    ieltsExamDate: SettingsParseIsoDate(source.ieltsExamDate),
+    skipBasicWords: source.skipBasicWords === true,
   };
 }
 /** 表单草稿：数字字段保存为字符串，方便受控输入。 */
@@ -9010,6 +11484,10 @@ function SettingsDraftProfile(profile) {
     dailyNewWords: String(normalized.dailyNewWords),
     dailyReviewLimit: String(normalized.dailyReviewLimit),
     dailyMinutes: String(normalized.dailyMinutes),
+    examTrack: normalized.examTrack,
+    ieltsTargetBand: SettingsBandText(normalized.ieltsTargetBand),
+    ieltsExamDate: normalized.ieltsExamDate || '',
+    skipBasicWords: normalized.skipBasicWords === true,
   };
 }
 function SettingsDaysLeft(today, examDate) {
@@ -9453,16 +11931,64 @@ function SettingsView(props) {
   }
   function renderProfileCard() {
     const daysLeft = SettingsDaysLeft(props.today, draftProfile.examDate);
+    const ieltsDays = SettingsDaysLeft(props.today, draftProfile.ieltsExamDate);
     const dateHint = daysLeft === null
       ? L('格式 YYYY-MM-DD · CET-6 笔试 15:00–17:25', 'Format YYYY-MM-DD · CET-6 written test 15:00–17:25')
       : `${L('距考试', 'Days to exam')} ${daysLeft} ${L('天', 'day(s)')} · CET-6 ${L('笔试 15:00–17:25', 'written test 15:00–17:25')}`;
+    const ieltsDateHint = ieltsDays !== null && ieltsDays >= 0
+      ? `${L('距雅思', 'IELTS in')} ${ieltsDays} ${L('天', 'day(s)')} · ${L('留空则只显示六级倒计时', 'leave empty to hide the IELTS countdown')}`
+      : L('可选：留空时只显示六级倒计时', 'Optional — leave empty to show only the CET-6 countdown');
+    const trackHint = draftProfile.examTrack === 'ielts'
+      ? L('雅思优先：新词以雅思 / 学术高频词为主，六级真题仍可继续练。', 'IELTS first: new words lean IELTS / academic high-frequency; CET-6 papers stay available.')
+      : draftProfile.examTrack === 'both'
+        ? L('双轨：优先推荐六级与雅思交集的高频词，两条线同步推进。', 'Both tracks: prioritise high-frequency words shared by CET-6 and IELTS and advance both together.')
+        : L('六级优先：新词以 CET-6 考纲词为主，先把六级分数稳住。', 'CET-6 first: new words follow the CET-6 syllabus so you secure that score first.');
+    const trackOptions = [
+      { value: 'cet6', label: L('六级', 'CET-6') },
+      { value: 'ielts', label: L('雅思', 'IELTS') },
+      { value: 'both', label: L('双轨', 'Both') },
+    ];
+    function renderTrackCountdown() {
+      const entries = [
+        { key: 'cet6', days: daysLeft },
+        { key: 'ielts', days: ieltsDays },
+      ];
+      const ordered = draftProfile.examTrack === 'ielts' ? [entries[1], entries[0]] : entries;
+      const children = [
+        h('span', { key: 'preview-label', className: 'ec-settings-track-label' }, L('双倒计时', 'Countdowns')),
+      ];
+      ordered.forEach((entry, index) => {
+        if (index > 0) {
+          children.push(h('span', { key: `sep-${entry.key}`, className: 'ec-settings-track-sep' }, '·'));
+        }
+        const name = entry.key === 'cet6' ? L('六级', 'CET-6') : L('雅思', 'IELTS');
+        const text = entry.days === null
+          ? L(`${name}日期未设置`, `${name} date not set`)
+          : entry.days < 0
+            ? L(`${name}已过 ${Math.abs(entry.days)} 天`, `${name} passed ${Math.abs(entry.days)} day(s) ago`)
+            : L(`距${name} ${entry.days} 天`, `${name} in ${entry.days} day(s)`);
+        children.push(h('span', {
+          key: entry.key,
+          className: 'ec-settings-track-item',
+          'data-empty': entry.days === null ? 'true' : 'false',
+        }, text));
+      });
+      return h('div', { className: 'ec-settings-track-countdown' }, children);
+    }
     return h(Card, {
       title: L('备考设置', 'Exam plan'),
-      subtitle: L('考试日期与每日学习目标', 'Exam date and daily study goals'),
+      subtitle: L('CET-6 / 雅思双轨模式、考试日期与每日学习目标', 'CET-6 / IELTS tracks, exam dates and daily study goals'),
       right: renderSaveBadge(profileDirty),
     },
+      h(Field, { label: L('备考模式', 'Exam track'), hint: trackHint },
+        h(Segmented, {
+          options: trackOptions,
+          value: draftProfile.examTrack,
+          onChange: (value) => updateProfile({ examTrack: SettingsNormalizeExamTrack(value) }),
+        }),
+      ),
       h('div', { className: 'ec-grid ec-grid-2' },
-        h(Field, { label: L('考试日期', 'Exam date'), hint: dateHint },
+        h(Field, { label: L('六级考试日期', 'CET-6 exam date'), hint: dateHint },
           h(Input, {
             type: 'date',
             value: draftProfile.examDate,
@@ -9477,7 +12003,23 @@ function SettingsView(props) {
             }, L(`${days} 天后`, `In ${days} days`))),
           ),
         ),
-        h(Field, { label: L('目标分数', 'Target score'), hint: L('CET-6 总分 425–710', 'CET-6 total 425–710') },
+        h(Field, { label: L('雅思考试日期', 'IELTS exam date'), hint: ieltsDateHint },
+          h(Input, {
+            type: 'date',
+            value: draftProfile.ieltsExamDate,
+            onChange: (value) => updateProfile({ ieltsExamDate: value }),
+          }),
+          draftProfile.ieltsExamDate
+            ? h('div', { className: 'ec-settings-quick' },
+              h(Btn, {
+                variant: 'ghost',
+                size: 'sm',
+                onClick: () => updateProfile({ ieltsExamDate: '' }),
+              }, L('清空日期', 'Clear date')),
+            )
+            : null,
+        ),
+        h(Field, { label: L('六级目标分数', 'CET-6 target score'), hint: L('CET-6 总分 425–710', 'CET-6 total 425–710') },
           h(Input, {
             type: 'number',
             min: 425,
@@ -9485,6 +12027,25 @@ function SettingsView(props) {
             value: draftProfile.targetScore,
             onChange: (value) => updateProfile({ targetScore: value }),
           }),
+        ),
+        h(Field, { label: L('雅思目标分', 'IELTS target band'), hint: L('4.0–9.0，0.5 一档，默认 6.5', '4.0–9.0 in 0.5 steps, default 6.5') },
+          h(Input, {
+            type: 'number',
+            min: 4,
+            max: 9,
+            step: 0.5,
+            inputMode: 'decimal',
+            value: draftProfile.ieltsTargetBand,
+            onChange: (value) => updateProfile({ ieltsTargetBand: value }),
+          }),
+          h('div', { className: 'ec-settings-quick' },
+            SettingsIeltsBandPresets.map((band) => h(Btn, {
+              key: SettingsBandText(band),
+              variant: 'ghost',
+              size: 'sm',
+              onClick: () => updateProfile({ ieltsTargetBand: SettingsBandText(band) }),
+            }, SettingsBandText(band))),
+          ),
         ),
         h(Field, { label: L('每日新词', 'New words / day'), hint: L('建议 5–60 个', 'Suggested 5–60 words') },
           h(Input, {
@@ -9514,6 +12075,21 @@ function SettingsView(props) {
           }),
         ),
       ),
+      h('div', { className: 'ec-settings-row', style: { marginTop: 4 } },
+        h('div', { className: 'ec-settings-toggle' },
+          h('div', { className: 'ec-small', style: { fontWeight: 560 } }, L('推荐新词排除基础词', 'Skip basic words')),
+          h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 2, lineHeight: 1.6 } },
+            L(
+              '开启后推荐新词会跳过 zk / gk / cet4 标签的基础词，优先给出六级与雅思词；只影响推荐顺序，不会删除已有生词。',
+              'When on, new-word suggestions skip zk / gk / cet4 basics and prefer CET-6 / IELTS words; only the suggestion order changes, existing words are kept.',
+            )),
+        ),
+        h(Toggle, {
+          checked: draftProfile.skipBasicWords === true,
+          onChange: (value) => updateProfile({ skipBasicWords: value === true }),
+        }),
+      ),
+      renderTrackCountdown(),
       h('div', { style: { marginTop: 12 } },
         h(Btn, {
           variant: 'primary',
@@ -9524,7 +12100,7 @@ function SettingsView(props) {
         }, savingProfile ? L('保存中…', 'Saving…') : L('保存备考设置', 'Save exam plan')),
       ),
       profileDirty
-        ? h('div', { className: 'ec-settings-save-hint' }, L('保存后首页倒计时与每日计划会立即更新。', 'Saving updates the countdown and daily plan right away.'))
+        ? h('div', { className: 'ec-settings-save-hint' }, L('保存后首页倒计时、推荐词库与每日计划会立即更新。', 'Saving updates the countdown, word recommendations and daily plan right away.'))
         : null,
     );
   }
@@ -9729,7 +12305,7 @@ function SettingsView(props) {
         h('div', { className: 'ec-settings-toggle' },
           h('div', { className: 'ec-small', style: { fontWeight: 560 } }, L('保留备考设置', 'Keep exam plan')),
           h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 2, lineHeight: 1.6 } },
-            L('保留考试日期、目标分数、每日计划与学习设置。', 'Keep the exam date, target score, daily goals and learning settings.')),
+            L('保留备考模式、考试日期、目标分数、每日计划与学习设置。', 'Keep the exam track, exam dates, target score, daily goals and learning settings.')),
         ),
         h(Toggle, { checked: keepProfile, onChange: (value) => setKeepProfile(value === true) }),
       ),
@@ -9794,6 +12370,9 @@ function SettingsView(props) {
     if (typeof VocabularyView === 'function') TEST_VIEWS['VocabularyView'] = VocabularyView;
     if (typeof ListeningView === 'function') TEST_VIEWS['ListeningView'] = ListeningView;
     if (typeof ReadingView === 'function') TEST_VIEWS['ReadingView'] = ReadingView;
+    if (typeof WritingView === 'function') TEST_VIEWS['WritingView'] = WritingView;
+    if (typeof TranslationView === 'function') TEST_VIEWS['TranslationView'] = TranslationView;
+    if (typeof SpeakingView === 'function') TEST_VIEWS['SpeakingView'] = SpeakingView;
     if (typeof ShadowingView === 'function') TEST_VIEWS['ShadowingView'] = ShadowingView;
     if (typeof SettingsView === 'function') TEST_VIEWS['SettingsView'] = SettingsView;
     if (typeof window !== 'undefined') {

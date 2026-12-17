@@ -161,7 +161,9 @@ export function apply(ctx, config) {
         content,
         srs,
         ai: getAi,
-        dataDir, mediaDir: join(PKG_ROOT, 'data/listening-audio'),
+        dataDir,
+        assetsDir: join(PKG_ROOT, 'data'),
+        mediaDir: join(PKG_ROOT, 'data/listening-audio'),
         wordAudio,
         logger,
       }));

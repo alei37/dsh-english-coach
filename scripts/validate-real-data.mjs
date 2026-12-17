@@ -571,18 +571,73 @@ function auditShadowing(script, manifest) {
 
 /* ------------------------------------------------------------------ */
 
+/** 输出训练开放题库：只校验「结构合法 + 可追溯来源」，不判定题目本身对错。 */
+function auditOpenPrompts(prompts) {
+  const file = 'open-prompts.json';
+  if (!isPlainObject(prompts)) {
+    error('OPEN_PROMPTS_SHAPE', 'open-prompts.json 必须是对象', file);
+    return null;
+  }
+  const items = Array.isArray(prompts.items) ? prompts.items : null;
+  if (items === null) {
+    error('OPEN_PROMPTS_ITEMS', 'open-prompts.json 缺少 items 数组', file);
+    return null;
+  }
+  const exams = new Set(['cet6', 'ielts']);
+  const kinds = new Set(['writing', 'translation', 'speaking']);
+  const ids = new Set();
+  const counts = { total: items.length, byExam: {}, byKind: {} };
+  items.forEach((item, index) => {
+    const where = `${file}#${index}`;
+    if (!isPlainObject(item)) {
+      error('OPEN_PROMPTS_ITEM', '条目必须是对象', where);
+      return;
+    }
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
+    if (id === '') error('OPEN_PROMPTS_ID', '条目缺少 id', where);
+    else if (ids.has(id)) error('OPEN_PROMPTS_DUP_ID', `重复 id：${id}`, where);
+    else ids.add(id);
+    if (!exams.has(item.exam)) error('OPEN_PROMPTS_EXAM', `exam 非法：${String(item.exam)}`, where);
+    else counts.byExam[item.exam] = (counts.byExam[item.exam] || 0) + 1;
+    if (!kinds.has(item.kind)) error('OPEN_PROMPTS_KIND', `kind 非法：${String(item.kind)}`, where);
+    else counts.byKind[item.kind] = (counts.byKind[item.kind] || 0) + 1;
+    const prompt = typeof item.prompt === 'string' ? item.prompt.trim() : '';
+    if (prompt.length < 10) error('OPEN_PROMPTS_PROMPT', 'prompt 缺失或过短', where);
+    if (item.kind === 'translation') {
+      if (typeof item.sourceCn !== 'string' || item.sourceCn.trim().length < 10) {
+        error('OPEN_PROMPTS_SOURCE_CN', '汉译英条目缺少中文原文', where);
+      }
+    }
+    const source = typeof item.source === 'string' ? item.source.trim() : '';
+    if (!/^https:\/\//.test(source)) error('OPEN_PROMPTS_SOURCE', 'source 必须是 https 链接', where);
+    if (item.verified !== true) warn('OPEN_PROMPTS_UNVERIFIED', `条目未标记 verified：${id || where}`, where);
+    if (hasControlChars(prompt)) error('OPEN_PROMPTS_CONTROL', 'prompt 含控制字符', where);
+  });
+  return counts;
+}
+
 function main() {
   const bank = readJson('listening-bank.json');
   const overrides = readJson('real-listening-answers.json');
   const reading = readJson('real-reading.json');
   const script = readJson('shadowing.json');
   const manifest = readJson('shadowing-audio.json');
+  const promptsFile = path.join(DATA, 'open-prompts.json');
+  const prompts = fs.existsSync(promptsFile) ? readJson('open-prompts.json') : null;
+
+  const openPrompts = prompts ? auditOpenPrompts(prompts) : null;
+  if (openPrompts) {
+    notes.push({ code: 'OPEN_PROMPTS', message: `开放题库 ${openPrompts.total} 条（${Object.entries(openPrompts.byExam).map(([key, value]) => `${key}:${value}`).join(' ')}；${Object.entries(openPrompts.byKind).map(([key, value]) => `${key}:${value}`).join(' ')}）` });
+  } else if (!fs.existsSync(promptsFile)) {
+    notes.push({ code: 'OPEN_PROMPTS_MISSING', message: '未找到 open-prompts.json：输出训练台只能自粘贴题干' });
+  }
 
   const summary = {
     listeningBank: bank ? auditListeningBank(bank) : null,
     listeningAnswers: bank && overrides ? auditListeningAnswers(overrides, bank) : null,
     reading: reading ? auditReading(reading) : null,
     shadowing: script ? auditShadowing(script, manifest) : null,
+    openPrompts,
   };
 
   const ok = errors.length === 0 && (!STRICT || warnings.length === 0);

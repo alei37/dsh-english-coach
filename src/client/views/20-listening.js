@@ -287,6 +287,7 @@ CSS_CHUNKS.push(`
   .ec-listening-daily-words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .ec-listening-real-error { margin-top: 8px; color: var(--ec-bad); font-size: 12px; line-height: 1.6; }
   .ec-listening-real-audio { width: 100%; margin-top: 12px; }
+  .ec-listening-drill { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
   .ec-listening-shadow-text { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2, #f2f4f7); font-size: 13.5px; line-height: 1.75; }
   .ec-listening-lookup-results { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
   .ec-listening-daily-done { display: inline-flex; align-items: center; gap: 6px; color: var(--ec-ok); font-size: 12.5px; }
@@ -326,6 +327,9 @@ function ListeningView(props) {
   });
   const [real, setReal] = React.useState(null);
   const [realConfirm, setRealConfirm] = React.useState(null);
+  const [hideConflicting, setHideConflicting] = React.useState(false);
+  const [drill, setDrill] = React.useState({ rate: 1, a: null, b: null, looping: false });
+  const drillAudioRef = React.useRef(null);
   const realClock = useNow(1000, Boolean(real && real.status === 'running'));
 
   React.useEffect(() => {
@@ -432,6 +436,7 @@ function ListeningView(props) {
     const startedAt = saved && Number(saved.startedAt) ? Number(saved.startedAt) : Date.now();
     setRealConfirm(null);
     setReal({ status: 'running', line: store.line, bank, paperId, paper, answers, startedAt, resumed: Boolean(saved && Object.keys(answers).length) });
+    setDrill((previous) => Object.assign({}, previous, { a: null, b: null, looping: false }));
     if (saved && Object.keys(answers).length) {
       toast(L('已恢复上次未交卷的作答。', 'Resumed your previous answers.'), 'info');
     }
@@ -444,6 +449,42 @@ function ListeningView(props) {
     const answers = Object.assign({}, current.answers, { [key]: letter });
     setReal(Object.assign({}, current, { answers }));
     ListeningRealProgressWrite(current.paperId, answers, current.startedAt);
+  };
+
+  const drillAudio = () => drillAudioRef.current;
+  const drillApplyRate = (rate) => {
+    const el = drillAudio();
+    if (el) {
+      try { el.playbackRate = rate; } catch (error) { /* non-fatal */ }
+    }
+    setDrill((previous) => Object.assign({}, previous, { rate }));
+  };
+  const drillSkip = (delta) => {
+    const el = drillAudio();
+    if (!el) return;
+    try {
+      const max = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : Infinity;
+      el.currentTime = Math.max(0, Math.min(max, (el.currentTime || 0) + delta));
+    } catch (error) { /* non-fatal */ }
+  };
+  const drillMark = (edge) => {
+    const el = drillAudio();
+    if (!el) return;
+    const time = Math.max(0, Math.round((el.currentTime || 0) * 10) / 10);
+    setDrill((previous) => Object.assign({}, previous, edge === 'a' ? { a: time } : { b: time }));
+  };
+  const drillClear = () => setDrill((previous) => Object.assign({}, previous, { a: null, b: null, looping: false }));
+  const drillToggleLoop = () => setDrill((previous) => Object.assign({}, previous, { looping: !previous.looping }));
+  const drillTimeUpdate = () => {
+    const el = drillAudio();
+    if (!el) return;
+    if (drill.looping && drill.a !== null && drill.b !== null && drill.b > drill.a && (el.currentTime || 0) >= drill.b) {
+      try {
+        el.currentTime = drill.a;
+        const playing = el.play();
+        if (playing && typeof playing.catch === 'function') playing.catch(() => {});
+      } catch (error) { /* non-fatal */ }
+    }
   };
 
   const requestRealSubmit = () => {
@@ -477,6 +518,7 @@ function ListeningView(props) {
     let correct = 0;
     let total = 0;
     let weighted = 0;
+    const wrong = [];
     Object.keys(sections).forEach((sectionKey) => {
       ListeningRealPaperOrderedQuestions(sections[sectionKey]).forEach((question) => {
         const qid = String(question.q_num);
@@ -486,6 +528,8 @@ function ListeningView(props) {
         if (chosen && chosen === expected) {
           correct += 1;
           weighted += ListeningRealPaperWeight(qid);
+        } else if (expected) {
+          wrong.push({ questionId: qid, sectionId: sectionKey, userAnswer: chosen, correctAnswer: expected });
         }
       });
     });
@@ -503,7 +547,15 @@ function ListeningView(props) {
       lastScore: score,
       attempts: (Number(previousBest.attempts) || 0) + 1,
     });
-    RealPracticeSaveListening({ id: current.paperId, score, correct, total, seconds: elapsed })
+    RealPracticeSaveListening({
+      id: current.paperId,
+      score,
+      correct,
+      total,
+      seconds: elapsed,
+      paperTitle: String(paper.title || ''),
+      wrong,
+    })
       .then(function listeningSaved() { if (reload) reload(); })
       .catch(function listeningSaveFailed(error) { toast(describeError(error), 'warn'); });
     ListeningRealProgressClear(current.paperId);
@@ -520,6 +572,12 @@ function ListeningView(props) {
     const source = ListeningRealPaperSource(store.line || realSource);
     const history = ListeningRealHistoryRead();
     const daily = ListeningRealDailyPaper(bank, history);
+    const visibleIds = hideConflicting
+      ? ids.filter((paperId) => {
+        const meta = ListeningRealAnswerMeta(paperId);
+        return !meta || meta.confidence === 'ok';
+      })
+      : ids;
     return h('div', null,
       h('div', { className: 'ec-row-between', style: { marginBottom: 8 } },
         h(Btn, { variant: 'ghost', size: 'sm', icon: 'arrow-left', onClick: realExit }, L('返回听力', 'Back')),
@@ -531,14 +589,24 @@ function ListeningView(props) {
             onChange: changeRealSource,
             size: 'sm',
           }),
+          h(Btn, {
+            size: 'sm',
+            variant: hideConflicting ? 'primary' : 'ghost',
+            icon: hideConflicting ? 'eye' : 'eye-off',
+            onClick: () => setHideConflicting((previous) => !previous),
+          }, hideConflicting ? L('显示存疑套题', 'Show disputed') : L('隐藏答案存疑套题', 'Hide disputed')),
         ),
       ),
       h(SectionHead, {
-        title: L('真题听力 · ' + String(ids.length) + ' 套', 'Past CET-6 listening papers'),
+        title: L('真题听力 · ' + String(visibleIds.length) + ' 套', 'Past CET-6 listening papers'),
         desc: source.id === 'local'
           ? L('题库与音频已下载到插件本地（data/listening-audio），播放不再依赖网络。', 'Bank and audio are stored locally; playback no longer needs the network.')
           : L('当前用在线线路：音频会从 CDN / GitHub 流式加载（每套约 5MB）；本地线路无需联网。', 'Online source: audio streams from CDN / GitHub (~5MB per paper); local source needs no network.'),
       }),
+      hideConflicting && visibleIds.length !== ids.length
+        ? h('div', { className: 'ec-tiny ec-muted', style: { marginBottom: 6 } },
+          L(`已隐藏 ${ids.length - visibleIds.length} 套答案存疑的套题（判分仅参考）。`, `${ids.length - visibleIds.length} disputed papers hidden (scores are indicative).`))
+        : null,
       daily
         ? h(Card, {
           className: 'ec-listening-daily',
@@ -555,7 +623,7 @@ function ListeningView(props) {
         )
         : null,
       h('div', { className: 'ec-list' },
-        ids.map((paperId) => {
+        visibleIds.map((paperId) => {
           const paper = bank[paperId] || {};
           const best = history[paperId];
           const progress = ListeningRealProgressRead(paperId);
@@ -718,6 +786,43 @@ function ListeningView(props) {
           h(Btn, { variant: 'primary', size: 'sm', icon: 'rotate', onClick: () => realStart(store.paperId) }, L('再做一次', 'Retry')),
           h(Btn, { variant: 'outline', size: 'sm', icon: 'arrow-left', onClick: realExit }, L('返回真题库', 'Back')),
         ),
+      ),
+      h(Card, {
+        title: L('精听工具栏', 'Intensive listening'),
+        subtitle: L('复盘时反复听错题定位句：变速、前后跳 5 秒、A-B 区间循环', 'Slow it down, jump ±5s, and loop the sentence you missed'),
+      },
+      h('audio', {
+        ref: drillAudioRef,
+        className: 'ec-listening-real-audio',
+        controls: true,
+        preload: 'none',
+        src: ListeningRealPaperAudioUrl(store.line, paper.meta && paper.meta.mp3_file),
+        onTimeUpdate: drillTimeUpdate,
+        onLoadedMetadata: () => drillApplyRate(drill.rate),
+      }),
+      h('div', { className: 'ec-listening-drill' },
+        h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('倍速', 'Speed')),
+        h(Segmented, {
+          options: [{ value: 0.75, label: '0.75x' }, { value: 0.9, label: '0.9x' }, { value: 1, label: '1.0x' }, { value: 1.25, label: '1.25x' }],
+          value: drill.rate,
+          onChange: (next) => drillApplyRate(Number(next) || 1),
+          size: 'sm',
+        }),
+        h(Btn, { size: 'sm', variant: 'ghost', icon: 'arrow-left', onClick: () => drillSkip(-5) }, L('后退 5 秒', '-5s')),
+        h(Btn, { size: 'sm', variant: 'ghost', icon: 'arrow-right', onClick: () => drillSkip(5) }, L('前进 5 秒', '+5s')),
+        h(Btn, { size: 'sm', variant: 'outline', icon: 'target', onClick: () => drillMark('a') }, L('标记 A', 'Mark A')),
+        h(Btn, { size: 'sm', variant: 'outline', icon: 'target', onClick: () => drillMark('b') }, L('标记 B', 'Mark B')),
+        h(Btn, {
+          size: 'sm',
+          variant: drill.looping ? 'primary' : 'ghost',
+          icon: 'rotate',
+          disabled: drill.a === null || drill.b === null || drill.b <= drill.a,
+          onClick: drillToggleLoop,
+        }, drill.looping ? L('循环中', 'Looping') : L('A-B 循环', 'Loop A-B')),
+        h(Btn, { size: 'sm', variant: 'ghost', icon: 'x', disabled: drill.a === null && drill.b === null, onClick: drillClear }, L('清除', 'Clear')),
+        h('span', { className: 'ec-tiny ec-muted' },
+          L('A ', 'A ') + (drill.a === null ? '—' : fmtClock(drill.a)) + L(' · B ', ' · B ') + (drill.b === null ? '—' : fmtClock(drill.b))),
+      ),
       ),
       Object.keys(sections).sort().map((sectionKey) => {
         const section = sections[sectionKey] || {};

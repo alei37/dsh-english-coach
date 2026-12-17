@@ -1,6 +1,7 @@
-// ===== VocabularyView — review / lookup / wordbook =====
-// Three modes share one view:
+// ===== VocabularyView — review / spell / lookup / wordbook =====
+// Four modes share one view:
 //   review   — flip card + four-grade SRS submission (keys: Space flip, 1-4 grade)
+//   spell    — dictation: hear the word, type it, then accept the suggested grade
 //   lookup   — 300ms debounced dictionary search (add / speak / AI word detail)
 //   wordbook — server-paged own-words list with tag + state filters and actions
 // Everything goes through props.api; speech only through Speech.*.
@@ -80,6 +81,140 @@ CSS_CHUNKS.push(`
   border-radius: 8px;
 }
 .ec-vocab-ai-example + .ec-vocab-ai-example { margin-top: 6px; }
+.ec-vocab-ai-list { display: flex; flex-direction: column; gap: 6px; }
+.ec-vocab-ai-tag { margin-left: 6px; }
+.ec-vocab-ai-tip {
+  display: flex; align-items: flex-start; gap: 6px;
+  padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--ec-warn) 9%, transparent);
+  color: var(--ec-warn); font-size: 12.5px; line-height: 1.65;
+}
+`);
+
+CSS_CHUNKS.push(`
+.ec-vocab-spell-card { text-align: left; }
+.ec-vocab-spell-prompt-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.ec-vocab-spell-prompt {
+  font-size: 15px; line-height: 1.6; font-weight: 560;
+  color: var(--dsw-alias-label-primary, #1f2329);
+}
+.ec-vocab-spell-speak {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; flex: 0 0 auto; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ec-brand, #4e6bff) 34%, transparent);
+  background: color-mix(in srgb, var(--ec-brand, #4e6bff) 9%, transparent);
+  color: var(--ec-brand, #4e6bff); cursor: pointer;
+  transition: background .12s ease, transform .12s ease;
+}
+.ec-vocab-spell-speak:hover { background: color-mix(in srgb, var(--ec-brand, #4e6bff) 18%, transparent); }
+.ec-vocab-spell-speak:active { transform: scale(.94); }
+.ec-vocab-spell-speak:focus-visible { outline: 2px solid var(--ec-brand, #4e6bff); outline-offset: 2px; }
+.ec-vocab-spell-speak.is-speaking svg { animation: ec-vocab-speak-spin .9s linear infinite; }
+.ec-vocab-spell-context {
+  margin-top: 12px; padding: 9px 12px; border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
+  font-size: 13.5px; line-height: 1.8;
+  color: var(--dsw-alias-label-secondary, #5c6370);
+}
+.ec-vocab-spell-blank {
+  display: inline-block; min-width: 62px; margin: 0 2px;
+  border-bottom: 2px solid var(--dsw-alias-brand-primary, #5b6cff);
+  text-align: center; line-height: 1.2;
+}
+.ec-vocab-spell-input {
+  margin-top: 12px; width: 100%; text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 19px; letter-spacing: 3px; font-weight: 620;
+}
+.ec-vocab-spell-input[data-verdict="ok"] { border-color: color-mix(in srgb, var(--ec-ok) 60%, transparent); }
+.ec-vocab-spell-input[data-verdict="warn"] { border-color: color-mix(in srgb, var(--ec-warn) 60%, transparent); }
+.ec-vocab-spell-input[data-verdict="bad"] { border-color: color-mix(in srgb, var(--ec-bad) 60%, transparent); }
+.ec-vocab-spell-chars {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 2px; margin-top: 10px; min-height: 24px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 17px; letter-spacing: 1px;
+}
+.ec-vocab-spell-char {
+  min-width: 12px; text-align: center;
+  color: var(--dsw-alias-label-primary, #1f2329);
+}
+.ec-vocab-spell-char[data-ok="false"] {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+  text-decoration: underline wavy var(--dsw-alias-state-error-primary, #e5484d);
+  text-underline-offset: 3px;
+}
+.ec-vocab-spell-char.is-missing { color: var(--dsw-alias-label-tertiary, #8a8f98); text-decoration: none; }
+.ec-vocab-spell-char.is-extra { text-decoration: line-through; }
+.ec-vocab-spell-caret {
+  width: 2px; height: 20px; border-radius: 1px; margin-left: 1px;
+  background: var(--dsw-alias-brand-primary, #5b6cff);
+  animation: ec-vocab-spell-blink 1s steps(2, start) infinite;
+}
+@keyframes ec-vocab-spell-blink { 50% { opacity: 0; } }
+.ec-vocab-spell-answer {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  margin-top: 10px; padding: 8px 12px; border-radius: 10px;
+  border: 1px dashed var(--dsw-alias-border-l2, #cfd4da);
+}
+.ec-vocab-spell-target {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 18px; font-weight: 700; letter-spacing: 1.5px;
+}
+.ec-vocab-spell-target > span[data-ok="false"] {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+  text-decoration: underline wavy var(--dsw-alias-state-error-primary, #e5484d);
+  text-underline-offset: 3px;
+}
+.ec-vocab-spell-verdict {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 12px; padding: 9px 12px; border-radius: 10px;
+  font-size: 13px; font-weight: 560;
+  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  background: var(--dsw-alias-bg-layer-1, #ffffff);
+}
+.ec-vocab-spell-verdict[data-tone="ok"] {
+  color: var(--ec-ok);
+  border-color: color-mix(in srgb, var(--ec-ok) 38%, transparent);
+  background: color-mix(in srgb, var(--ec-ok) 8%, transparent);
+}
+.ec-vocab-spell-verdict[data-tone="warn"] {
+  color: var(--ec-warn);
+  border-color: color-mix(in srgb, var(--ec-warn) 38%, transparent);
+  background: color-mix(in srgb, var(--ec-warn) 8%, transparent);
+}
+.ec-vocab-spell-verdict[data-tone="bad"] {
+  color: var(--ec-bad);
+  border-color: color-mix(in srgb, var(--ec-bad) 38%, transparent);
+  background: color-mix(in srgb, var(--ec-bad) 8%, transparent);
+}
+.ec-vocab-spell-suggest {
+  margin-left: auto; font-size: 11.5px; font-weight: 500;
+  color: var(--dsw-alias-label-secondary, #5c6370);
+}
+.ec-vocab-spell-toggles {
+  display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap;
+  margin-top: 12px;
+}
+.ec-vocab-spell-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--dsw-alias-label-secondary, #5c6370);
+}
+.ec-vocab-spell-toggle[data-disabled="true"] { opacity: .55; }
+.ec-vocab-spell-grade-btn[data-suggested="true"] {
+  border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 62%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ec-brand, #4e6bff) 32%, transparent);
+}
+.ec-vocab-spell-hint {
+  margin-top: 8px; font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary, #8a8f98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ec-vocab-spell-caret { animation: none; }
+  .ec-vocab-spell-speak.is-speaking svg { animation: none; }
+}
 `);
 
 const VocabPageSize = 50;
@@ -87,6 +222,7 @@ const VocabPageSize = 50;
 const VocabModes = [
   { value: 'lookup', zh: '查词', en: 'Look up' },
   { value: 'review', zh: '复习', en: 'Review' },
+  { value: 'spell', zh: '拼写', en: 'Spell' },
   { value: 'book', zh: '生词本', en: 'Wordbook' },
 ];
 
@@ -134,6 +270,111 @@ function VocabWordOf(item) {
   const entry = VocabEntryOf(item);
   if (entry && entry.word) return String(entry.word);
   return '';
+}
+
+// ---- spelling helpers -----------------------------------------------------
+
+/** Comparison key for a spelling attempt: trimmed, inner spaces collapsed, lower-case. */
+function VocabSpellKey(text) {
+  return String(text === undefined || text === null ? '' : text)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function VocabSpellEscape(text) {
+  return String(text === undefined || text === null ? '' : text)
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Levenshtein distance (two-row DP); inputs are single short words. */
+function VocabSpellDistance(left, right) {
+  const a = String(left === undefined || left === null ? '' : left);
+  const b = String(right === undefined || right === null ? '' : right);
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let previous = [];
+  let current = [];
+  for (let j = 0; j <= b.length; j += 1) previous[j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    current[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost);
+    }
+    const swap = previous;
+    previous = current;
+    current = swap;
+  }
+  return previous[b.length];
+}
+
+/** Suggested SRS grade + edit distance for one spelling attempt.
+ *  exact -> good; distance 1 -> hard; distance >= 2 or empty -> again. */
+function VocabSpellSuggest(typed, target) {
+  const key = VocabSpellKey(target);
+  const attempt = VocabSpellKey(typed);
+  if (!attempt) return { grade: 'again', distance: key.length, empty: true };
+  const distance = VocabSpellDistance(attempt, key);
+  if (distance === 0) return { grade: 'good', distance: 0, empty: false };
+  if (distance === 1) return { grade: 'hard', distance: 1, empty: false };
+  return { grade: 'again', distance: distance, empty: false };
+}
+
+/** Per-character comparison of `typed` against `target` (case-insensitive). */
+function VocabSpellChars(typed, target) {
+  const attempt = String(typed === undefined || typed === null ? '' : typed);
+  const goal = String(target === undefined || target === null ? '' : target);
+  const length = Math.max(attempt.length, goal.length);
+  const rows = [];
+  for (let index = 0; index < length; index += 1) {
+    const typedChar = index < attempt.length ? attempt.charAt(index) : '';
+    const targetChar = index < goal.length ? goal.charAt(index) : '';
+    rows.push({
+      index: index,
+      typed: typedChar,
+      target: targetChar,
+      ok: Boolean(typedChar) && typedChar.toLowerCase() === targetChar.toLowerCase(),
+      missing: !typedChar,
+      extra: !targetChar,
+    });
+  }
+  return rows;
+}
+
+/** Replace the target word (and its common inflections) in `context` with a blank.
+ *  Returns '' when nothing matched, so the answer never leaks through the hint. */
+function VocabSpellCloze(context, word) {
+  const text = String(context === undefined || context === null ? '' : context).trim();
+  const raw = String(word === undefined || word === null ? '' : word).trim();
+  if (!text || !raw) return '';
+  const tokens = raw.toLowerCase().split(/[\s-]+/).filter(Boolean);
+  if (tokens.length === 0) return '';
+  // Pass 1: the exact word (case-insensitive, whole token) so short words such
+  // as "be" never blank a longer neighbour ("because").
+  const exactPattern = '\\b' + tokens.map(VocabSpellEscape).join('[\\s-]+') + '\\b';
+  try {
+    const exact = text.replace(new RegExp(exactPattern, 'gi'), '____');
+    if (exact !== text) return exact;
+  } catch (error) {
+    return '';
+  }
+  // Pass 2: inflected forms via a shared stem — creat(e|ed|ing), stud(y|ies|ied).
+  const last = tokens[tokens.length - 1];
+  const stem = last.length > 3 ? last.replace(/[ey]$/, '') : last;
+  if (!stem) return '';
+  const head = tokens.slice(0, -1).map(VocabSpellEscape).join('[\\s-]+');
+  const pattern = head
+    ? head + '\\s+' + VocabSpellEscape(stem) + '[a-z]*'
+    : '\\b' + VocabSpellEscape(stem) + '[a-z]*';
+  let replaced;
+  try {
+    replaced = text.replace(new RegExp(pattern, 'gi'), '____');
+  } catch (error) {
+    return '';
+  }
+  return replaced === text ? '' : replaced;
 }
 
 function VocabIsMasteredSrs(srs) {
@@ -252,6 +493,35 @@ function VocabAiCollocations(collocations) {
   return text ? h('div', { className: 'ec-small' }, text) : null;
 }
 
+/** 写作/阅读高频同义替换（wordDetail.paraphrases）。 */
+function VocabAiParaphrases(paraphrases) {
+  const list = Array.isArray(paraphrases) ? paraphrases : [];
+  if (list.length === 0) return null;
+  return h('div', { className: 'ec-vocab-ai-list' }, list.map(function renderParaphrase(item, index) {
+    const term = item && typeof item === 'object' ? String(item.term || '') : String(item || '');
+    if (!term) return null;
+    const register = item && item.register ? String(item.register) : '';
+    return h('div', { key: index, className: 'ec-vocab-ai-example' },
+      h('div', { className: 'ec-small' },
+        h('span', { className: 'ec-mono', style: { fontWeight: 640 } }, term),
+        register ? h(Pill, { tone: 'brand', className: 'ec-vocab-ai-tag' }, register) : null,
+      ),
+      item && item.usage ? h('div', { className: 'ec-tiny ec-muted' }, String(item.usage)) : null,
+      item && item.example ? h('div', { className: 'ec-tiny ec-faint' }, String(item.example)) : null,
+    );
+  }));
+}
+
+/** 六级/雅思高频考点提醒（wordDetail.examTip）。 */
+function VocabAiExamTip(examTip) {
+  const tip = VocabToText(examTip);
+  if (!tip) return null;
+  return h('div', { className: 'ec-vocab-ai-tip' },
+    h(Icon, { name: 'target', size: 13 }),
+    h('span', null, tip),
+  );
+}
+
 const VocabAiCachePrefix = 'ai-word:';
 const VocabAiCacheMaxAge = 30 * 24 * 60 * 60 * 1000;
 
@@ -288,7 +558,9 @@ function VocabAiModal(props) {
   const mnemonic = VocabToText(detail.mnemonic);
   const examplesNode = VocabAiExamples(detail.examples);
   const collocationsNode = VocabAiCollocations(detail.collocations);
-  const hasContent = Boolean(meaning || usage || mnemonic || examplesNode || collocationsNode);
+  const paraphrasesNode = VocabAiParaphrases(detail.paraphrases);
+  const examTipNode = VocabAiExamTip(detail.examTip);
+  const hasContent = Boolean(meaning || usage || mnemonic || examplesNode || collocationsNode || paraphrasesNode || examTipNode);
   const loading = props.loading === true;
   const errorText = props.error ? String(props.error) : '';
   const elapsed = Number(props.elapsedSeconds) || 0;
@@ -344,6 +616,18 @@ function VocabAiModal(props) {
         ? h('div', { className: 'ec-vocab-ai-section' },
           h('div', { className: 'ec-vocab-ai-label' }, L('常见搭配', 'Collocations')),
           collocationsNode,
+        )
+        : null,
+      paraphrasesNode
+        ? h('div', { className: 'ec-vocab-ai-section' },
+          h('div', { className: 'ec-vocab-ai-label' }, L('同义替换', 'Paraphrases')),
+          paraphrasesNode,
+        )
+        : null,
+      examTipNode
+        ? h('div', { className: 'ec-vocab-ai-section' },
+          h('div', { className: 'ec-vocab-ai-label' }, L('考点提醒', 'Exam tip')),
+          examTipNode,
         )
         : null,
       mnemonic
@@ -879,6 +1163,168 @@ function VocabularyView(props) {
     };
   }, [mode, anyModalOpen, currentCard, flipped, grading, flipCard, submitGrade, speakText]);
 
+  // ---- spelling / dictation (same review queue, typed answers) ----------
+  const [spellIndex, setSpellIndex] = React.useState(0);
+  const [spellInput, setSpellInput] = React.useState('');
+  const [spellJudged, setSpellJudged] = React.useState(false);
+  const [spellSuggest, setSpellSuggest] = React.useState(null);
+  const [spellGraded, setSpellGraded] = React.useState([]);
+  const [spellGrading, setSpellGrading] = React.useState(false);
+  const [spellInstant, setSpellInstant] = React.useState(function initialSpellInstant() {
+    return readLocal('vocab-spell-instant', true) !== false;
+  });
+  const [spellStrict, setSpellStrict] = React.useState(function initialSpellStrict() {
+    return readLocal('vocab-spell-strict', false) === true;
+  });
+  const spellLock = React.useRef(false);
+  const spellInputRef = React.useRef(null);
+
+  // Strict mode wins over live checking: it hides every hint until the answer is judged.
+  const spellLive = Boolean(spellInstant) && !spellStrict;
+  const spellCard = spellIndex >= 0 && spellIndex < queue.length ? queue[spellIndex] : null;
+  const spellCorrectCount = spellGraded.filter(function countExact(entry) {
+    return entry.exact === true;
+  }).length;
+  const spellAccuracy = spellGraded.length > 0
+    ? Math.round((spellCorrectCount / spellGraded.length) * 100)
+    : 0;
+
+  React.useEffect(function focusSpellInput() {
+    if (mode !== 'spell') return;
+    const node = spellInputRef.current;
+    if (!node || typeof node.focus !== 'function') return;
+    try {
+      node.focus();
+    } catch (error) {
+      // focusing can fail while the panel is hidden; typing works once it is shown
+    }
+  }, [mode, spellIndex, spellJudged]);
+
+  // Dictation: honour the global autoPlay setting so a new card is spoken once.
+  React.useEffect(function autoSpeakSpellCard() {
+    if (mode !== 'spell' || !spellCard) return;
+    if (!settings.autoPlay) return;
+    speakText(VocabWordOf(spellCard));
+  }, [mode, spellIndex, spellCard, settings.autoPlay]);
+
+  // Dictation depends on audio: warm the host cache for the next few cards.
+  React.useEffect(function prefetchSpellAudio() {
+    if (mode !== 'spell' || queue.length === 0) return;
+    const words = [];
+    for (let index = spellIndex; index < queue.length && words.length < 6; index += 1) {
+      const word = VocabWordOf(queue[index]);
+      if (word) words.push(word);
+    }
+    if (words.length === 0) return;
+    try {
+      api.post('/words/audio-prefetch', { words: words }).catch(function ignorePrefetch() {});
+    } catch (error) {
+      // prefetching is best-effort
+    }
+  }, [mode, spellIndex, queue, api]);
+
+  function changeSpellInstant(value) {
+    setSpellInstant(value);
+    writeLocal('vocab-spell-instant', value);
+  }
+
+  function changeSpellStrict(value) {
+    setSpellStrict(value);
+    writeLocal('vocab-spell-strict', value);
+  }
+
+  function resetSpellAttempt() {
+    setSpellInput('');
+    setSpellJudged(false);
+    setSpellSuggest(null);
+  }
+
+  function judgeSpell() {
+    if (!spellCard || spellJudged) return;
+    setSpellSuggest(VocabSpellSuggest(spellInput, VocabWordOf(spellCard)));
+    setSpellJudged(true);
+  }
+
+  function submitSpellGrade(gradeName) {
+    const card = spellCard;
+    if (!card || spellLock.current) return;
+    if (!spellJudged) {
+      judgeSpell();
+      return;
+    }
+    const word = VocabWordOf(card);
+    const suggestion = spellSuggest;
+    if (!word) {
+      setSpellIndex(function skipUnspellableCard(index) { return index + 1; });
+      resetSpellAttempt();
+      return;
+    }
+    spellLock.current = true;
+    setSpellGrading(true);
+    api.post('/review/grade', { word: word, grade: gradeName, via: 'spelling' })
+      .then(function onSpellGraded() {
+        spellLock.current = false;
+        setSpellGraded(function appendSpellGrade(previous) {
+          return previous.concat([{
+            word: word,
+            grade: gradeName,
+            exact: Boolean(suggestion && !suggestion.empty && suggestion.distance === 0),
+            distance: suggestion ? suggestion.distance : null,
+          }]);
+        });
+        setSpellIndex(function advanceSpellCard(index) { return index + 1; });
+        resetSpellAttempt();
+        setSpellGrading(false);
+        if (reload) reload();
+      })
+      .catch(function onSpellGradeError(error) {
+        spellLock.current = false;
+        setSpellGrading(false);
+        toast(describeError(error), 'error');
+      });
+  }
+
+  function restartSpellSession() {
+    spellLock.current = false;
+    setSpellGrading(false);
+    setSpellIndex(0);
+    setSpellGraded([]);
+    resetSpellAttempt();
+    queueRequest.reload();
+    if (reload) reload();
+  }
+
+  function handleSpellKeyDown(event) {
+    if (event.key === 'Escape') {
+      if (!spellJudged && spellInput) {
+        event.preventDefault();
+        setSpellInput('');
+      }
+      return;
+    }
+    const composing = Boolean(event.nativeEvent && event.nativeEvent.isComposing);
+    if (!spellJudged) {
+      if (event.key !== 'Enter' || composing) return;
+      event.preventDefault();
+      judgeSpell();
+      return;
+    }
+    if (spellGrading) return;
+    if (event.key === 'Enter') {
+      if (composing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      submitSpellGrade(spellSuggest && spellSuggest.grade ? spellSuggest.grade : 'again');
+      return;
+    }
+    const keyGrades = { '1': 'again', '2': 'hard', '3': 'good', '4': 'easy' };
+    const picked = keyGrades[event.key];
+    if (picked) {
+      event.preventDefault();
+      submitSpellGrade(picked);
+    }
+  }
+
   // ---- render helpers ----------------------------------------------------
   const modeOptions = VocabModes.map(function toOption(item) {
     return { value: item.value, label: L(item.zh, item.en) };
@@ -1117,6 +1563,330 @@ function VocabularyView(props) {
     if (queue.length === 0) return renderReviewEmpty();
     if (!currentCard) return renderReviewDone();
     return renderReviewCard(currentCard);
+  }
+
+  // ---- spelling render ---------------------------------------------------
+  function renderSpellChar(row, keyPrefix) {
+    const missing = !row.typed;
+    const extra = Boolean(row.typed) && row.extra;
+    const className = missing
+      ? 'ec-vocab-spell-char is-missing'
+      : extra
+        ? 'ec-vocab-spell-char is-extra'
+        : 'ec-vocab-spell-char';
+    return h('span', {
+      key: `${keyPrefix}-${row.index}`,
+      className: className,
+      'data-ok': row.ok ? 'true' : 'false',
+      'aria-hidden': 'true',
+    }, missing ? '\u00b7' : row.typed);
+  }
+
+  /** Correct letters, with mismatching positions flagged for the review pass. */
+  function renderSpellTarget(word, typed) {
+    const attempt = String(typed || '');
+    const goal = String(word || '');
+    // Nothing typed: show the answer plainly instead of flagging every letter.
+    if (!attempt) return [h('span', { key: 'spell-target-whole', 'data-ok': 'true' }, goal)];
+    const nodes = [];
+    for (let index = 0; index < goal.length; index += 1) {
+      const typedChar = index < attempt.length ? attempt.charAt(index) : '';
+      const ok = Boolean(typedChar) && typedChar.toLowerCase() === goal.charAt(index).toLowerCase();
+      nodes.push(h('span', {
+        key: `spell-target-${index}`,
+        'data-ok': ok ? 'true' : 'false',
+      }, goal.charAt(index)));
+    }
+    return nodes;
+  }
+
+  /** Render a context sentence with every blanked answer shown as an underline. */
+  function renderSpellCloze(text) {
+    const parts = String(text || '').split('____');
+    const nodes = [];
+    parts.forEach(function pushClozePart(part, index) {
+      if (index > 0) {
+        nodes.push(h('span', {
+          key: `spell-blank-${index}`,
+          className: 'ec-vocab-spell-blank',
+          'aria-label': L('挖空', 'blank'),
+        }, '\u00a0'));
+      }
+      if (part) nodes.push(h('span', { key: `spell-text-${index}` }, part));
+    });
+    return nodes;
+  }
+
+  function renderSpellCard(card) {
+    if (!card) return null;
+    const entry = VocabEntryOf(card) || {};
+    const word = VocabWordOf(card);
+    const phonetic = entry.phonetic ? String(entry.phonetic) : '';
+    const translationLine = VocabFirstLine(entry.translation);
+    const contextText = card.context ? String(card.context) : '';
+    // Only show context when the target really was blanked out; otherwise the
+    // sentence itself would spell out the answer.
+    const clozeText = VocabSpellCloze(contextText, word);
+    const isNew = Boolean(card.isNew);
+    const suggestion = spellSuggest;
+    let suggestionOption = null;
+    if (suggestion && suggestion.grade) {
+      suggestionOption = VocabGrades.filter(function sameGrade(option) {
+        return option.grade === suggestion.grade;
+      })[0] || null;
+    }
+    const typed = String(spellInput);
+    const rows = VocabSpellChars(typed, word);
+    const showJudged = spellJudged;
+    const showLive = spellLive && typed.length > 0 && !showJudged;
+    const inputTone = !showJudged
+      ? undefined
+      : !suggestion || suggestion.empty
+        ? 'bad'
+        : suggestion.distance === 0 ? 'ok' : suggestion.distance === 1 ? 'warn' : 'bad';
+    const accuracyTone = spellAccuracy >= 80 ? 'ok' : spellAccuracy >= 60 ? 'warn' : 'bad';
+    let verdictTone = 'warn';
+    let verdictText = '';
+    if (suggestion) {
+      if (suggestion.empty) {
+        verdictTone = 'bad';
+        verdictText = L('没有输入', 'Nothing typed');
+      } else if (suggestion.distance === 0) {
+        verdictTone = 'ok';
+        verdictText = L('拼写完全正确', 'Spelling is exactly right');
+      } else if (suggestion.distance === 1) {
+        verdictTone = 'warn';
+        verdictText = L('只差 1 个字符', 'One character off');
+      } else {
+        verdictTone = 'bad';
+        verdictText = L(`差 ${suggestion.distance} 个字符`, `${suggestion.distance} characters off`);
+      }
+    }
+    const promptNode = h('div', { className: 'ec-vocab-spell-prompt-row' },
+      h('button', {
+        type: 'button',
+        className: speakingWord ? 'ec-vocab-spell-speak is-speaking' : 'ec-vocab-spell-speak',
+        title: L('再听一遍', 'Play it again'),
+        'aria-label': L('朗读要拼写的单词', 'Play the word to spell'),
+        'aria-busy': speakingWord ? 'true' : 'false',
+        onClick: function spellSpeak() { speakText(word); },
+      }, h(Icon, { name: speakingWord ? 'rotate' : 'volume', size: 20 })),
+      h('div', { style: { minWidth: 0, flex: '1 1 auto' } },
+        h('div', { className: 'ec-vocab-spell-prompt' },
+          translationLine || L('词库里没有收录这个单词的释义，可以听发音拼写。', 'No dictionary entry — listen and spell.')),
+        phonetic
+          ? h('div', { className: 'ec-vocab-phonetic', style: { marginTop: 3 } }, `/${phonetic}/`)
+          : null,
+      ),
+    );
+    const inputNode = h('input', {
+      ref: spellInputRef,
+      className: 'ec-input ec-vocab-spell-input',
+      type: 'text',
+      value: typed,
+      placeholder: L('听发音，按顺序拼写这个单词…', 'Listen and type the word…'),
+      autoFocus: true,
+      autoComplete: 'off',
+      autoCorrect: 'off',
+      autoCapitalize: 'off',
+      spellCheck: false,
+      readOnly: showJudged,
+      'data-verdict': inputTone,
+      'aria-label': L('拼写输入框', 'Spelling input'),
+      onChange: function onSpellInput(event) {
+        if (spellJudged) return;
+        setSpellInput(event.target.value);
+      },
+      onKeyDown: handleSpellKeyDown,
+    });
+    const liveCharsNode = showLive
+      ? h('div', { className: 'ec-vocab-spell-chars', 'aria-hidden': 'true' },
+        rows.slice(0, typed.length).map(function liveChar(row) {
+          return renderSpellChar(row, 'live');
+        }),
+        h('span', { key: 'spell-caret', className: 'ec-vocab-spell-caret' }),
+      )
+      : null;
+    const judgedCharsNode = showJudged
+      ? h('div', { className: 'ec-vocab-spell-chars', 'aria-hidden': 'true' },
+        rows.map(function judgedChar(row) { return renderSpellChar(row, 'judged'); }))
+      : null;
+    const answerNode = showJudged
+      ? h('div', { className: 'ec-vocab-spell-answer' },
+        h('span', { className: 'ec-tiny ec-faint' }, L('正确拼写', 'Correct spelling')),
+        h('span', {
+          className: 'ec-vocab-spell-target',
+          'aria-label': L(`正确拼写：${word}`, `Correct spelling: ${word}`),
+        }, renderSpellTarget(word, typed)),
+      )
+      : null;
+    const verdictNode = showJudged
+      ? h('div', { className: 'ec-vocab-spell-verdict', 'data-tone': verdictTone, 'aria-live': 'polite' },
+        h(Icon, { name: verdictTone === 'ok' ? 'check' : 'alert', size: 15 }),
+        h('span', null, verdictText),
+        suggestionOption
+          ? h('span', { className: 'ec-vocab-spell-suggest' },
+            `${L('建议评分', 'Suggested')}：${L(suggestionOption.zh, suggestionOption.en)}`)
+          : null,
+      )
+      : null;
+    const togglesNode = h('div', { className: 'ec-vocab-spell-toggles' },
+      h('div', { className: 'ec-vocab-spell-toggle', 'data-disabled': spellStrict ? 'true' : 'false' },
+        h(Toggle, {
+          checked: spellLive,
+          disabled: spellStrict,
+          ariaLabel: L('即时校对', 'Live check'),
+          title: L('即时校对：边输入边标出与目标词不一致的字符', 'Live check: mark mismatching characters as you type'),
+          onChange: changeSpellInstant,
+        }),
+        h('span', null, L('即时校对', 'Live check')),
+      ),
+      h('div', { className: 'ec-vocab-spell-toggle', 'data-disabled': 'false' },
+        h(Toggle, {
+          checked: spellStrict,
+          ariaLabel: L('严格模式', 'Strict mode'),
+          title: L('严格模式：关闭即时提示，判定后才显示差异', 'Strict mode: no hints until you check the answer'),
+          onChange: changeSpellStrict,
+        }),
+        h('span', null, L('严格模式', 'Strict mode')),
+      ),
+      h('span', { className: 'ec-vocab-spell-hint', style: { marginTop: 0 } },
+        spellStrict
+          ? L('严格模式：不显示即时提示，判定后才显示差异。', 'Strict mode: hints hidden until you check.')
+        : L('即时校对默认开启；严格模式会关闭边输入边提示。', 'Live check is on by default; strict mode turns the typing hints off.')),
+    );
+    // Mouse/touch path for checking (Enter works too): soft keyboards do not
+    // always emit Enter, and the grade buttons stay locked until you check.
+    const actionNode = h('div', { className: 'ec-row', style: { marginTop: 10 } },
+      showJudged
+        ? h(Btn, { size: 'sm', icon: 'rotate', onClick: resetSpellAttempt }, L('重写一遍', 'Try again'))
+        : h(Btn, {
+          variant: 'primary',
+          size: 'sm',
+          icon: 'check',
+          disabled: spellGrading,
+          onClick: judgeSpell,
+        }, L('检查拼写', 'Check spelling')),
+    );
+    const cardBody = word
+      ? h('div', null,
+        promptNode,
+        clozeText
+          ? h('div', { className: 'ec-vocab-spell-context' },
+            h('span', { className: 'ec-tiny ec-faint' }, L('语境：', 'Context: ')),
+            renderSpellCloze(clozeText))
+          : null,
+        inputNode,
+        liveCharsNode,
+        judgedCharsNode,
+        answerNode,
+        verdictNode,
+        togglesNode,
+        actionNode,
+      )
+      : h(Empty, {
+        icon: 'info',
+        title: L('这张卡没有可拼写的词形', 'This card has no word to spell'),
+        desc: L('可以直接跳到下一张。', 'Skip to the next card.'),
+        action: h(Btn, {
+          size: 'sm',
+          icon: 'arrow-right',
+          onClick: function skipUnspellableCard() {
+            setSpellIndex(function advance(index) { return index + 1; });
+            resetSpellAttempt();
+          },
+        }, L('跳过', 'Skip')),
+      });
+    return h('div', null,
+      h('div', { className: 'ec-row-between', style: { marginBottom: 10 } },
+        h('div', { className: 'ec-row', style: { gap: 6 } },
+          h(Pill, { tone: 'brand' }, `${L('进度', 'Progress')} ${spellIndex + 1} / ${queue.length}`),
+          isNew ? h(Pill, { tone: 'warn' }, L('新词', 'New')) : h(Pill, { tone: 'ok' }, L('到期复习', 'Due')),
+          h(Pill, {
+            tone: spellGraded.length === 0 ? 'brand' : accuracyTone,
+            title: spellGraded.length > 0
+              ? L(`拼对 ${spellCorrectCount} / ${spellGraded.length}`, `Correct ${spellCorrectCount} / ${spellGraded.length}`)
+              : undefined,
+          },
+            spellGraded.length > 0
+              ? L(`正确率 ${spellAccuracy}%`, `Accuracy ${spellAccuracy}%`)
+              : L('正确率 —', 'Accuracy —')),
+        ),
+        h('span', { className: 'ec-tiny ec-faint' }, L('回车判定 · 判定后再按回车按建议评分', 'Enter checks · Enter again grades')),
+      ),
+      h(ProgressBar, { value: spellIndex, total: Math.max(1, queue.length), style: { marginBottom: 12 } }),
+      h(Card, { className: 'ec-vocab-spell-card' }, cardBody),
+      h('div', { className: 'ec-vocab-grade-row' }, VocabGrades.map(function renderSpellGrade(option) {
+        const label = L(option.zh, option.en);
+        const suggested = Boolean(suggestionOption && suggestionOption.grade === option.grade);
+        return h('button', {
+          key: option.grade,
+          type: 'button',
+          className: 'ec-vocab-grade-btn ec-vocab-spell-grade-btn',
+          'data-suggested': suggested ? 'true' : 'false',
+          disabled: spellGrading || !showJudged,
+          title: `${label} · ${option.key}`,
+          style: { borderColor: `color-mix(in srgb, ${option.tone} 45%, transparent)` },
+          onClick: function spellGradeClick() { submitSpellGrade(option.grade); },
+        },
+          h('span', { style: { color: option.tone } }, label),
+          h('span', { className: 'ec-vocab-kbd' },
+            suggested ? L('建议', 'suggested') : `${L('键', 'key')} ${option.key}`),
+        );
+      })),
+      !showJudged
+        ? h('div', { className: 'ec-vocab-spell-hint', style: { textAlign: 'center' } },
+          L('写完整再按回车；判定后按回车提交建议评分，数字键 1-4 可改判。', 'Type the word and press Enter; after checking, Enter accepts the suggested grade and 1-4 override it.'))
+        : null,
+    );
+  }
+
+  function renderSpellDone() {
+    const total = spellGraded.length;
+    const accuracyTone = spellAccuracy >= 80 ? 'ok' : spellAccuracy >= 60 ? 'warn' : 'bad';
+    const pending = Math.max(0, queue.length - spellIndex);
+    return h(Card, { title: L('拼写练习完成', 'Spelling practice complete') },
+      h('div', { className: 'ec-row', style: { gap: 22, rowGap: 10, marginBottom: 12 } },
+        h(Stat, { label: L('本次拼写', 'Spelled'), value: String(total) }),
+        h(Stat, { label: L('完全拼对', 'Exact'), value: String(spellCorrectCount), tone: 'ok' }),
+        h(Stat, { label: L('正确率', 'Accuracy'), value: `${spellAccuracy}%`, tone: accuracyTone }),
+        h(Stat, { label: L('队列剩余', 'Left in queue'), value: String(pending) }),
+      ),
+      h(ProgressBar, { value: spellCorrectCount, total: Math.max(1, total), tone: 'ok' }),
+      h('div', { className: 'ec-row', style: { marginTop: 14 } },
+        h(Btn, { variant: 'primary', icon: 'rotate', onClick: restartSpellSession }, L('再练一组', 'Practice another set')),
+        h(Btn, { icon: 'refresh', onClick: queueRequest.reload }, L('刷新队列', 'Refresh queue')),
+        h(Btn, { icon: 'eye', onClick: function spellToReview() { setMode('review'); } }, L('去复习', 'Review')),
+        h(Btn, { icon: 'search', onClick: function spellToLookup() { setMode('lookup'); } }, L('去查词', 'Look up')),
+      ),
+    );
+  }
+
+  function renderSpellEmpty() {
+    return h(Card, { title: L('拼写 / 听写', 'Spelling / dictation') },
+      h(Empty, {
+        icon: 'check',
+        title: L('复习队列为空', 'The review queue is empty'),
+        desc: L('听写练习用的是同一个复习队列。先去背几张卡片，再回来做听写。', 'Dictation reuses the review queue. Learn a few cards first, then come back.'),
+        action: h('div', { className: 'ec-row', style: { justifyContent: 'center' } },
+          h(Btn, { variant: 'primary', icon: 'refresh', onClick: queueRequest.reload }, L('刷新队列', 'Refresh')),
+          h(Btn, { icon: 'rotate', onClick: function emptySpellToReview() { setMode('review'); } }, L('去复习', 'Review')),
+          h(Btn, { icon: 'search', onClick: function emptySpellToLookup() { setMode('lookup'); } }, L('去查词', 'Look up')),
+        ),
+      }),
+    );
+  }
+
+  function renderSpellSection() {
+    if (queueRequest.loading && !queueRequest.data) {
+      return h(Loading, { label: L('正在加载听写队列…', 'Loading dictation queue…'), rows: 3 });
+    }
+    if (queueRequest.error) {
+      return h(ErrorNotice, { error: queueRequest.error, onRetry: queueRequest.reload });
+    }
+    if (queue.length === 0) return renderSpellEmpty();
+    if (!spellCard) return renderSpellDone();
+    return renderSpellCard(spellCard);
   }
 
   function renderLookupResultRow(item, index) {
@@ -1429,6 +2199,7 @@ function VocabularyView(props) {
       ),
     ),
     mode === 'review' ? renderReviewSection() : null,
+    mode === 'spell' ? renderSpellSection() : null,
     mode === 'lookup' ? h('div', null,
       h(Card, { style: { marginBottom: 12 } },
         h('div', { className: 'ec-vocab-search-row' },

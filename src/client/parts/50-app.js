@@ -1,6 +1,6 @@
 // ===== App shell =====
 // One component owns the whole panel: bootstrap fetch, header (countdown /
-// streak / AI), the nine-tab navigation and view dispatch. Views receive the
+// streak / AI), the ten-tab navigation and view dispatch. Views receive the
 // shared props object and never fetch /bootstrap themselves.
 
 const TAB_ICONS = {
@@ -28,6 +28,12 @@ function renderView(tabId, viewProps) {
       return h(ListeningView, viewProps);
     case 'reading':
       return h(ReadingView, viewProps);
+    case 'writing':
+      return h(WritingView, viewProps);
+    case 'translation':
+      return h(TranslationView, viewProps);
+    case 'speaking':
+      return h(SpeakingView, viewProps);
     case 'shadowing':
       return h(ShadowingView, viewProps);
     case 'settings':

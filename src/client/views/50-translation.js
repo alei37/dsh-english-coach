@@ -1,0 +1,157 @@
+// ===== Translation (汉译英批改) =====
+// CET-6 paragraph translation: 15-point scale, 30 minutes. The grader returns
+// sentence-level fixes (original / suggested / reason), better phrasings and a
+// comparison against the reference translation when the prompt bank has one.
+
+function TranslationView(props) {
+  const [bankId, setBankId] = React.useState('');
+  const [sourceCn, setSourceCn] = React.useState('');
+  const [referenceEn, setReferenceEn] = React.useState('');
+  const [candidate, setCandidate] = React.useState('');
+  const [minutes, setMinutes] = React.useState(30);
+  const [busy, setBusy] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(null);
+  const [historyKey, setHistoryKey] = React.useState(0);
+  const [showReference, setShowReference] = React.useState(false);
+  const timer = useTimer(30 * 60);
+  const bank = useAsync(() => api.get('/data/open-prompts?kind=translation'), []);
+
+  const words = OutWordCount(candidate);
+  const sourceWords = String(sourceCn || '').replace(/\s+/g, '').length;
+
+  function applyPrompt(id) {
+    setBankId(id);
+    const items = bank.data && Array.isArray(bank.data.items) ? bank.data.items : [];
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return;
+    const nextMinutes = Number(item.minutes) || 30;
+    setSourceCn(item.sourceCn || '');
+    setReferenceEn(item.referenceEn || '');
+    setMinutes(nextMinutes);
+    setShowReference(Boolean(item.referenceEn));
+    timer.reset(nextMinutes * 60);
+  }
+
+  function toggleTimer() {
+    if (timer.running) timer.stop();
+    else timer.start();
+  }
+
+  function submit() {
+    if (busy) return;
+    if (sourceCn.trim() === '') {
+      toast(L('先填中文原文（可从题库选，也可粘贴）', 'Add the Chinese source first'), 'warn');
+      return;
+    }
+    if (candidate.trim() === '') {
+      toast(L('先写译文再交卷', 'Write your translation first'), 'warn');
+      return;
+    }
+    setBusy(true);
+    const elapsedSec = timer.started ? Math.max(0, minutes * 60 - timer.seconds) : 0;
+    api.post('/ai/translation', {
+      sourceCn: sourceCn.trim(),
+      referenceEn: showReference ? referenceEn.trim() : '',
+      text: candidate.trim(),
+      minutes,
+      elapsedSec,
+    })
+      .then((data) => {
+        setAttempt(data && data.attempt ? data.attempt : null);
+        setHistoryKey((value) => value + 1);
+        toast(L('批改完成', 'Graded'), 'ok');
+      })
+      .catch((error) => toast(String(error && error.message ? error.message : error), 'error'))
+      .finally(() => setBusy(false));
+  }
+
+  function renderConfig() {
+    return h(Card, null,
+      h('div', { className: 'ec-out-config' },
+        h('div', { className: 'ec-out-config-row' },
+          h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('评分标准', 'Standard')),
+          h(Pill, { tone: 'ok' }, L('六级 15 分制', 'CET-6 / 15')),
+          h(Pill, { tone: 'brand' }, L('30 分钟', '30 min')),
+        ),
+        h(OutputBankSelect, { bank, exam: 'cet6', value: bankId, onChange: applyPrompt }),
+        h(Field, { label: L('中文原文（必填）', 'Chinese source (required)') },
+          h(Textarea, {
+            value: sourceCn,
+            onChange: setSourceCn,
+            rows: 5,
+            placeholder: L('从上方题库选真题段落，或粘贴任意汉译英段落', 'Pick a verified paragraph above or paste your own'),
+          }),
+        ),
+        h('div', { className: 'ec-out-config-row' },
+          h(Btn, { size: 'sm', variant: showReference ? 'outline' : 'ghost', icon: 'eye', onClick: () => setShowReference((value) => !value) },
+            showReference ? L('隐藏参考译文', 'Hide reference') : L('有参考译文？点此录入', 'Have a reference? Add it')),
+          showReference
+            ? h('span', { className: 'ec-tiny ec-faint' }, L('参考译文只用于对比，不作为评分依据。', 'The reference only informs the comparison.'))
+            : null,
+        ),
+        showReference
+          ? h(Field, { label: L('参考译文（可选）', 'Reference translation (optional)') },
+            h(Textarea, { value: referenceEn, onChange: setReferenceEn, rows: 4, placeholder: L('可选：粘贴参考译文', 'Optional reference translation') }))
+          : null,
+        h('div', { className: 'ec-small ec-muted' },
+          L('六级翻译：30 分钟、约 15 分制；批改会逐句引用你的译文，给出 suggested 译法与中文原因，并对比参考译文。',
+            'CET-6 translation: 30 minutes, 15-point scale; sentence-level fixes plus a reference comparison.'),
+        ),
+      ),
+    );
+  }
+
+  function renderEditor() {
+    return h(Card, { title: L('作答', 'Your answer') },
+      h('div', { className: 'ec-out-editor' },
+        h('div', { className: 'ec-out-editor-top' },
+          h(OutputTimer, { seconds: timer.seconds, running: timer.running, onToggle: toggleTimer, onReset: () => timer.reset(minutes * 60) }),
+          h('span', { className: 'ec-out-counter' },
+            words + ' ' + L('词', 'words') + ' · ' + L('原文 ' + sourceWords + ' 字', 'source ' + sourceWords + ' chars')),
+        ),
+        h(Textarea, {
+          value: candidate,
+          onChange: setCandidate,
+          rows: 10,
+          spellCheck: true,
+          placeholder: L('在这里写你的英文译文。交卷后 AI 逐句批改并给出更好表达。', 'Write your English translation here.'),
+        }),
+        h('div', { className: 'ec-row', style: { gap: 10, flexWrap: 'wrap' } },
+          h(Btn, { variant: 'primary', icon: 'sparkles', disabled: busy, onClick: submit }, busy ? L('批改中…', 'Grading…') : L('交卷批改', 'Submit for grading')),
+          h(Btn, { variant: 'ghost', icon: 'rotate', disabled: busy, onClick: () => { setCandidate(''); setAttempt(null); } }, L('清空重写', 'Clear')),
+        ),
+        h(GradingHint, { active: busy, label: L('AI 正在按六级翻译标准批改', 'AI is grading your translation') }),
+      ),
+    );
+  }
+
+  function renderFeedback() {
+    if (!attempt) {
+      return h(Card, { title: L('评分结果', 'Score sheet') },
+        h(Empty, {
+          icon: 'languages',
+          title: L('交卷后显示评分', 'Your score appears here'),
+          desc: L('15 分制总分、逐句修改、更好表达与参考译文对比。', 'A 15-point score, sentence fixes, better phrasings and reference comparison.'),
+        }),
+      );
+    }
+    return h(OutputFeedback, { attempt });
+  }
+
+  return h('div', { className: 'ec-out' },
+    h('div', { className: 'ec-out-head' },
+      h('div', { className: 'ec-out-eyebrow' }, h(Icon, { name: 'languages', size: 13 }), L('输出训练 · 翻译', 'Output · Translation')),
+      h('div', { className: 'ec-out-title' }, L('汉译英批改台', 'Translation grader')),
+      h('div', { className: 'ec-out-sub' }, L('六级汉译英 15 分制；按句给出更好译法与中文原因，避免只给一个分数。', 'CET-6 Chinese→English, 15-point scale, with sentence-level fixes and reasons.')),
+    ),
+    renderConfig(),
+    renderEditor(),
+    renderFeedback(),
+    h(OutputHistoryPanel, {
+      kind: 'translation',
+      reloadKey: historyKey,
+      onOpen: (item) => { setAttempt(item); timer.stop(); },
+      onDeleted: (id) => setAttempt((current) => (current && current.id === id ? null : current)),
+    }),
+  );
+}

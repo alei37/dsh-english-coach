@@ -631,6 +631,17 @@ function RichText(props) {
             h('span', { className: 'ec-mono', style: { fontWeight: 600 } }, String(item.word || '')),
             item.note ? h('span', { className: 'ec-muted' }, ' — ' + String(item.note)) : null)))
         : null,
+      explanation && Array.isArray(explanation.paraphraseMap) && explanation.paraphraseMap.length > 0
+        ? h('div', { className: 'ec-lookup-ai' },
+          h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 8 } }, L('同义替换（可迁移到写作）', 'Paraphrases')),
+          explanation.paraphraseMap.slice(0, 6).map((item, index) =>
+            h('div', { key: index, className: 'ec-lookup-point' },
+              h('span', { className: 'ec-mono', style: { fontWeight: 620 } }, String(item.phrase || '')),
+              item.meaning ? h('span', { className: 'ec-small ec-muted' }, ' — ' + String(item.meaning)) : null,
+              item.usage ? h('div', { className: 'ec-tiny ec-muted', style: { marginTop: 2 } }, String(item.usage)) : null,
+              item.tip ? h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 2 } }, String(item.tip)) : null,
+            )))
+        : null,
     );
   } else if (lookup) {
     card = h('div', { className: 'ec-lookup', role: 'dialog', 'aria-label': L('查词', 'Word lookup'), style: lookupPosStyle },
@@ -669,6 +680,7 @@ function RichText(props) {
       lookup.aiStatus === 'error' ? h('div', { className: 'ec-small', style: { color: 'var(--ec-warn)', marginTop: 8 } }, lookup.aiError) : null,
       lookup.aiStatus === 'ready' && lookup.ai
         ? h('div', { className: 'ec-lookup-ai' },
+          lookup.ai.meaning ? h('div', { className: 'ec-small', style: { marginTop: 6 } }, String(lookup.ai.meaning)) : null,
           lookup.ai.translation ? h('div', { className: 'ec-small', style: { marginTop: 6 } }, String(lookup.ai.translation)) : null,
           lookup.ai.usage ? h('div', { className: 'ec-small ec-muted', style: { marginTop: 4 } }, String(lookup.ai.usage)) : null,
           Array.isArray(lookup.ai.examples) && lookup.ai.examples.length > 0
@@ -676,6 +688,19 @@ function RichText(props) {
               lookup.ai.examples.slice(0, 3).map((example, index) => h('div', { key: index, className: 'ec-small ec-muted' },
                 typeof example === 'string' ? example : `${example.en || ''}${example.zh ? ' — ' + example.zh : ''}`,
               )))
+            : null,
+          Array.isArray(lookup.ai.paraphrases) && lookup.ai.paraphrases.length > 0
+            ? h('div', { style: { marginTop: 8 } },
+              h('div', { className: 'ec-tiny ec-faint' }, L('同义替换', 'Paraphrases')),
+              lookup.ai.paraphrases.slice(0, 4).map((item, index) => h('div', { key: index, className: 'ec-small', style: { marginTop: 3 } },
+                h('span', { className: 'ec-mono', style: { fontWeight: 620 } }, String(item.term || '')),
+                item.register ? h('span', { className: 'ec-tiny ec-faint' }, ' · ' + String(item.register)) : null,
+                item.usage ? h('span', { className: 'ec-muted' }, ' — ' + String(item.usage)) : null,
+              )))
+            : null,
+          lookup.ai.examTip
+            ? h('div', { className: 'ec-small', style: { marginTop: 8, color: 'var(--ec-warn)' } },
+              L('考点：', 'Exam tip: ') + String(lookup.ai.examTip))
             : null,
         )
         : null,

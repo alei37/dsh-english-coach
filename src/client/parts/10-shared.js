@@ -83,6 +83,9 @@ const TABS = [
   { id: 'vocabulary', zh: '词汇', en: 'Vocabulary' },
   { id: 'listening', zh: '听力', en: 'Listening' },
   { id: 'reading', zh: '阅读', en: 'Reading' },
+  { id: 'writing', zh: '写作', en: 'Writing' },
+  { id: 'translation', zh: '翻译', en: 'Translation' },
+  { id: 'speaking', zh: '口语', en: 'Speaking' },
   { id: 'shadowing', zh: '跟读', en: 'Shadowing' },
   { id: 'settings', zh: '设置', en: 'Settings' },
 ];

@@ -58,6 +58,31 @@ CSS_CHUNKS.push(`
   font-size: 12.5px;
   line-height: 1.8;
 }
+.ec-settings-track-countdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, #fafbfc);
+  color: var(--dsw-alias-label-primary, #1f2329);
+  font-size: 13px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.ec-settings-track-label {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, #5c6370);
+}
+.ec-settings-track-item { font-weight: 560; }
+.ec-settings-track-item[data-empty="true"] {
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary, #9aa0a6);
+}
+.ec-settings-track-sep { color: var(--dsw-alias-label-tertiary, #9aa0a6); }
 `);
 
 // ---------------------------------------------------------------------------
@@ -86,6 +111,10 @@ const SettingsRateOptions = [
   { value: 0.95, label: '0.95×' },
   { value: 1.1, label: '1.1×' },
 ];
+// 双轨备考（2026-12）：轨道白名单、雅思目标分默认值与快捷档位。
+const SettingsExamTrackIds = ['cet6', 'ielts', 'both'];
+const SettingsDefaultIeltsBand = 6.5;
+const SettingsIeltsBandPresets = [6, 6.5, 7];
 
 /** 默认考试日期：当年 12 月第二个周六（CET-6 笔试惯例），已过则顺延（与宿主端一致）。 */
 function SettingsDefaultExamDate() {
@@ -112,6 +141,33 @@ function SettingsClampInt(value, fallback, min, max) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return fallback;
   return Math.round(clampNumber(numeric, min, max));
+}
+
+/** 备考轨道白名单：cet6 / ielts / both，非法值回退六级。 */
+function SettingsNormalizeExamTrack(value) {
+  return SettingsExamTrackIds.indexOf(value) >= 0 ? value : 'cet6';
+}
+
+/** 雅思目标分：收敛到 4–9 并四舍五入到 0.5 一档，缺失/非法回退 6.5。 */
+function SettingsNormalizeIeltsBand(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return SettingsDefaultIeltsBand;
+  return roundHalf(clampNumber(numeric, 4, 9));
+}
+
+/** 严格 YYYY-MM-DD（含日历合法性，拒绝 02-31 这类）：空值/非法一律返回 null。 */
+function SettingsParseIsoDate(value) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const date = new Date(`${text}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return null;
+  const roundTrip = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  return roundTrip === text ? text : null;
+}
+
+/** 表单显示用：6 → '6.0'，6.5 → '6.5'（草稿保持字符串便于受控输入）。 */
+function SettingsBandText(value) {
+  return SettingsNormalizeIeltsBand(value).toFixed(1);
 }
 
 function SettingsSame(a, b) {
@@ -149,6 +205,12 @@ function SettingsNormalizeProfile(raw) {
     dailyNewWords: SettingsClampInt(source.dailyNewWords, 20, 5, 60),
     dailyReviewLimit: SettingsClampInt(source.dailyReviewLimit, 200, 20, 500),
     dailyMinutes: SettingsClampInt(source.dailyMinutes, 45, 10, 180),
+    // 双轨备考（后端 profile 新增 4 个字段；旧宿主缺字段时以下默认值即历史行为）。
+    // ieltsExamDate 用 null 表示未设置，与 POST /settings 的契约 'YYYY-MM-DD' | null 一致。
+    examTrack: SettingsNormalizeExamTrack(source.examTrack),
+    ieltsTargetBand: SettingsNormalizeIeltsBand(source.ieltsTargetBand),
+    ieltsExamDate: SettingsParseIsoDate(source.ieltsExamDate),
+    skipBasicWords: source.skipBasicWords === true,
   };
 }
 
@@ -161,6 +223,10 @@ function SettingsDraftProfile(profile) {
     dailyNewWords: String(normalized.dailyNewWords),
     dailyReviewLimit: String(normalized.dailyReviewLimit),
     dailyMinutes: String(normalized.dailyMinutes),
+    examTrack: normalized.examTrack,
+    ieltsTargetBand: SettingsBandText(normalized.ieltsTargetBand),
+    ieltsExamDate: normalized.ieltsExamDate || '',
+    skipBasicWords: normalized.skipBasicWords === true,
   };
 }
 
@@ -659,16 +725,67 @@ function SettingsView(props) {
 
   function renderProfileCard() {
     const daysLeft = SettingsDaysLeft(props.today, draftProfile.examDate);
+    const ieltsDays = SettingsDaysLeft(props.today, draftProfile.ieltsExamDate);
     const dateHint = daysLeft === null
       ? L('格式 YYYY-MM-DD · CET-6 笔试 15:00–17:25', 'Format YYYY-MM-DD · CET-6 written test 15:00–17:25')
       : `${L('距考试', 'Days to exam')} ${daysLeft} ${L('天', 'day(s)')} · CET-6 ${L('笔试 15:00–17:25', 'written test 15:00–17:25')}`;
+    const ieltsDateHint = ieltsDays !== null && ieltsDays >= 0
+      ? `${L('距雅思', 'IELTS in')} ${ieltsDays} ${L('天', 'day(s)')} · ${L('留空则只显示六级倒计时', 'leave empty to hide the IELTS countdown')}`
+      : L('可选：留空时只显示六级倒计时', 'Optional — leave empty to show only the CET-6 countdown');
+    const trackHint = draftProfile.examTrack === 'ielts'
+      ? L('雅思优先：新词以雅思 / 学术高频词为主，六级真题仍可继续练。', 'IELTS first: new words lean IELTS / academic high-frequency; CET-6 papers stay available.')
+      : draftProfile.examTrack === 'both'
+        ? L('双轨：优先推荐六级与雅思交集的高频词，两条线同步推进。', 'Both tracks: prioritise high-frequency words shared by CET-6 and IELTS and advance both together.')
+        : L('六级优先：新词以 CET-6 考纲词为主，先把六级分数稳住。', 'CET-6 first: new words follow the CET-6 syllabus so you secure that score first.');
+    const trackOptions = [
+      { value: 'cet6', label: L('六级', 'CET-6') },
+      { value: 'ielts', label: L('雅思', 'IELTS') },
+      { value: 'both', label: L('双轨', 'Both') },
+    ];
+
+    // 双倒计时预览：雅思轨道时雅思在前；缺日期的项显示占位。
+    function renderTrackCountdown() {
+      const entries = [
+        { key: 'cet6', days: daysLeft },
+        { key: 'ielts', days: ieltsDays },
+      ];
+      const ordered = draftProfile.examTrack === 'ielts' ? [entries[1], entries[0]] : entries;
+      const children = [
+        h('span', { key: 'preview-label', className: 'ec-settings-track-label' }, L('双倒计时', 'Countdowns')),
+      ];
+      ordered.forEach((entry, index) => {
+        if (index > 0) {
+          children.push(h('span', { key: `sep-${entry.key}`, className: 'ec-settings-track-sep' }, '·'));
+        }
+        const name = entry.key === 'cet6' ? L('六级', 'CET-6') : L('雅思', 'IELTS');
+        const text = entry.days === null
+          ? L(`${name}日期未设置`, `${name} date not set`)
+          : entry.days < 0
+            ? L(`${name}已过 ${Math.abs(entry.days)} 天`, `${name} passed ${Math.abs(entry.days)} day(s) ago`)
+            : L(`距${name} ${entry.days} 天`, `${name} in ${entry.days} day(s)`);
+        children.push(h('span', {
+          key: entry.key,
+          className: 'ec-settings-track-item',
+          'data-empty': entry.days === null ? 'true' : 'false',
+        }, text));
+      });
+      return h('div', { className: 'ec-settings-track-countdown' }, children);
+    }
+
     return h(Card, {
       title: L('备考设置', 'Exam plan'),
-      subtitle: L('考试日期与每日学习目标', 'Exam date and daily study goals'),
+      subtitle: L('CET-6 / 雅思双轨模式、考试日期与每日学习目标', 'CET-6 / IELTS tracks, exam dates and daily study goals'),
       right: renderSaveBadge(profileDirty),
     },
+      h(Field, { label: L('备考模式', 'Exam track'), hint: trackHint },
+        h(Segmented, {
+          options: trackOptions,
+          value: draftProfile.examTrack,
+          onChange: (value) => updateProfile({ examTrack: SettingsNormalizeExamTrack(value) }),
+        }),
+      ),
       h('div', { className: 'ec-grid ec-grid-2' },
-        h(Field, { label: L('考试日期', 'Exam date'), hint: dateHint },
+        h(Field, { label: L('六级考试日期', 'CET-6 exam date'), hint: dateHint },
           h(Input, {
             type: 'date',
             value: draftProfile.examDate,
@@ -683,7 +800,23 @@ function SettingsView(props) {
             }, L(`${days} 天后`, `In ${days} days`))),
           ),
         ),
-        h(Field, { label: L('目标分数', 'Target score'), hint: L('CET-6 总分 425–710', 'CET-6 total 425–710') },
+        h(Field, { label: L('雅思考试日期', 'IELTS exam date'), hint: ieltsDateHint },
+          h(Input, {
+            type: 'date',
+            value: draftProfile.ieltsExamDate,
+            onChange: (value) => updateProfile({ ieltsExamDate: value }),
+          }),
+          draftProfile.ieltsExamDate
+            ? h('div', { className: 'ec-settings-quick' },
+              h(Btn, {
+                variant: 'ghost',
+                size: 'sm',
+                onClick: () => updateProfile({ ieltsExamDate: '' }),
+              }, L('清空日期', 'Clear date')),
+            )
+            : null,
+        ),
+        h(Field, { label: L('六级目标分数', 'CET-6 target score'), hint: L('CET-6 总分 425–710', 'CET-6 total 425–710') },
           h(Input, {
             type: 'number',
             min: 425,
@@ -691,6 +824,25 @@ function SettingsView(props) {
             value: draftProfile.targetScore,
             onChange: (value) => updateProfile({ targetScore: value }),
           }),
+        ),
+        h(Field, { label: L('雅思目标分', 'IELTS target band'), hint: L('4.0–9.0，0.5 一档，默认 6.5', '4.0–9.0 in 0.5 steps, default 6.5') },
+          h(Input, {
+            type: 'number',
+            min: 4,
+            max: 9,
+            step: 0.5,
+            inputMode: 'decimal',
+            value: draftProfile.ieltsTargetBand,
+            onChange: (value) => updateProfile({ ieltsTargetBand: value }),
+          }),
+          h('div', { className: 'ec-settings-quick' },
+            SettingsIeltsBandPresets.map((band) => h(Btn, {
+              key: SettingsBandText(band),
+              variant: 'ghost',
+              size: 'sm',
+              onClick: () => updateProfile({ ieltsTargetBand: SettingsBandText(band) }),
+            }, SettingsBandText(band))),
+          ),
         ),
         h(Field, { label: L('每日新词', 'New words / day'), hint: L('建议 5–60 个', 'Suggested 5–60 words') },
           h(Input, {
@@ -720,6 +872,21 @@ function SettingsView(props) {
           }),
         ),
       ),
+      h('div', { className: 'ec-settings-row', style: { marginTop: 4 } },
+        h('div', { className: 'ec-settings-toggle' },
+          h('div', { className: 'ec-small', style: { fontWeight: 560 } }, L('推荐新词排除基础词', 'Skip basic words')),
+          h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 2, lineHeight: 1.6 } },
+            L(
+              '开启后推荐新词会跳过 zk / gk / cet4 标签的基础词，优先给出六级与雅思词；只影响推荐顺序，不会删除已有生词。',
+              'When on, new-word suggestions skip zk / gk / cet4 basics and prefer CET-6 / IELTS words; only the suggestion order changes, existing words are kept.',
+            )),
+        ),
+        h(Toggle, {
+          checked: draftProfile.skipBasicWords === true,
+          onChange: (value) => updateProfile({ skipBasicWords: value === true }),
+        }),
+      ),
+      renderTrackCountdown(),
       h('div', { style: { marginTop: 12 } },
         h(Btn, {
           variant: 'primary',
@@ -730,7 +897,7 @@ function SettingsView(props) {
         }, savingProfile ? L('保存中…', 'Saving…') : L('保存备考设置', 'Save exam plan')),
       ),
       profileDirty
-        ? h('div', { className: 'ec-settings-save-hint' }, L('保存后首页倒计时与每日计划会立即更新。', 'Saving updates the countdown and daily plan right away.'))
+        ? h('div', { className: 'ec-settings-save-hint' }, L('保存后首页倒计时、推荐词库与每日计划会立即更新。', 'Saving updates the countdown, word recommendations and daily plan right away.'))
         : null,
     );
   }
@@ -940,7 +1107,7 @@ function SettingsView(props) {
         h('div', { className: 'ec-settings-toggle' },
           h('div', { className: 'ec-small', style: { fontWeight: 560 } }, L('保留备考设置', 'Keep exam plan')),
           h('div', { className: 'ec-tiny ec-faint', style: { marginTop: 2, lineHeight: 1.6 } },
-            L('保留考试日期、目标分数、每日计划与学习设置。', 'Keep the exam date, target score, daily goals and learning settings.')),
+            L('保留备考模式、考试日期、目标分数、每日计划与学习设置。', 'Keep the exam track, exam dates, target score, daily goals and learning settings.')),
         ),
         h(Toggle, { checked: keepProfile, onChange: (value) => setKeepProfile(value === true) }),
       ),

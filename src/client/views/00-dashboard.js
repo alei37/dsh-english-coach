@@ -4,6 +4,9 @@
 // the daily-goal ring + progress bars, the learning entry points, vocabulary
 // totals, a 14-day heatmap and rule-based suggestions. The only extra request
 // is GET /activity?limit=8 for the recent activity feed.
+// A newer host also ships profile.examTrack / ieltsTargetBand / ieltsExamDate
+// and examInfo.ielts, which turns the KPI row into a CET-6 + IELTS dual-track
+// countdown; with an older host every helper falls back to the CET-6 layout.
 
 CSS_CHUNKS.push(`
 .ec-dash-heat-cell { transition: transform .12s ease; }
@@ -49,6 +52,29 @@ CSS_CHUNKS.push(`
 .ec-dash-radar-legend { display: grid; gap: 8px; min-width: 0; width: 100%; }
 .ec-dash-radar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--dsw-alias-label-secondary, #5c6370); }
 .ec-dash-radar-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 7px; background: var(--dsw-alias-brand-primary, #5b6cff); }
+`);
+
+// Dual exam track: a light track badge in the hero and the IELTS KPI card.
+CSS_CHUNKS.push(`
+.ec-dash-track-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ec-dash-track-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 0; border: 0; border-radius: 999px;
+  background: none; font: inherit; color: inherit; cursor: pointer;
+}
+.ec-dash-track-pill .ec-pill { transition: box-shadow .16s ease; }
+.ec-dash-track-pill:hover .ec-pill { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-brand) 12%, transparent); }
+.ec-dash-track-pill:focus-visible { outline: 2px solid var(--ec-brand); outline-offset: 2px; }
+.ec-dash-track-switch {
+  font-size: 11px; font-weight: 560; color: var(--ec-text-3);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.ec-dash-track-pill:hover .ec-dash-track-switch { color: var(--ec-brand); }
+.ec-dash-kpi-ielts {
+  border-color: color-mix(in srgb, var(--ec-ok) 26%, var(--ec-border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ec-ok) 5%, var(--ec-surface)), var(--ec-surface));
+}
+.ec-dash-kpi-ielts:hover { border-color: color-mix(in srgb, var(--ec-ok) 42%, var(--ec-border)); }
 `);
 
 // Dashboard polish on top of the shared visual refresh.
@@ -130,6 +156,108 @@ function DashboardHeatStyle(count, max) {
   const level = Math.max(1, Math.min(4, Math.ceil(ratio * 4)));
   const alpha = [0, 22, 42, 64, 86][level];
   return { background: `color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) ${alpha}%, transparent)` };
+}
+
+// --- dual exam track (CET-6 / IELTS) --------------------------------------
+// Every helper below tolerates an older host that does not ship the new
+// profile / examInfo fields: the values then collapse to the CET-6-only
+// dashboard the view rendered before.
+
+const DASH_TRACK_VALUES = ['cet6', 'ielts', 'both'];
+
+/** One raw track value → 'cet6' | 'ielts' | 'both', or '' when unknown. */
+function DashboardTrackValue(value) {
+  const text = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+  return DASH_TRACK_VALUES.indexOf(text) >= 0 ? text : '';
+}
+
+/** Effective track: profile.examTrack wins, then examInfo.track, else cet6. */
+function DashboardTrack(profile, examInfo) {
+  const fromProfile = DashboardTrackValue(profile && profile.examTrack);
+  if (fromProfile) return fromProfile;
+  const fromExamInfo = DashboardTrackValue(examInfo && examInfo.track);
+  if (fromExamInfo) return fromExamInfo;
+  return 'cet6';
+}
+
+/** Badge label + pill tone for a normalized track. */
+function DashboardTrackLabel(track) {
+  if (track === 'ielts') return { zh: '雅思', en: 'IELTS', tone: 'ok' };
+  if (track === 'both') return { zh: '双轨', en: 'Dual track', tone: 'brand' };
+  return { zh: '六级', en: 'CET-6', tone: 'brand' };
+}
+
+/** Strict local 'YYYY-MM-DD' text, or '' when the value is not a real date. */
+function DashboardDateText(value) {
+  const text = String(value === null || value === undefined ? '' : value).trim().slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return '';
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (Number.isNaN(date.getTime())) return '';
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return '';
+  return text;
+}
+
+/** 'YYYY/MM/DD' from a validated date, formatted without any UTC shift. */
+function DashboardDateLabel(value) {
+  const text = DashboardDateText(value);
+  return text ? text.split('-').join('/') : '';
+}
+
+/**
+ * Whole days from today to an ISO date, counted on local calendar days
+ * (so "today" is always 0 regardless of the time of day). `now` is only
+ * there to make the helper testable.
+ */
+function DashboardDaysLeft(iso, now) {
+  const text = DashboardDateText(iso);
+  if (!text) return null;
+  const base = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+  if (Number.isNaN(base.getTime())) return null;
+  const parts = text.split('-').map(Number);
+  const start = Date.UTC(base.getFullYear(), base.getMonth(), base.getDate());
+  const end = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+  return Math.round((end - start) / 86400000);
+}
+
+/** Finite number or null (Number(null | '' | undefined) would become 0). */
+function DashboardNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+/** IELTS band snapped to the official 0.5 step and clamped to 0–9. */
+function DashboardBand(value) {
+  const band = DashboardNumber(value);
+  if (band === null) return null;
+  return Math.round(clampNumber(band, 0, 9) * 2) / 2;
+}
+
+/** '6.5' / '7.0' for display; '' when there is no usable band. */
+function DashboardBandText(value) {
+  const band = DashboardBand(value);
+  return band === null ? '' : band.toFixed(1);
+}
+
+/** IELTS countdown fallback chain → { date, daysLeft, targetBand }. */
+function DashboardIelts(examInfo, stats, profile) {
+  const info = profile || {};
+  const fromExamInfo = (examInfo && examInfo.ielts) || {};
+  const fromStats = (stats && stats.exam && stats.exam.ielts) || {};
+  const date = DashboardDateText(fromExamInfo.date || fromStats.date || info.ieltsExamDate);
+  let daysLeft = DashboardNumber(fromExamInfo.daysLeft);
+  if (daysLeft === null) daysLeft = DashboardNumber(fromStats.daysLeft);
+  if (daysLeft === null && date) daysLeft = DashboardDaysLeft(date);
+  if (daysLeft !== null) daysLeft = Math.round(daysLeft);
+  let targetBand = DashboardBand(fromExamInfo.targetBand);
+  if (targetBand === null) targetBand = DashboardBand(fromStats.targetBand);
+  if (targetBand === null) targetBand = DashboardBand(info.ieltsTargetBand);
+  if (targetBand === null) targetBand = 6.5;
+  return { date: date || null, daysLeft: daysLeft, targetBand: targetBand };
 }
 
 const DASH_RADAR_AXES = [
@@ -378,13 +506,27 @@ function DashboardView(props) {
   const todayMinutes = Number(todayStats.minutes) || 0;
   const streak = stats.streak || { current: 0, best: 0 };
   const exam = stats.exam || {};
-  const examDate = exam.date || (props.examInfo && props.examInfo.date) || '';
+  const examInfo = props.examInfo || {};
+  const examDate = exam.date || examInfo.date || '';
   const examDaysLeft = examDate && Number.isFinite(Number(exam.daysLeft))
     ? Number(exam.daysLeft)
-    : examDate && Number.isFinite(Number(props.examInfo && props.examInfo.daysLeft))
-      ? Number(props.examInfo.daysLeft)
+    : examDate && Number.isFinite(Number(examInfo.daysLeft))
+      ? Number(examInfo.daysLeft)
       : null;
   const targetScore = Number(exam.targetScore) || Number(profile.targetScore) || 500;
+
+  // Dual-track state. examTrack stays 'cet6' unless the host (or the profile)
+  // says otherwise, so an older host renders exactly the previous dashboard.
+  const examTrack = DashboardTrack(profile, examInfo.track ? examInfo : { track: exam.track });
+  const trackLabel = DashboardTrackLabel(examTrack);
+  const ielts = DashboardIelts(examInfo, stats, profile);
+  const hasIeltsDate = Boolean(ielts.date);
+  // IELTS-only track: the existing countdown card switches to IELTS instead of
+  // stacking a second, identical card next to it.
+  const ieltsPrimary = examTrack === 'ielts' && hasIeltsDate;
+  // Dual track: keep the CET-6 card as-is and append the IELTS countdown.
+  const showIeltsCard = examTrack === 'both' && hasIeltsDate;
+  const showTrackBadge = examTrack !== 'cet6';
   const dueNow = Number(stats.dueNow) || 0;
   const newAvailable = Number(
     stats && stats.availableNew !== undefined && stats.availableNew !== null
@@ -405,6 +547,19 @@ function DashboardView(props) {
   function startNew() {
     writeLocal('vocab-focus', 'new');
     go('vocabulary');
+  }
+
+  function openTrackSettings() {
+    if (typeof props.toast === 'function') {
+      props.toast(
+        L(
+          `当前是「${trackLabel.zh}」备考轨道，可在「设置 → 备考设置」里切换。`,
+          `Current track: ${trackLabel.en}. You can change it in Settings → Study plan.`,
+        ),
+        'info',
+      );
+    }
+    if (typeof go === 'function') go('settings');
   }
 
   function renderProgressRow(label, value, total) {
@@ -479,6 +634,31 @@ function DashboardView(props) {
     return items.slice(0, 3);
   }
 
+  const cet6ExamCard = {
+    key: 'exam',
+    title: L('考试倒计时', 'Exam countdown'),
+    icon: 'timer',
+    value: examDate && examDaysLeft !== null && examDaysLeft >= 0 ? String(examDaysLeft) : '—',
+    hint: examDate
+      ? `${fmtDate(examDate, true)} · ${L('目标', 'Target')} ${targetScore}`
+      : L(`目标 ${targetScore} 分`, `Target ${targetScore}`),
+    tone: undefined,
+  };
+  const ieltsDaysText = ielts.daysLeft !== null && ielts.daysLeft >= 0 ? String(ielts.daysLeft) : '—';
+  const ieltsBandText = DashboardBandText(ielts.targetBand);
+  const ieltsCard = {
+    key: 'ielts',
+    title: L('雅思倒计时', 'IELTS'),
+    icon: 'timer',
+    value: ieltsDaysText,
+    hint: ielts.date
+      ? `${DashboardDateLabel(ielts.date)} · ${L('目标', 'Target')} ${ieltsBandText}`
+      : L(`目标 ${ieltsBandText}`, `Target ${ieltsBandText}`),
+    tone: ieltsDaysText === '—' ? undefined : 'ok',
+    iconTone: 'ok',
+    className: 'ec-dash-kpi-ielts',
+  };
+
   const kpiCards = [
     {
       key: 'review',
@@ -504,17 +684,9 @@ function DashboardView(props) {
       hint: L(`最佳 ${streak.best || 0} 天`, `Best ${streak.best || 0} days`),
       tone: undefined,
     },
-    {
-      key: 'exam',
-      title: L('考试倒计时', 'Exam countdown'),
-      icon: 'timer',
-      value: examDate && examDaysLeft >= 0 ? String(examDaysLeft) : '—',
-      hint: examDate
-        ? `${fmtDate(examDate, true)} · ${L('目标', 'Target')} ${targetScore}`
-        : L(`目标 ${targetScore} 分`, `Target ${targetScore}`),
-      tone: undefined,
-    },
+    ieltsPrimary ? ieltsCard : cet6ExamCard,
   ];
+  if (showIeltsCard) kpiCards.push(ieltsCard);
 
   const skills = [
     { tab: 'listening', icon: 'headphones', zh: '真题听力', en: 'Past listening', count: realSummary.listeningPapers || 0, unitZh: '套', unitEn: 'papers' },
@@ -525,15 +697,31 @@ function DashboardView(props) {
   const activityItems = activityRequest.data && Array.isArray(activityRequest.data.items)
     ? activityRequest.data.items
     : [];
+  // Kept as a single node so the CET-6-only dashboard keeps exactly the same
+  // hero markup as before; the badge wrapper only appears on a non-default track.
+  const eyebrowNode = h('div', { className: 'ec-hero-eyebrow' },
+    h(Icon, { name: 'sparkles', size: 13 }),
+    L('今日学习计划', 'Today’s study plan'),
+  );
 
   return h('div', null,
     // --- hero: greeting + today's plan + primary CTA ----------------------
     h('div', { className: 'ec-hero' },
       h('div', { className: 'ec-hero-main' },
-        h('div', { className: 'ec-hero-eyebrow' },
-          h(Icon, { name: 'sparkles', size: 13 }),
-          L('今日学习计划', 'Today’s study plan'),
-        ),
+        showTrackBadge
+          ? h('div', { className: 'ec-dash-track-row' },
+            eyebrowNode,
+            h('button', {
+              type: 'button',
+              className: 'ec-dash-track-pill',
+              title: L('当前备考轨道，点击去设置里切换', 'Current study track — click to change it in Settings'),
+              onClick: openTrackSettings,
+            },
+              h(Pill, { tone: trackLabel.tone }, L(trackLabel.zh, trackLabel.en)),
+              h('span', { className: 'ec-dash-track-switch' }, L('切换', 'Switch')),
+            ),
+          )
+          : eyebrowNode,
         h('div', { className: 'ec-hero-title' },
           `${DashboardGreeting()}，${L('继续冲刺六级', 'keep pushing for CET-6')}`,
         ),
@@ -609,13 +797,17 @@ function DashboardView(props) {
     // --- four KPI cards ---------------------------------------------------
     h('div', { className: 'ec-grid ec-grid-4' }, kpiCards.map(function (item) {
       return h('div', { key: item.key },
-        h(Card, { style: { height: '100%' } },
+        h(Card, { style: { height: '100%' }, className: item.className },
           h('div', { className: 'ec-row-between' },
             h('span', { className: 'ec-stat-label' }, item.title),
             h(Icon, {
               name: item.icon,
               size: 14,
-              style: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)' },
+              style: {
+                color: item.iconTone
+                  ? `var(--ec-${item.iconTone})`
+                  : 'var(--dsw-alias-label-tertiary, #8a8f98)',
+              },
             }),
           ),
           h('div', {

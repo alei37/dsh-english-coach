@@ -33,6 +33,9 @@ const EXPECTED_VIEWS = [
   'VocabularyView',
   'ListeningView',
   'ReadingView',
+  'WritingView',
+  'TranslationView',
+  'SpeakingView',
   'ShadowingView',
   'SettingsView',
 ];
@@ -270,6 +273,10 @@ function buildMockProps(locale) {
     dailyNewWords: 20,
     dailyReviewLimit: 200,
     dailyMinutes: 45,
+    examTrack: 'both',
+    ieltsTargetBand: 6.5,
+    ieltsExamDate: '2027-03-06',
+    skipBasicWords: false,
   };
   const stats = {
     totalWords: 128,
@@ -282,7 +289,13 @@ function buildMockProps(locale) {
     dueToday: 20,
     today: { reviews: 6, newWords: 10, minutes: 22 },
     streak: { current: 3, best: 7 },
-    exam: { date: '2026-12-19', daysLeft: 33, targetScore: 500 },
+    exam: {
+      date: '2026-12-19',
+      daysLeft: 33,
+      targetScore: 500,
+      track: 'both',
+      ielts: { date: '2027-03-06', daysLeft: 79, targetBand: 6.5 },
+    },
     accuracy7d: 0.72,
     heatmap: Array.from({ length: 14 }, (_, index) => ({ date: `2026-11-${String(3 + index).padStart(2, '0')}`, count: index % 4 })),
   };
@@ -310,11 +323,20 @@ function buildMockProps(locale) {
     stats,
     settings,
     contentSummary,
-    words: { total: 14942, counts: { cet4: 3849, cet6: 5407 } },
+    words: { total: 14942, counts: { cet4: 3849, cet6: 5407, ielts: 5040, both: 3042 } },
     ai: { available: true, model: 'deepseek-chat' },
     today: '2026-11-16',
-    tabs: ['dashboard', 'stats', 'vocabulary', 'listening', 'reading', 'shadowing', 'settings'],
-    exam: { date: '2026-12-19', daysLeft: 33 },
+    outputSummary: { writing: 2, translation: 1, speaking: 1, lastAt: '2026-11-16T11:00:00.000Z' },
+    tabs: [
+      'dashboard', 'stats', 'vocabulary', 'listening', 'reading',
+      'writing', 'translation', 'speaking', 'shadowing', 'settings',
+    ],
+    exam: {
+      date: '2026-12-19',
+      daysLeft: 33,
+      track: 'both',
+      ielts: { date: '2027-03-06', daysLeft: 79, targetBand: 6.5 },
+    },
   };
   const exportState = {
     version: 1,
@@ -358,6 +380,24 @@ function buildMockProps(locale) {
         if (path === '/data/listening-overrides') return readJsonFile('real-listening-answers.json');
         if (path === '/data/shadowing') return readJsonFile('shadowing.json');
         if (path === '/data/shadowing-audio') return readJsonFile('shadowing-audio.json');
+        if (path.indexOf('/data/open-prompts') === 0) {
+          return {
+            version: 1,
+            updatedAt: '2026-12-17',
+            total: 2,
+            items: [
+              {
+                id: 'cet6-w-202506-s1', exam: 'cet6', kind: 'writing', subtype: 'essay',
+                year: 2025, month: 6, set: 1, title: '过度依赖 AI', prompt: 'For this part...', minutes: 30,
+              },
+              {
+                id: 'ielts-w2-c14-t1', exam: 'ielts', kind: 'writing', subtype: 'task2',
+                year: 2019, title: 'Public health', prompt: 'Some people think...', minutes: 40,
+              },
+            ],
+          };
+        }
+        if (path.indexOf('/output/history') === 0) return { kind: '', total: 0, items: [] };
         return null;
       },
       post: async () => null,
@@ -684,6 +724,21 @@ function main() {
     fail(`pre-generated shadowing audio manifest missing or too small: ${audioUnits} units / ${audioParts} parts`);
   } else {
     pass(`shadowing standard audio: ${audioUnits} sentences / ${audioParts} mp3 parts (local)`);
+  }
+  const prompts = readJson('open-prompts.json');
+  const promptItems = prompts && Array.isArray(prompts.items) ? prompts.items : [];
+  const validPrompts = promptItems.filter((item) => item && item.id && item.prompt && /^https:\/\//.test(String(item.source || ''))
+    && (item.exam === 'cet6' || item.exam === 'ielts')
+    && ['writing', 'translation', 'speaking'].includes(item.kind));
+  const promptIds = new Set(validPrompts.map((item) => item.id));
+  if (validPrompts.length < 20 || promptIds.size !== validPrompts.length) {
+    fail(`open prompt bank missing/duplicated: ${validPrompts.length} valid items (${promptIds.size} unique ids)`);
+  } else {
+    const kinds = validPrompts.reduce((acc, item) => {
+      acc[item.kind] = (acc[item.kind] || 0) + 1;
+      return acc;
+    }, {});
+    pass(`open prompt bank: ${validPrompts.length} verified prompts (${Object.entries(kinds).map(([key, value]) => `${key}:${value}`).join(' ')})`);
   }
 
   // --- stats chart helpers -------------------------------------------------

@@ -14,7 +14,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
-import { createStore, ymd } from '../lib/store.js';
+import { createStore, splitShadowingSentences, ymd } from '../lib/store.js';
 import { createSrs } from '../lib/srs.js';
 import { createContent } from '../lib/content.js';
 import { createAi, AiError } from '../lib/ai.js';
@@ -547,6 +547,67 @@ test('store: ensureWord/removeWord/resetWordSrs', async () => {
   cleanup(dir);
 });
 
+test('store: 双轨 profile 默认值与归一化边界', () => {
+  assert.equal(store.state.profile.examTrack, 'cet6');
+  assert.equal(store.state.profile.ieltsTargetBand, 6.5);
+  assert.equal(store.state.profile.ieltsExamDate, null);
+  assert.equal(store.state.profile.skipBasicWords, false);
+
+  const dir = tmpDir('profile-track');
+  const local = createStore(dir);
+  local.importJson({
+    version: 1,
+    profile: {
+      examDate: '2026-12-12',
+      examTrack: 'ielts',
+      ieltsTargetBand: 6.7,
+      ieltsExamDate: '2027-03-06',
+      skipBasicWords: true,
+    },
+  });
+  assert.equal(local.state.profile.examTrack, 'ielts');
+  assert.equal(local.state.profile.ieltsTargetBand, 6.5, '目标分应四舍五入到 0.5 步长');
+  assert.equal(local.state.profile.ieltsExamDate, '2027-03-06');
+  assert.equal(local.state.profile.skipBasicWords, true);
+
+  local.importJson({
+    version: 1,
+    profile: {
+      examDate: '2026-12-12',
+      examTrack: 'toefl',
+      ieltsTargetBand: 9.9,
+      ieltsExamDate: '2026-02-30',
+      skipBasicWords: 'yes',
+    },
+  });
+  assert.equal(local.state.profile.examTrack, 'cet6', '非法轨道回退六级');
+  assert.equal(local.state.profile.ieltsTargetBand, 9, '目标分上限 9');
+  assert.equal(local.state.profile.ieltsExamDate, null, '滚动日期视为非法');
+  assert.equal(local.state.profile.skipBasicWords, false, '非布尔值回退 false');
+
+  local.importJson({ version: 1, profile: { examDate: 'not-a-date', examTrack: 'both' } });
+  assert.ok(/^\d{4}-12-\d{2}$/.test(local.state.profile.examDate), '非法考试日期回退默认值');
+  assert.equal(local.state.profile.examTrack, 'both');
+  cleanup(dir);
+});
+
+test('store: reset(keepProfile) 保留双轨设置', () => {
+  const dir = tmpDir('reset-track');
+  const local = createStore(dir);
+  local.state.profile.examTrack = 'both';
+  local.state.profile.ieltsTargetBand = 7;
+  local.state.profile.ieltsExamDate = '2027-05-15';
+  local.state.profile.skipBasicWords = true;
+  local.reset({ keepProfile: true });
+  assert.equal(local.state.profile.examTrack, 'both');
+  assert.equal(local.state.profile.ieltsTargetBand, 7);
+  assert.equal(local.state.profile.ieltsExamDate, '2027-05-15');
+  assert.equal(local.state.profile.skipBasicWords, true);
+  local.reset({ keepProfile: false });
+  assert.equal(local.state.profile.examTrack, 'cet6');
+  cleanup(dir);
+});
+
 // ============================================================
 // 2. srs
 // ============================================================
@@ -670,6 +731,78 @@ test('srs: stats 字段齐全且数值自洽', () => {
   assert.equal(stats.heatmap.at(-1).count, 9);
 });
 
+test('srs: stats.exam 暴露备考轨道与雅思倒计时', () => {
+  const NOW = new Date(2026, 0, 15, 12, 0, 0);
+  const base = {
+    profile: {
+      examDate: '2026-06-13',
+      ieltsExamDate: '2026-03-01',
+      ieltsTargetBand: 6.5,
+      targetScore: 520,
+    },
+    days: {},
+    streak: {},
+    words: {},
+  };
+  const cet = srs.stats({ ...base, profile: { ...base.profile, examTrack: 'cet6' } }, NOW);
+  assert.equal(cet.exam.track, 'cet6');
+  assert.equal(cet.exam.ielts.date, '2026-03-01');
+  assert.equal(cet.exam.ielts.daysLeft, 45, '1/15 → 3/1 应为 45 天');
+  assert.equal(cet.exam.ielts.targetBand, 6.5);
+
+  const both = srs.stats({ ...base, profile: { ...base.profile, examTrack: 'both', ieltsTargetBand: 7.3 } }, NOW);
+  assert.equal(both.exam.track, 'both');
+  assert.equal(both.exam.ielts.targetBand, 7.5, '目标分按 0.5 步长归一');
+
+  const noDate = srs.stats({ ...base, profile: { ...base.profile, examTrack: 'ielts', ieltsExamDate: null } }, NOW);
+  assert.equal(noDate.exam.track, 'ielts');
+  assert.equal(noDate.exam.ielts.date, null);
+  assert.equal(noDate.exam.ielts.daysLeft, null, '未设置雅思日期时倒计时为 null');
+
+  const legacy = srs.stats({ ...base, profile: { examDate: '2026-06-13' } }, NOW);
+  assert.equal(legacy.exam.track, 'cet6', '旧 state 缺 examTrack 时按六级');
+  assert.equal(legacy.exam.ielts.date, null);
+});
+
+test('srs: accuracy7d 优先使用 days 的真实复习计数', () => {
+  const NOW = new Date(2026, 11, 16, 12, 0, 0);
+  const today = ymd(NOW);
+  const yesterday = ymd(new Date(2026, 11, 15, 12, 0, 0));
+  const at = (offsetMs = 0) => new Date(NOW.getTime() + offsetMs).toISOString();
+  const state = {
+    profile: { examDate: '2099-12-19' },
+    // 真实计数：今天 3 过 1 挂、昨天 1 过 0 挂 → 4/5 = 0.8；卡片口径故意给 0 通过。
+    days: {
+      [today]: { reviews: 4, reviewPass: 3, reviewFail: 1, minutes: 10 },
+      [yesterday]: { reviews: 1, reviewPass: 1, reviewFail: 0, minutes: 3 },
+    },
+    streak: { current: 2, best: 4, lastActiveDate: today },
+    words: {
+      a: { word: 'a', addedAt: at(), srs: { state: 'review', due: at(), interval: 3, ease: 2.5, reps: 5, lapses: 3, lastReviewedAt: at(-3600_000), lastGrade: 'again' } },
+    },
+  };
+  const stats = srs.stats(state, NOW);
+  assert.equal(stats.accuracy7d, 0.8, '4 次通过 / 5 次复习');
+
+  // 只有卡片记录（旧 state）时回退到卡片口径。
+  const legacy = srs.stats({ ...state, days: { [today]: { reviews: 2, minutes: 5 } } }, NOW);
+  assert.equal(legacy.accuracy7d, 0, '卡片 lastGrade=again 时旧口径为 0');
+});
+
+test('store: bump(review, pass) 写每日 reviewPass/reviewFail', () => {
+  const dir = tmpDir('accuracy-days');
+  const local = createStore(dir);
+  local.bump('review', 1, 0, { pass: true });
+  local.bump('review', 2, 0, { pass: false });
+  const today = local.state.days[ymd(new Date())];
+  assert.equal(today.reviews, 3);
+  assert.equal(today.reviewPass, 1);
+  assert.equal(today.reviewFail, 2);
+  local.bump('newWords', 1, 0, { pass: true });
+  assert.equal(local.state.days[ymd(new Date())].reviewPass, 1, '非 review kind 不受 pass 影响');
+  cleanup(dir);
+});
+
 // ============================================================
 // 3. content（真实 data/ + 容错）
 // ============================================================
@@ -762,9 +895,11 @@ test('ai: 正常批改并规范化输出（band 由 score 推导）', async () =
   assert.equal(ai.available(), true);
   assert.equal(ai.modelLabel(), 'deepseek/deepseek-chat');
   const feedback = await ai.gradeWriting({ prompt: 'Write about study.', promptCn: '写学习。', essay: 'I study every day. He go to school.', minWords: 150, targetBand: 'B' });
-  assert.equal(feedback.score, 10);
-  assert.equal(feedback.band, 'B');
-  assert.equal(feedback.dimensions.content, 11);
+  assert.equal(feedback.scale, 'cet6');
+  assert.equal(feedback.total, 10);
+  assert.equal(feedback.max, 15);
+  assert.equal(feedback.grade, 'B');
+  assert.equal(feedback.criteria.content, 11);
   assert.equal(feedback.errors[0].corrected, 'He goes');
   assert.ok(Array.isArray(feedback.nextSteps));
   assert.ok(feedback.summary.length > 0);
@@ -784,8 +919,8 @@ test('ai: score clamp、非 JSON 重试一次、仍失败抛 AI_BAD_RESPONSE', a
   const llm = makeFakeLlm([JSON.stringify({ score: 20, summary: 's' })]);
   const ai = createAi({ llm, agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm' }) } });
   const feedback = await ai.gradeTranslation({ sourceCn: '中文', referenceEn: 'English', candidateEn: 'translation', minutes: 25 });
-  assert.equal(feedback.score, 15, 'score 必须 clamp 到 0-15');
-  assert.equal(feedback.band, 'A');
+  assert.equal(feedback.total, 15, 'score 必须 clamp 到 0-15');
+  assert.equal(feedback.grade, 'A');
   assert.deepEqual(feedback.errors, []);
   assert.equal(feedback.referenceCompare, '');
 
@@ -821,6 +956,143 @@ test('ai: explainSentences / wordDetail 输出字段齐全', async () => {
   assert.equal(detail.meaning, 'v. 放弃');
   assert.equal(detail.examples[0].cn, '他放弃了计划。');
   assert.equal(detail.collocations[0], 'abandon hope');
+});
+
+test('ai: 雅思写作四维评分、0.5 步长与 bandGap 推导', async () => {
+  const payload = {
+    criteria: { TR: 6, CC: 6.5, LR: 5.7, GRA: 6.2 },
+    bandGap: { toTarget: ['词汇重复度高：good 出现 6 次', '例子不具体'], toNext: ['把简单句升级为从句'] },
+    errors: [{ original: 'peoples', corrected: 'people', reason: 'people 本身是复数', criterion: 'LR' }],
+    upgrades: [{ before: 'a lot of', after: 'a considerable number of', why: '更正式', targetBand: '7.0' }],
+    highlights: ['观点明确'],
+    summary: '总分 6.0，词汇是短板。',
+    nextSteps: ['练习数据描述句型'],
+  };
+  const llm = makeFakeLlm([JSON.stringify(payload)]);
+  const ai = createAi({ llm, agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm' }) } });
+  const feedback = await ai.gradeWriting({
+    mode: 'ielts',
+    taskType: 'task2',
+    prompt: 'Some people think...',
+    promptCn: '有人认为……',
+    essay: 'Nowadays, a lot of people think good. peoples ...',
+    targetBand: 6.5,
+  });
+  assert.equal(feedback.scale, 'ielts');
+  assert.equal(feedback.mode, 'ielts');
+  assert.equal(feedback.taskType, 'task2');
+  assert.equal(feedback.max, 9);
+  assert.equal(feedback.grade, null);
+  assert.equal(feedback.criteria.TR, 6);
+  assert.equal(feedback.criteria.CC, 6.5);
+  assert.equal(feedback.criteria.LR, 5.5, '5.7 应吸附到 0.5 步长 5.5');
+  assert.equal(feedback.criteria.GRA, 6);
+  assert.equal(feedback.total, 6, '四维均值 6.0');
+  assert.equal(feedback.bandGap.target, 6.5);
+  assert.equal(feedback.bandGap.next, 6.5);
+  assert.equal(feedback.bandGap.toTarget.length, 2);
+  assert.equal(feedback.errors[0].criterion, 'LR');
+  assert.equal(feedback.upgrades[0].targetBand, '7.0');
+  assert.equal(feedback.wordCount > 0, true);
+
+  // 雅思总分按「四维均值 → 最近 0.5」推导：6.25 → 6.5，6.75 → 7.0。
+  assert.equal(ai._internals.ieltsOverall({ TR: 6, CC: 6, LR: 6.5, GRA: 6.5 }, ['TR', 'CC', 'LR', 'GRA']), 6.5);
+  assert.equal(ai._internals.ieltsOverall({ TR: 6.5, CC: 7, LR: 7, GRA: 7 }, ['TR', 'CC', 'LR', 'GRA']), 7);
+  assert.equal(ai._internals.clampBand(6.7), 6.5);
+  assert.equal(ai._internals.clampBand(9.8), 9);
+});
+
+test('ai: 雅思口语四维、地道改写与 Part 3 追问', async () => {
+  const payload = {
+    criteria: { FC: 6, LR: 5.5, GRA: 6, P: 6.5 },
+    errors: [{ original: 'I very like it', corrected: 'I really like it', reason: '副词位置' }],
+    nativeRewrite: [{ original: 'My hometown is very beautiful.', improved: 'My hometown has a lot going for it.', why: '更口语化' }],
+    followUps: ['What makes a city livable?'],
+    summary: '流利度尚可，词汇偏简单。',
+    nextSteps: ['练习 Part 3 观点展开'],
+  };
+  const llm = makeFakeLlm([JSON.stringify(payload)]);
+  const ai = createAi({ llm, agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm' }) } });
+  const feedback = await ai.gradeSpeaking({
+    mode: 'ielts',
+    part: 'part2',
+    prompt: 'Describe your hometown.',
+    transcript: 'My hometown is very beautiful. I very like it.',
+    durationSec: 95,
+  });
+  assert.equal(feedback.scale, 'ielts');
+  assert.equal(feedback.part, 'part2');
+  assert.equal(feedback.max, 9);
+  assert.equal(feedback.total, 6);
+  assert.equal(feedback.criteria.FC, 6);
+  assert.equal(feedback.criteria.P, 6.5);
+  assert.equal(feedback.nativeRewrite.length, 1);
+  assert.equal(feedback.followUps.length, 1);
+  assert.equal(feedback.errors[0].corrected, 'I really like it');
+  assert.ok(feedback.transcript.includes('hometown'));
+});
+
+test('ai: 六级口语保持 15 分制四维；缺字段时按 0 处理', async () => {
+  const payload = {
+    score: 9,
+    fluency: 9,
+    pronunciation: 8.5,
+    vocabulary: 9.5,
+    grammar: 9,
+    transcript: 'I like reading.',
+    errors: [],
+    summary: 's',
+    nextSteps: [],
+  };
+  const llm = makeFakeLlm([JSON.stringify(payload)]);
+  const ai = createAi({ llm, agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm' }) } });
+  const feedback = await ai.gradeSpeaking({ mode: 'cet6', prompt: 'Talk about reading.', transcript: 'I like reading.' });
+  assert.equal(feedback.scale, 'cet6');
+  assert.equal(feedback.part, 'cet');
+  assert.equal(feedback.total, 9);
+  assert.equal(feedback.max, 15);
+  assert.equal(feedback.grade, 'C');
+  assert.equal(feedback.criteria.pronunciation, 8.5);
+  assert.deepEqual(feedback.nativeRewrite, []);
+
+  const sparseLlm = makeFakeLlm([JSON.stringify({ summary: '缺字段也要安全' })]);
+  const sparseAi = createAi({ llm: sparseLlm, agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm' }) } });
+  const sparse = await sparseAi.gradeSpeaking({ mode: 'cet6', prompt: 'x', transcript: 'y' });
+  assert.equal(sparse.total, 0, '缺 score 时按 0 处理');
+  assert.equal(sparse.criteria.fluency, 0);
+  assert.equal(sparse.grade, 'D');
+  assert.equal(sparse.transcript, 'y', '模型没给 transcript 时回退到入参');
+});
+
+test('ai: wordDetail 返回同义替换与考点，explainSentences 返回 paraphraseMap', async () => {
+  const word = {
+    meaning: 'v. 放弃',
+    usage: 'abandon 后接名词或动名词',
+    examples: [{ en: 'He abandoned the plan.', cn: '他放弃了计划。' }],
+    collocations: ['abandon hope'],
+    mnemonic: 'a+band+on',
+    paraphrases: [
+      { term: 'give up', register: '口语', usage: '最通用的替换', example: 'He gave up the plan.' },
+      { term: 'forsake', register: '正式', usage: '书面语，含道义意味', example: 'They forsook their allies.' },
+    ],
+    examTip: '六级阅读里 abandon 常考「放弃计划/主张」，雅思写作可替换 give up。',
+  };
+  const explain = {
+    translation: '你好世界。',
+    points: [{ sentence: 'Hello world.', analysis: '主谓结构', grammar: ['简单句'] }],
+    keyWords: [{ word: 'hello', note: '打招呼' }],
+    paraphraseMap: [{ phrase: 'be attributed to', meaning: '归因于', usage: '阅读因果定位', tip: '替换 because of' }],
+  };
+  const llm = makeFakeLlm([JSON.stringify(word), JSON.stringify(explain)]);
+  const ai = createAi({ llm, agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm' }) } });
+  const detail = await ai.wordDetail({ word: 'abandon' });
+  assert.equal(detail.paraphrases.length, 2);
+  assert.equal(detail.paraphrases[0].term, 'give up');
+  assert.ok(detail.examTip.includes('六级'));
+  const explained = await ai.explainSentences({ text: 'Hello world.' });
+  assert.equal(explained.paraphraseMap.length, 1);
+  assert.equal(explained.paraphraseMap[0].phrase, 'be attributed to');
+  assert.equal(explained.paraphraseMap[0].tip, '替换 because of');
 });
 
 // ============================================================
@@ -880,7 +1152,7 @@ test('routes: GET /bootstrap 返回完整数据和 JSON 响应头', async () => 
   assert.ok(Number(res.headers['content-length']) > 0);
   const data = res.json.data;
   assert.equal(data.words.total, fakeWords.size);
-  assert.deepEqual(data.words.counts, { cet4: 1, cet6: 2 });
+  assert.deepEqual(data.words.counts, { cet4: 1, cet6: 2, ielts: 0, both: 0 });
   assert.equal(data.ai.available, false);
   assert.equal(data.ai.model, '');
   assert.equal(data.today, dayKey(0));
@@ -1060,6 +1332,61 @@ test('words: newCandidates 只给 CET-6 候选并排除已学词', () => {
   assert.ok(availableAll > availableLess, '已学词应减少可学新词数');
 });
 
+test('words: 按备考轨道给出候选（雅思 / 双轨交集优先）', () => {
+  const realPath = path.join(DATA_DIR, 'words.json');
+  if (!fs.existsSync(realPath)) {
+    console.log('    (skip: data/words.json missing)');
+    return;
+  }
+  const realWords = loadWords(realPath);
+  assert.ok(realWords.counts.ielts > 4000, `ielts 词数异常：${realWords.counts.ielts}`);
+  assert.ok(realWords.counts.both > 2500, `交集词数异常：${realWords.counts.both}`);
+
+  const ieltsPicks = realWords.newCandidates(new Set(), 10, { track: 'ielts' });
+  assert.equal(ieltsPicks.length, 10);
+  for (const entry of ieltsPicks) {
+    assert.ok(entry.tags.includes('ielts'), `${entry.word} 应带 ielts 标签`);
+  }
+
+  const bothPicks = realWords.newCandidates(new Set(), 10, { track: 'both' });
+  assert.equal(bothPicks.length, 10);
+  for (const entry of bothPicks) {
+    assert.ok(entry.tags.includes('cet6') || entry.tags.includes('ielts'), `${entry.word} 应属于目标词库`);
+  }
+  const overlap = bothPicks.filter((entry) => entry.tags.includes('cet6') && entry.tags.includes('ielts'));
+  assert.ok(overlap.length >= 3, '双轨模式应优先推荐六级与雅思交集词');
+
+  const cet6Picks = realWords.newCandidates(new Set(), 5, { track: 'cet6' });
+  for (const entry of cet6Picks) assert.ok(entry.tags.includes('cet6'));
+
+  // isStudyCandidate 可以被单独调用（供工具/测试复用）。
+  const ieltsOnly = [...new Set(ieltsPicks.map((entry) => entry.word))]
+    .map((word) => realWords.get(word))
+    .find((entry) => entry && entry.tags.includes('ielts') && !entry.tags.includes('cet6'));
+  if (ieltsOnly) {
+    assert.equal(realWords.isStudyCandidate(ieltsOnly, 'ielts'), true);
+    assert.equal(realWords.isStudyCandidate(ieltsOnly, 'cet6'), false);
+  }
+});
+
+test('words: skipBasic 过滤 zk/gk/cet4 基础词', () => {
+  const realPath = path.join(DATA_DIR, 'words.json');
+  if (!fs.existsSync(realPath)) {
+    console.log('    (skip: data/words.json missing)');
+    return;
+  }
+  const realWords = loadWords(realPath);
+  const picks = realWords.newCandidates(new Set(), 20, { track: 'both', skipBasic: true });
+  assert.equal(picks.length, 20);
+  for (const entry of picks) {
+    const basic = entry.tags.filter((tag) => tag === 'zk' || tag === 'gk' || tag === 'cet4');
+    assert.equal(basic.length, 0, `${entry.word} 不应带基础词标签：${basic.join(',')}`);
+  }
+  const countWithBasic = realWords.countNewCandidates(new Set(), { track: 'both' });
+  const countWithout = realWords.countNewCandidates(new Set(), { track: 'both', skipBasic: true });
+  assert.ok(countWithout < countWithBasic, '排除基础词后候选数应减少');
+});
+
 test('routes: 空生词本时新词队列给出词库推荐，评分自动加入生词本', async () => {
   const realPath = path.join(DATA_DIR, 'words.json');
   if (!fs.existsSync(realPath)) {
@@ -1120,6 +1447,118 @@ test('routes: GET /stats /activity /settings /data/export', async () => {
   assert.equal(exported.json.data.version, 1);
   assert.ok(exported.json.data.words.abandon);
   assert.equal(exported.json.data.profile.targetScore, 550);
+});
+
+test('routes: /settings 接受双轨字段并对非法值 400', async () => {
+  const dir = tmpDir('settings-track');
+  const st = createStore(dir);
+  const ws = makeWebServer();
+  const dispose = registerRoutes({
+    webServer: ws, store: st, words: fakeWords, content: fakeContent, srs, ai: () => null, dataDir: dir,
+  });
+  const h = ws.registered[0]?.handler;
+  try {
+    const ok = await callJson(h, 'POST', '/settings', {
+      profile: { examTrack: 'both', ieltsTargetBand: 6.7, ieltsExamDate: '2027-05-15', skipBasicWords: true },
+    });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.json.data.profile.examTrack, 'both');
+    assert.equal(ok.json.data.profile.ieltsTargetBand, 6.5, '目标分应吸附到 0.5 步长');
+    assert.equal(ok.json.data.profile.ieltsExamDate, '2027-05-15');
+    assert.equal(ok.json.data.profile.skipBasicWords, true);
+    assert.equal(st.state.profile.examTrack, 'both', '新字段应写入 store');
+
+    const bootstrap = await callJson(h, 'GET', '/bootstrap');
+    assert.equal(bootstrap.json.data.profile.examTrack, 'both');
+    assert.equal(bootstrap.json.data.exam.track, 'both');
+    assert.equal(bootstrap.json.data.exam.ielts.date, '2027-05-15');
+    assert.equal(bootstrap.json.data.exam.ielts.targetBand, 6.5);
+    assert.ok(bootstrap.json.data.exam.ielts.daysLeft > 0);
+
+    const cleared = await callJson(h, 'POST', '/settings', { profile: { ieltsExamDate: null } });
+    assert.equal(cleared.status, 200);
+    assert.equal(cleared.json.data.profile.ieltsExamDate, null);
+
+    const badTrack = await callJson(h, 'POST', '/settings', { profile: { examTrack: 'gre' } });
+    assert.equal(badTrack.status, 400);
+    assert.equal(badTrack.json.error.code, 'BAD_REQUEST');
+    const badBand = await callJson(h, 'POST', '/settings', { profile: { ieltsTargetBand: 9.5 } });
+    assert.equal(badBand.status, 400);
+    const badDate = await callJson(h, 'POST', '/settings', { profile: { ieltsExamDate: '2026-02-30' } });
+    assert.equal(badDate.status, 400);
+    const badBool = await callJson(h, 'POST', '/settings', { profile: { skipBasicWords: 'yes' } });
+    assert.equal(badBool.status, 400);
+  } finally {
+    dispose();
+    cleanup(dir);
+  }
+});
+
+test('routes: /review/queue 按备考轨道给出推荐来源', async () => {
+  const realPath = path.join(DATA_DIR, 'words.json');
+  if (!fs.existsSync(realPath)) {
+    console.log('    (skip: data/words.json missing)');
+    return;
+  }
+  const realWords = loadWords(realPath);
+  const expected = {
+    cet6: 'CET-6 词库推荐',
+    ielts: 'IELTS 词库推荐',
+    both: '双轨高频词推荐',
+  };
+  for (const track of ['cet6', 'ielts', 'both']) {
+    const dir = tmpDir(`queue-${track}`);
+    const st = createStore(dir);
+    st.state.profile.examTrack = track;
+    st.state.profile.dailyNewWords = 6;
+    const ws = makeWebServer();
+    const dispose = registerRoutes({
+      webServer: ws, store: st, words: realWords, content: fakeContent, srs, ai: () => null, dataDir: dir,
+    });
+    const h = ws.registered[0]?.handler;
+    try {
+      const queue = await callJson(h, 'GET', '/review/queue');
+      assert.equal(queue.status, 200);
+      const suggested = queue.json.data.news.filter((item) => item.suggested === true);
+      assert.ok(suggested.length > 0, `${track}: 空生词本应给出推荐`);
+      for (const item of suggested) {
+        assert.equal(item.source, expected[track], `${track}: 推荐来源标签不符`);
+      }
+      if (track === 'ielts') {
+        for (const item of suggested) assert.ok(item.entry.tags.includes('ielts'));
+      } else if (track === 'both') {
+        for (const item of suggested) {
+          assert.ok(item.entry.tags.includes('cet6') || item.entry.tags.includes('ielts'));
+        }
+      }
+    } finally {
+      dispose();
+      cleanup(dir);
+    }
+  }
+});
+
+test('routes: /review/grade via=spelling 记录拼写听写活动', async () => {
+  const dir = tmpDir('spell-grade');
+  const st = createStore(dir);
+  st.ensureWord('abandon', { entry: fakeWords.get('abandon'), source: 'lookup' });
+  const ws = makeWebServer();
+  const dispose = registerRoutes({
+    webServer: ws, store: st, words: fakeWords, content: fakeContent, srs, ai: () => null, dataDir: dir,
+  });
+  const h = ws.registered[0]?.handler;
+  try {
+    const graded = await callJson(h, 'POST', '/review/grade', { word: 'abandon', grade: 'good', via: 'spelling' });
+    assert.equal(graded.status, 200);
+    assert.equal(graded.json.data.srs.state, 'review');
+    assert.ok(String(st.state.activity.at(-1).label).startsWith('拼写听写'), '拼写模式应写专属活动文案');
+    const normal = await callJson(h, 'POST', '/review/grade', { word: 'abandon', grade: 'good' });
+    assert.equal(normal.status, 200);
+    assert.ok(String(st.state.activity.at(-1).label).startsWith('复习'), '普通复习保持原文案');
+  } finally {
+    dispose();
+    cleanup(dir);
+  }
 });
 
 test('routes: 404 / 405 / BAD_JSON / AI 503', async () => {
@@ -1254,6 +1693,474 @@ test('routes(AI): bootstrap 报告 AI 可用，/ai/word 返回讲解', async () 
   assert.equal(word.json.data.meaning, 'v. 放弃');
   assert.equal(word.json.data.examples[0].en, 'He abandoned the plan.');
   assert.equal(aiLlm.calls.length, 1);
+});
+
+test('routes(AI): /ai/writing 双模式批改、写入 output 历史并支持删除', async () => {
+  const dir = tmpDir('ai-writing');
+  const st = createStore(dir);
+  const ieltsPayload = {
+    criteria: { TR: 6, CC: 6.5, LR: 5.5, GRA: 6 },
+    bandGap: { toTarget: ['词汇重复', '例子空泛'], toNext: ['从句升级'] },
+    errors: [{ original: 'peoples', corrected: 'people', reason: 'people 已复数', criterion: 'LR' }],
+    upgrades: [{ before: 'a lot of', after: 'a considerable number of', why: '更正式', targetBand: '7.0' }],
+    highlights: ['结构清楚'],
+    summary: '总分 6.0',
+    nextSteps: ['练习数据描述'],
+  };
+  const cetPayload = {
+    score: 11,
+    dimensions: { content: 11, organization: 11, language: 10.5 },
+    errors: [{ original: 'He go', corrected: 'He goes', reason: '主谓一致' }],
+    upgrades: [{ before: 'very important', after: 'of great importance', why: '更正式', targetBand: 'A' }],
+    highlights: ['观点明确'],
+    summary: '整体不错',
+    nextSteps: ['注意时态'],
+  };
+  const llm = makeFakeLlm([JSON.stringify(ieltsPayload), JSON.stringify(cetPayload)]);
+  const ai = createAi({ llm, agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm' }) } });
+  const ws = makeWebServer();
+  const dispose = registerRoutes({
+    webServer: ws, store: st, words: fakeWords, content: makeFakeContent(), srs, ai: () => ai, dataDir: dir,
+  });
+  const h = ws.registered[0]?.handler;
+  try {
+    const ielts = await callJson(h, 'POST', '/ai/writing', {
+      mode: 'ielts', taskType: 'task2', prompt: 'Some people think...', promptCn: '有人认为……',
+      text: 'Nowadays a lot of peoples think good.', targetBand: 6.5, elapsedSec: 1500,
+    });
+    assert.equal(ielts.status, 200);
+    const attempt = ielts.json.data.attempt;
+    assert.equal(attempt.kind, 'writing');
+    assert.equal(attempt.mode, 'ielts');
+    assert.equal(attempt.taskType, 'task2');
+    assert.equal(attempt.scores.scale, 'ielts');
+    assert.equal(attempt.scores.total, 6);
+    assert.equal(attempt.feedback.bandGap.target, 6.5);
+    assert.ok(String(attempt.id).startsWith('w-'));
+    assert.equal(st.state.output.writing.length, 1);
+    assert.equal(st.state.activity.at(-1).kind, 'writing');
+    assert.ok(st.state.activity.at(-1).label.includes('IELTS'));
+
+    const cet = await callJson(h, 'POST', '/ai/writing', {
+      mode: 'cet6', prompt: 'Write about study.', text: 'I study every day. He go to school.',
+    });
+    assert.equal(cet.status, 200);
+    assert.equal(cet.json.data.attempt.scores.scale, 'cet6');
+    assert.equal(cet.json.data.attempt.scores.total, 11);
+    assert.equal(cet.json.data.attempt.scores.grade, 'B');
+    assert.equal(st.state.output.writing.length, 2);
+
+    const boot = await callJson(h, 'GET', '/bootstrap');
+    assert.equal(boot.json.data.outputSummary.writing, 2);
+    assert.ok(boot.json.data.outputSummary.lastAt);
+
+    const history = await callJson(h, 'GET', '/output/history?kind=writing');
+    assert.equal(history.json.data.total, 2);
+    assert.equal(history.json.data.items[0].scores.total, 11, '历史按时间倒序，CET 一条在前');
+
+    const removed = await callJson(h, 'POST', '/output/attempt/delete', { kind: 'writing', id: attempt.id });
+    assert.equal(removed.json.data.removed, true);
+    assert.equal(st.state.output.writing.length, 1);
+    const again = await callJson(h, 'POST', '/output/attempt/delete', { kind: 'writing', id: attempt.id });
+    assert.equal(again.json.data.removed, false);
+    const badKind = await callJson(h, 'POST', '/output/attempt/delete', { kind: 'reading', id: attempt.id });
+    assert.equal(badKind.status, 400);
+
+    const empty = await callJson(h, 'POST', '/ai/writing', { mode: 'ielts', text: '' });
+    assert.equal(empty.status, 400);
+    assert.equal(empty.json.error.code, 'BAD_REQUEST');
+  } finally {
+    dispose();
+    cleanup(dir);
+  }
+});
+
+test('routes(AI): /ai/translation 与 /ai/speaking 返回可追溯的批改记录', async () => {
+  const dir = tmpDir('ai-output');
+  const st = createStore(dir);
+  const translationPayload = {
+    score: 12,
+    errors: [{ original: 'very good', suggested: 'excellent', reason: '用词更精准' }],
+    betterPhrases: [{ cn: '提升', en: 'enhance', why: '书面语' }],
+    summary: '译文准确',
+    nextSteps: ['积累动宾搭配'],
+    referenceCompare: '时态处理较好',
+  };
+  const speakingPayload = {
+    criteria: { FC: 6, LR: 5.5, GRA: 6, P: 6.5 },
+    errors: [{ original: 'I very like', corrected: 'I really like', reason: '副词位置' }],
+    nativeRewrite: [{ original: 'It is very beautiful.', improved: 'It has a lot going for it.', why: '更地道' }],
+    followUps: ['What makes a city livable?'],
+    summary: '流利度尚可',
+    nextSteps: ['练习 Part 3 展开'],
+  };
+  const llm = makeFakeLlm([JSON.stringify(translationPayload), JSON.stringify(speakingPayload)]);
+  const ai = createAi({ llm, agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm' }) } });
+  const ws = makeWebServer();
+  const dispose = registerRoutes({
+    webServer: ws, store: st, words: fakeWords, content: makeFakeContent(), srs, ai: () => ai, dataDir: dir,
+  });
+  const h = ws.registered[0]?.handler;
+  try {
+    const translation = await callJson(h, 'POST', '/ai/translation', {
+      sourceCn: '这座城市发展迅速。', referenceEn: 'This city develops rapidly.',
+      text: 'This city develops very good.', elapsedSec: 1800,
+    });
+    assert.equal(translation.status, 200);
+    const tAttempt = translation.json.data.attempt;
+    assert.equal(tAttempt.kind, 'translation');
+    assert.equal(tAttempt.scores.scale, 'cet6');
+    assert.equal(tAttempt.scores.total, 12);
+    assert.equal(tAttempt.scores.grade, 'B');
+    assert.equal(tAttempt.feedback.errors[0].suggested, 'excellent');
+    assert.ok(String(tAttempt.id).startsWith('t-'));
+
+    const speaking = await callJson(h, 'POST', '/ai/speaking', {
+      mode: 'ielts', part: 'part2', prompt: 'Describe your hometown.',
+      transcript: 'It is very beautiful. I very like it.', durationSec: 95,
+    });
+    assert.equal(speaking.status, 200);
+    const sAttempt = speaking.json.data.attempt;
+    assert.equal(sAttempt.kind, 'speaking');
+    assert.equal(sAttempt.mode, 'ielts');
+    assert.equal(sAttempt.part, 'part2');
+    assert.equal(sAttempt.scores.total, 6);
+    assert.equal(sAttempt.feedback.nativeRewrite.length, 1);
+    assert.equal(sAttempt.feedback.followUps.length, 1);
+    assert.ok(String(sAttempt.id).startsWith('s-'));
+
+    const missing = await callJson(h, 'POST', '/ai/speaking', { mode: 'ielts', transcript: '' });
+    assert.equal(missing.status, 400);
+
+    const all = await callJson(h, 'GET', '/output/history');
+    assert.equal(all.json.data.counts.translation, 1, 'translation 计数');
+    assert.equal(all.json.data.counts.speaking, 1, 'speaking 计数');
+    assert.equal(all.json.data.items.length, 2, `合并历史条数：${JSON.stringify(all.json.data.items.map((item) => item.kind))}`);
+  } finally {
+    dispose();
+    cleanup(dir);
+  }
+});
+
+test('store: output 记录拒绝原型污染键并限制每类条数', () => {
+  const dir = tmpDir('output-safe');
+  const st = createStore(dir);
+  const feedback = JSON.parse('{"__proto__":{"polluted":true},"ok":1,"summary":"s"}');
+  const record = st.recordOutput('writing', {
+    mode: 'ielts',
+    text: 'essay body',
+    scores: { scale: 'ielts', total: 6.4, criteria: { TR: 6.24, __proto__: 9, CC: 6.6 } },
+    feedback,
+  });
+  assert.equal(record.scores.total, 6.5, '总分吸附 0.5 步长');
+  assert.equal(record.scores.criteria.TR, 6);
+  assert.equal(record.scores.criteria.CC, 6.5);
+  assert.equal(Object.prototype.polluted, undefined, '原型链不得被污染');
+  assert.equal(Object.getOwnPropertyNames(record.feedback).includes('__proto__'), false, '保留键应被丢弃');
+  assert.equal(record.feedback.ok, 1, '正常字段保留');
+  assert.equal(record.mode, 'ielts');
+
+  for (let i = 0; i < 35; i += 1) {
+    st.recordOutput('writing', { text: `essay ${i}` });
+  }
+  assert.equal(st.state.output.writing.length, 30, '每类最多保留最近 30 条');
+  cleanup(dir);
+});
+
+test('store: 错题去重覆盖、保留笔记并支持复盘/删除', () => {
+  const dir = tmpDir('mistakes');
+  const st = createStore(dir);
+  const added = st.addMistakes([
+    { source: 'reading', paperId: 'p1', paperTitle: '2025.06 第2套', questionId: '26', question: '第 26 空', kind: 'cloze', userAnswer: 'B', correctAnswer: 'A' },
+    { source: 'reading', paperId: 'p1', paperTitle: '2025.06 第2套', questionId: '27', question: '第 27 空', kind: 'cloze', userAnswer: 'C', correctAnswer: 'D' },
+  ]);
+  assert.equal(added, 2);
+  assert.equal(st.state.mistakes.length, 2);
+  const firstId = st.state.mistakes[0].id;
+  assert.ok(String(firstId).startsWith('m-'));
+
+  const updated = st.updateMistake(firstId, { cause: '同义替换未识别', note: '定位句在第二段' });
+  assert.equal(updated.cause, '同义替换未识别');
+  assert.equal(updated.note, '定位句在第二段');
+
+  // 同题再次答错：更新作答，但保留错因/笔记/复盘状态。
+  st.addMistakes([
+    { source: 'reading', paperId: 'p1', questionId: '26', question: '第 26 空', userAnswer: 'C', correctAnswer: 'A' },
+  ]);
+  assert.equal(st.state.mistakes.length, 2, '同题只保留一条');
+  const merged = st.state.mistakes.find((item) => item.questionId === '26');
+  assert.equal(merged.id, firstId);
+  assert.equal(merged.userAnswer, 'C');
+  assert.equal(merged.cause, '同义替换未识别');
+  assert.equal(merged.note, '定位句在第二段');
+
+  const resolved = st.updateMistake(firstId, { resolved: true });
+  assert.equal(resolved.resolved, true);
+  assert.ok(resolved.resolvedAt);
+  assert.equal(st.updateMistake('m-missing', { note: 'x' }), null, '不存在的错题返回 null');
+
+  // 非法错因归一化为空串；超长笔记截断。
+  st.addMistakes([{ source: 'listening', paperId: 'l1', questionId: '3', cause: '心情不好', note: 'x'.repeat(2000) }]);
+  const listening = st.state.mistakes.find((item) => item.source === 'listening');
+  assert.equal(listening.cause, '');
+  assert.equal(listening.note.length, 1000);
+  assert.equal(listening.source, 'listening');
+
+  assert.equal(st.deleteMistake(firstId), true);
+  assert.equal(st.deleteMistake(firstId), false);
+  assert.equal(st.state.mistakes.length, 2);
+  cleanup(dir);
+});
+
+test('routes: 交卷写入错题、按错因统计与复盘更新', async () => {
+  const dir = tmpDir('mistakes-routes');
+  const st = createStore(dir);
+  const ws = makeWebServer();
+  const dispose = registerRoutes({
+    webServer: ws, store: st, words: fakeWords, content: makeFakeContent(), srs, ai: () => null, dataDir: dir,
+  });
+  const h = ws.registered[0]?.handler;
+  try {
+    const recorded = await callJson(h, 'POST', '/real-reading/record', {
+      id: '2025_06_2_cloze',
+      kind: 'cloze',
+      score: 7.1,
+      maxScore: 24.85,
+      correct: 2,
+      total: 3,
+      seconds: 300,
+      paperTitle: '2025.06 第2套',
+      sectionTitle: '第 2 套 · 选词填空',
+      wrong: [
+        { key: '26', context: 'The slow progress...', your: 'B', answer: 'A' },
+        { key: '27', context: 'Another blank...', your: 'C', answer: 'D' },
+      ],
+    });
+    assert.equal(recorded.status, 200);
+    assert.equal(recorded.json.data.mistakes, 2);
+    assert.equal(st.state.mistakes.length, 2);
+    assert.equal(st.state.mistakes[0].paperTitle, '2025.06 第2套');
+    assert.equal(st.state.mistakes[0].correctAnswer, 'A');
+
+    const listed = await callJson(h, 'GET', '/mistakes');
+    assert.equal(listed.status, 200);
+    assert.equal(listed.json.data.total, 2);
+    assert.equal(listed.json.data.stats.open, 2);
+    assert.equal(listed.json.data.items[0].source, 'reading');
+
+    const open = await callJson(h, 'GET', '/mistakes?status=open');
+    assert.equal(open.json.data.total, 2);
+    const resolved = await callJson(h, 'GET', '/mistakes?status=resolved');
+    assert.equal(resolved.json.data.total, 0);
+    const wrongCause = await callJson(h, 'GET', '/mistakes?cause=粗心');
+    assert.equal(wrongCause.json.data.total, 0);
+
+    const id = listed.json.data.items[0].id;
+    const updated = await callJson(h, 'POST', '/mistakes/update', { id, cause: '定位偏差', note: '回到第二段定位', resolved: true });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.json.data.item.cause, '定位偏差');
+    assert.equal(updated.json.data.item.resolved, true);
+    const badCause = await callJson(h, 'POST', '/mistakes/update', { id, cause: '心情不好' });
+    assert.equal(badCause.status, 400);
+    const missing = await callJson(h, 'POST', '/mistakes/update', { id: 'm-nope', note: 'x' });
+    assert.equal(missing.status, 404);
+
+    const filtered = await callJson(h, 'GET', '/mistakes?cause=' + encodeURIComponent('定位偏差'));
+    assert.equal(filtered.json.data.total, 1);
+    assert.equal(filtered.json.data.stats.byCause['定位偏差'], 1);
+    const resolvedList = await callJson(h, 'GET', '/mistakes?status=resolved');
+    assert.equal(resolvedList.json.data.total, 1);
+
+    const deleted = await callJson(h, 'POST', '/mistakes/delete', { id });
+    assert.equal(deleted.json.data.removed, true);
+    assert.equal(st.state.mistakes.length, 1);
+
+    const listening = await callJson(h, 'POST', '/real-listening/record', {
+      id: '2025_06_1',
+      score: 30,
+      correct: 4,
+      total: 5,
+      seconds: 600,
+      paperTitle: '2025.06 第1套',
+      wrong: [{ questionId: 25, sectionId: 's1', kind: 'conversation', userAnswer: 'B', correctAnswer: 'A' }],
+    });
+    assert.equal(listening.json.data.mistakes, 1);
+    assert.equal(st.state.mistakes.find((item) => item.questionId === '25').source, 'listening');
+  } finally {
+    dispose();
+    cleanup(dir);
+  }
+});
+
+test('routes: /data/open-prompts 只回放合法条目并支持过滤', async () => {
+  const dir = tmpDir('open-prompts');
+  fs.writeFileSync(path.join(dir, 'open-prompts.json'), JSON.stringify({
+    version: 2,
+    updatedAt: '2026-12-17',
+    items: [
+      {
+        id: 'cet6-w-202506-s1', exam: 'cet6', kind: 'writing', subtype: 'essay',
+        title: '过度依赖 AI', prompt: 'For this part, you are allowed 30 minutes...',
+        promptCn: '中文说明', minutes: 30, minWords: 150, maxWords: 200, targetBand: 'B',
+        source: 'https://example.com/a',
+      },
+      {
+        id: 'ielts-w2-c14-t1', exam: 'ielts', kind: 'writing', subtype: 'task2',
+        prompt: 'Some people think that...', minutes: 40, minWords: 250, targetBand: '6.5',
+        source: 'https://example.com/b',
+      },
+      { id: 'bad-1', exam: 'toefl', kind: 'writing', prompt: 'x', source: 's' },
+      { id: 'bad-2', exam: 'cet6', kind: 'reading', prompt: 'x', source: 's' },
+      { id: 'bad-3', exam: 'cet6', kind: 'writing', prompt: '', source: 's' },
+      { id: 'cet6-w-202506-s1', exam: 'cet6', kind: 'writing', prompt: 'duplicate id', source: 's' },
+    ],
+  }));
+  const st = createStore(tmpDir('open-prompts-state'));
+  const ws = makeWebServer();
+  const dispose = registerRoutes({
+    webServer: ws, store: st, words: fakeWords, content: makeFakeContent(), srs, ai: () => null,
+    dataDir: tmpDir('open-prompts-data'), assetsDir: dir,
+  });
+  const h = ws.registered[0]?.handler;
+  try {
+    const all = await callJson(h, 'GET', '/data/open-prompts');
+    assert.equal(all.status, 200);
+    assert.equal(all.json.data.version, 2);
+    assert.equal(all.json.data.total, 2, '非法 exam/kind/空题干/重复 id 都应丢弃');
+    assert.deepEqual(all.json.data.items.map((item) => item.id), ['cet6-w-202506-s1', 'ielts-w2-c14-t1']);
+
+    const ielts = await callJson(h, 'GET', '/data/open-prompts?exam=ielts');
+    assert.equal(ielts.json.data.total, 1);
+    const writing = await callJson(h, 'GET', '/data/open-prompts?kind=writing');
+    assert.equal(writing.json.data.total, 2);
+    const speaking = await callJson(h, 'GET', '/data/open-prompts?kind=speaking');
+    assert.equal(speaking.json.data.total, 0);
+    assert.deepEqual(speaking.json.data.items, []);
+
+    // 题库文件缺失时不报错，只返回空列表。
+    const emptyDir = tmpDir('open-prompts-empty');
+    const emptyWs = makeWebServer();
+    const emptyStore = createStore(tmpDir('open-prompts-empty-state'));
+    const emptyDispose = registerRoutes({
+      webServer: emptyWs, store: emptyStore, words: fakeWords, content: makeFakeContent(), srs, ai: () => null,
+      dataDir: emptyDir, assetsDir: emptyDir,
+    });
+    const emptyRes = await callJson(emptyWs.registered[0]?.handler, 'GET', '/data/open-prompts');
+    assert.equal(emptyRes.status, 200);
+    assert.equal(emptyRes.json.data.total, 0);
+    emptyDispose();
+  } finally {
+    dispose();
+    cleanup(dir);
+  }
+});
+
+test('routes: 真实 data/open-prompts.json 能被 Host 正常读取', async () => {
+  const realPath = path.join(DATA_DIR, 'open-prompts.json');
+  if (!fs.existsSync(realPath)) {
+    console.log('    (skip: data/open-prompts.json missing)');
+    return;
+  }
+  const st = createStore(tmpDir('open-prompts-real-state'));
+  const ws = makeWebServer();
+  const dispose = registerRoutes({
+    webServer: ws, store: st, words: fakeWords, content: makeFakeContent(), srs, ai: () => null,
+    dataDir: DATA_DIR, assetsDir: DATA_DIR,
+  });
+  const h = ws.registered[0]?.handler;
+  try {
+    const all = await callJson(h, 'GET', '/data/open-prompts');
+    assert.equal(all.status, 200);
+    assert.ok(all.json.data.total >= 20, `真实题库应至少有 20 条，实际 ${all.json.data.total}`);
+    const writing = await callJson(h, 'GET', '/data/open-prompts?kind=writing&exam=cet6');
+    assert.ok(writing.json.data.total >= 6, `CET-6 写作题干应至少 6 条，实际 ${writing.json.data.total}`);
+    const ielts = await callJson(h, 'GET', '/data/open-prompts?exam=ielts');
+    assert.ok(ielts.json.data.total >= 8, `IELTS 题干应至少 8 条，实际 ${ielts.json.data.total}`);
+    const translation = await callJson(h, 'GET', '/data/open-prompts?kind=translation');
+    for (const item of translation.json.data.items) {
+      assert.ok(item.sourceCn.length >= 10, `${item.id} 汉译英应有中文原文`);
+      assert.ok(/^https:\/\//.test(item.source), `${item.id} 应有可追溯来源`);
+    }
+    const speaking = await callJson(h, 'GET', '/data/open-prompts?kind=speaking');
+    assert.ok(speaking.json.data.total >= 1, '口语 Part 2 话题应至少 1 条');
+  } finally {
+    dispose();
+  }
+});
+
+test('store: 自定义跟读素材按句切分并向后兼容', () => {
+  const split = splitShadowingSentences;
+  const one = split('The city has changed a lot. We love it here. || 城市变化很大。');
+  assert.equal(one.length, 2, '一行多句按句末标点切开');
+  assert.equal(one[0].en, 'The city has changed a lot.');
+  assert.equal(one[0].zh, '', '多句行的中文不硬塞给每一句');
+
+  const pairs = split('I like tea. || 我喜欢茶\nShe likes coffee.\t她喜欢咖啡');
+  assert.equal(pairs.length, 2);
+  assert.equal(pairs[0].zh, '我喜欢茶');
+  assert.equal(pairs[1].zh, '她喜欢咖啡', 'tab 分隔也支持');
+
+  assert.deepEqual(split(''), []);
+  assert.deepEqual(split('|| 只有中文'), []);
+  const many = split(Array.from({ length: 260 }, (_, index) => `Sentence number ${index}.`).join('\n'));
+  assert.equal(many.length, 200, '最多 200 句');
+
+  const dir = tmpDir('shadowing-custom');
+  const st = createStore(dir);
+  const item = st.addShadowingCustom({ title: '雅思 Part 2 范文', text: 'I would like to talk about my hometown. || 我想聊聊我的家乡。' });
+  assert.ok(String(item.id).startsWith('custom-'));
+  assert.equal(item.title, '雅思 Part 2 范文');
+  assert.equal(item.sentences.length, 1);
+  assert.equal(st.state.shadowingCustom.length, 1);
+  assert.throws(() => st.addShadowingCustom({ text: '\n\n' }));
+  assert.equal(st.deleteShadowingCustom(item.id), true);
+  assert.equal(st.deleteShadowingCustom(item.id), false);
+
+  // 旧 state 缺字段时归一化为空数组；损坏条目被丢弃。
+  st.importJson({ version: 1, shadowingCustom: [{ id: '', sentences: [] }, { id: 'custom-x', sentences: [{ en: 'Hello.' }] }] });
+  assert.equal(st.state.shadowingCustom.length, 1);
+  assert.equal(st.state.shadowingCustom[0].id, 'custom-x');
+  cleanup(dir);
+});
+
+test('routes: /shadowing/custom 增删查', async () => {
+  const dir = tmpDir('shadowing-custom-routes');
+  const st = createStore(dir);
+  const ws = makeWebServer();
+  const dispose = registerRoutes({
+    webServer: ws, store: st, words: fakeWords, content: makeFakeContent(), srs, ai: () => null, dataDir: dir,
+  });
+  const h = ws.registered[0]?.handler;
+  try {
+    const empty = await callJson(h, 'GET', '/shadowing/custom');
+    assert.equal(empty.status, 200);
+    assert.equal(empty.json.data.total, 0);
+
+    const added = await callJson(h, 'POST', '/shadowing/custom/add', {
+      title: 'Podcast script',
+      text: 'Learning a language takes time. || 学语言需要时间。\nPractice every day. || 每天练习。',
+    });
+    assert.equal(added.status, 200);
+    const item = added.json.data.item;
+    assert.equal(item.sentences.length, 2);
+    assert.equal(item.title, 'Podcast script');
+
+    const listed = await callJson(h, 'GET', '/shadowing/custom');
+    assert.equal(listed.json.data.total, 1);
+    assert.equal(listed.json.data.items[0].id, item.id);
+
+    const blank = await callJson(h, 'POST', '/shadowing/custom/add', { text: '   ' });
+    assert.equal(blank.status, 400);
+
+    const removed = await callJson(h, 'POST', '/shadowing/custom/delete', { id: item.id });
+    assert.equal(removed.json.data.removed, true);
+    const again = await callJson(h, 'POST', '/shadowing/custom/delete', { id: item.id });
+    assert.equal(again.json.data.removed, false);
+    assert.equal(st.state.shadowingCustom.length, 0);
+  } finally {
+    dispose();
+    cleanup(dir);
+  }
 });
 
 // ============================================================

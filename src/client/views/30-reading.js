@@ -493,8 +493,10 @@ function ReadingRealAiMerge(results) {
   const translation = [];
   const points = [];
   const wordList = [];
+  const phraseList = [];
   const pointKeys = {};
   const wordKeys = {};
+  const phraseKeys = {};
   (Array.isArray(results) ? results : []).forEach((entry) => {
     if (!entry || typeof entry !== 'object') return;
     const textValue = String(entry.translation || '').trim();
@@ -519,8 +521,21 @@ function ReadingRealAiMerge(results) {
       wordKeys[key] = true;
       wordList.push({ word, note: String((item && item.note) || '').trim() });
     });
+    (Array.isArray(entry.paraphraseMap) ? entry.paraphraseMap : []).forEach((item) => {
+      const phrase = String((item && item.phrase) || '').trim();
+      if (!phrase) return;
+      const key = phrase.toLowerCase();
+      if (phraseKeys[key]) return;
+      phraseKeys[key] = true;
+      phraseList.push({
+        phrase,
+        meaning: String((item && item.meaning) || '').trim(),
+        usage: String((item && item.usage) || '').trim(),
+        tip: String((item && item.tip) || '').trim(),
+      });
+    });
   });
-  return { translation, points, keyWords: wordList };
+  return { translation, points, keyWords: wordList, paraphraseMap: phraseList };
 }
 
 CSS_CHUNKS.push(`
@@ -545,6 +560,9 @@ CSS_CHUNKS.push(`
 }
 .ec-reading-ai-word { padding: 5px 0; border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec); }
 .ec-reading-ai-word:first-child { border-top: 0; }
+.ec-reading-ai-phrase-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ec-reading-ai-phrase-main .ec-btn { margin-left: auto; }
+.ec-reading-ai-phrase { padding: 8px 0; }
 .ec-reading-ai-loading { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .ec-reading-ai-card .ec-card { border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 22%, transparent); }
 `);
@@ -658,6 +676,7 @@ function ReadingView(props) {
   const [realStudyWords, setRealStudyWords] = React.useState({});
   const [realAi, setRealAi] = React.useState(null);
   const [realConfirm, setRealConfirm] = React.useState(false);
+  const [realPhraseSaved, setRealPhraseSaved] = React.useState({});
   const realNow = useNow(1000, Boolean(real && real.status === 'running'));
   const realAiNow = useNow(1000, Boolean(realAi && realAi.status === 'loading'));
 
@@ -829,6 +848,15 @@ function ReadingView(props) {
       correct,
       total: details.length,
       seconds,
+      paperTitle: found.paper ? String(found.paper.title || '') : '',
+      sectionTitle: ReadingRealSectionLabel(found),
+      wrong: details.filter((item) => !item.correct && item.your !== '' && item.answer !== '').map((item) => ({
+        key: item.key,
+        question: item.context || item.label,
+        kind: section.kind,
+        your: item.your,
+        answer: item.answer,
+      })),
     })
       .then(function readingSaved() { if (props.reload) props.reload(); })
       .catch(function readingSaveFailed(error) { toast(describeError(error), 'warn'); });
@@ -871,6 +899,23 @@ function ReadingView(props) {
       ReadingRealStudyWordsWrite(real.sectionId, next);
       return next;
     });
+  }
+
+  /** 把精读页提炼出的同义搭配一键收进生词本（多词搭配直接作为词条 key）。 */
+  function realSavePhrase(item) {
+    const phrase = String(item && item.phrase ? item.phrase : '').trim();
+    if (phrase === '') return;
+    const key = phrase.toLowerCase();
+    if (realPhraseSaved[key]) return;
+    const context = [item.meaning, item.usage].filter(Boolean).join(' · ').slice(0, 400);
+    api.post('/words/add', { word: phrase, context })
+      .then((result) => {
+        setRealPhraseSaved((previous) => Object.assign({}, previous, { [key]: true }));
+        toast(result && result.created === false
+          ? L('该搭配已在生词本中', 'Already in your wordbook')
+          : L('已收藏搭配到生词本', 'Phrase saved to wordbook'), 'success');
+      })
+      .catch((error) => toast(describeError(error), 'error'));
   }
 
   function realStudyFinish() {
@@ -999,6 +1044,33 @@ function ReadingView(props) {
               h('span', { className: 'ec-mono', style: { fontWeight: 620 } }, item.word),
               item.note ? h('span', { className: 'ec-small ec-muted', style: { marginLeft: 8 } }, item.note) : null,
             ))),
+          )
+          : null,
+        Array.isArray(data.paraphraseMap) && data.paraphraseMap.length
+          ? h('div', { className: 'ec-reading-ai-section' },
+            h('div', { className: 'ec-reading-ai-heading' },
+              `${L('同义替换 / 学术搭配', 'Paraphrase map')} · ${data.paraphraseMap.length}`),
+            h('div', null, data.paraphraseMap.map((item, index) => {
+              const key = String(item.phrase || '').toLowerCase();
+              const saved = realPhraseSaved[key] === true;
+              return h('div', { key: index, className: 'ec-reading-ai-word ec-reading-ai-phrase' },
+                h('div', { className: 'ec-reading-ai-phrase-main' },
+                  h('span', { className: 'ec-mono', style: { fontWeight: 640 } }, String(item.phrase || '')),
+                  item.meaning
+                    ? h('span', { className: 'ec-small ec-muted', style: { marginLeft: 8 } }, String(item.meaning))
+                    : null,
+                  h(Btn, {
+                    size: 'sm',
+                    variant: saved ? 'ghost' : 'outline',
+                    icon: saved ? 'check' : 'star',
+                    className: 'ec-reading-ai-save',
+                    onClick: () => realSavePhrase(item),
+                  }, saved ? L('已收藏', 'Saved') : L('收藏搭配', 'Save')),
+                ),
+                item.usage ? h('div', { className: 'ec-tiny ec-muted' }, String(item.usage)) : null,
+                item.tip ? h('div', { className: 'ec-tiny ec-faint' }, String(item.tip)) : null,
+              );
+            })),
           )
           : null,
         h('div', { className: 'ec-row-between', style: { gap: 8, marginTop: 10 } },
