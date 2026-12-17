@@ -15,34 +15,34 @@ CSS_CHUNKS.push(`
   display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
   width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
   padding: 12px 14px; border-radius: var(--ec-radius);
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface);
   transition: border-color .15s ease, transform .15s ease;
 }
-.ec-dash-skill-card:hover { border-color: var(--dsw-alias-brand-primary, #5b6cff); transform: translateY(-1px); }
+.ec-dash-skill-card:hover { border-color: var(--ec-brand); transform: translateY(-1px); }
 .ec-dash-skill-card:active { transform: none; }
 .ec-dash-activity-row {
   display: flex; align-items: center; gap: 10px; padding: 7px 0;
-  border-bottom: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-bottom: 1px dashed var(--ec-border);
 }
 .ec-dash-activity-row:last-child { border-bottom: 0; padding-bottom: 0; }
 .ec-dash-activity-ico {
   flex: 0 0 auto; width: 26px; height: 26px; border-radius: 8px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
 }
 .ec-dash-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ec-dash-suggestion {
   display: flex; align-items: flex-start; gap: 10px; padding: 8px 0;
-  border-bottom: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-bottom: 1px dashed var(--ec-border);
 }
 .ec-dash-suggestion:last-child { border-bottom: 0; padding-bottom: 0; }
 .ec-dash-suggestion-ico {
   flex: 0 0 auto; width: 24px; height: 24px; border-radius: 7px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 12%, transparent);
-  color: var(--dsw-alias-brand-primary, #5b6cff);
+  background: color-mix(in srgb, var(--ec-brand) 12%, transparent);
+  color: var(--ec-brand);
 }
 `);
 
@@ -50,8 +50,8 @@ CSS_CHUNKS.push(`
 .ec-dash-radar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; }
 @media (max-width: 720px) { .ec-dash-radar { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
 .ec-dash-radar-legend { display: grid; gap: 8px; min-width: 0; width: 100%; }
-.ec-dash-radar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--dsw-alias-label-secondary, #5c6370); }
-.ec-dash-radar-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 7px; background: var(--dsw-alias-brand-primary, #5b6cff); }
+.ec-dash-radar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--ec-text-2); }
+.ec-dash-radar-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 7px; background: var(--ec-brand); }
 `);
 
 // Dual exam track: a light track badge in the hero and the IELTS KPI card.
@@ -115,6 +115,89 @@ CSS_CHUNKS.push(`
 .ec-dash-radar svg { filter: drop-shadow(0 8px 20px color-mix(in srgb, var(--ec-brand) 18%, transparent)); }
 `);
 
+// First-screen focus: one gap-driven column (tighter than stacked card
+// margins), the "today's tasks" card right under the hero, and the remaining
+// cards grouped into even two-up rows so the first screen is not a wall of
+// cards. Order in the markup follows the visual order (no CSS `order`).
+CSS_CHUNKS.push(`
+.ec-dash { display: grid; gap: 12px; }
+.ec-dash > .ec-card + .ec-card { margin-top: 0; }
+.ec-dash-split {
+  display: grid; gap: 12px; align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.ec-dash-split > .ec-card + .ec-card { margin-top: 0; }
+
+/* --- today's tasks --- */
+.ec-dash-focus-card {
+  border-color: color-mix(in srgb, var(--ec-brand) 22%, var(--ec-border));
+  box-shadow: var(--ec-shadow-md);
+}
+.ec-dash-focus {
+  display: grid; gap: 12px; align-items: start;
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 26%, 300px);
+}
+.ec-dash-todos { display: grid; gap: 8px; min-width: 0; }
+.ec-dash-todo {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 12px; padding: 10px 12px; border-radius: var(--ec-radius-sm);
+  border: 1px solid var(--ec-border);
+  background: color-mix(in srgb, var(--ec-surface-2) 55%, transparent);
+  transition: border-color .14s ease, background .14s ease;
+}
+.ec-dash-todo:hover { border-color: color-mix(in srgb, var(--ec-brand) 38%, var(--ec-border)); }
+.ec-dash-todo[data-done="true"] {
+  background: color-mix(in srgb, var(--ec-ok) 7%, var(--ec-surface));
+  border-color: color-mix(in srgb, var(--ec-ok) 26%, var(--ec-border));
+}
+.ec-dash-todo-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 9px;
+  background: color-mix(in srgb, var(--ec-brand) 11%, transparent);
+  color: var(--ec-brand);
+}
+.ec-dash-todo[data-done="true"] .ec-dash-todo-ico {
+  background: color-mix(in srgb, var(--ec-ok) 14%, transparent);
+  color: var(--ec-ok);
+}
+.ec-dash-todo-main { min-width: 0; }
+.ec-dash-todo-head { display: flex; align-items: center; gap: 6px; }
+.ec-dash-todo-title { font-size: 13.5px; font-weight: 660; color: var(--ec-text); }
+.ec-dash-todo-meta { margin-top: 2px; font-size: 11.5px; line-height: 1.5; color: var(--ec-text-2); }
+
+/* --- two-track progress (review track + new-word track + minutes) --- */
+.ec-dash-tracks {
+  display: grid; gap: 10px; align-content: start;
+  padding: 12px 13px; border-radius: var(--ec-radius-sm);
+  border: 1px solid color-mix(in srgb, var(--ec-brand) 14%, var(--ec-border));
+  background: color-mix(in srgb, var(--ec-surface-2) 60%, transparent);
+}
+.ec-dash-tracks-head {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 11.5px; font-weight: 620; letter-spacing: .2px; color: var(--ec-text-2);
+}
+.ec-dash-tracks-head > svg { color: var(--ec-brand); flex: 0 0 auto; }
+.ec-dash-tracks-tag {
+  margin-left: auto; padding: 1px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 640; color: var(--ec-brand);
+  background: color-mix(in srgb, var(--ec-brand) 11%, transparent);
+}
+.ec-dash-tracks-ring { display: grid; place-items: center; }
+.ec-dash-tracks-bars { min-width: 0; }
+.ec-dash-tracks-bars > div:last-child { margin-bottom: 0 !important; }
+
+@media (max-width: 860px) {
+  .ec-dash-focus { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .ec-dash { gap: 10px; }
+}
+@media (max-width: 420px) {
+  .ec-dash-todo { grid-template-columns: auto minmax(0, 1fr); }
+  .ec-dash-todo > .ec-btn { grid-column: 1 / -1; justify-self: start; }
+}
+`);
+
 const DashboardActivityIcons = {
   word: 'book',
   review: 'book',
@@ -155,7 +238,7 @@ function DashboardHeatStyle(count, max) {
   const ratio = maxValue > 0 ? Math.min(1, value / maxValue) : 1;
   const level = Math.max(1, Math.min(4, Math.ceil(ratio * 4)));
   const alpha = [0, 22, 42, 64, 86][level];
-  return { background: `color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) ${alpha}%, transparent)` };
+  return { background: `color-mix(in srgb, var(--ec-brand) ${alpha}%, transparent)` };
 }
 
 // --- dual exam track (CET-6 / IELTS) --------------------------------------
@@ -322,7 +405,7 @@ function DashboardRadar(props) {
       key: 'ring-' + index,
       points: polygonFor(ratio),
       fill: 'none',
-      stroke: 'var(--dsw-alias-border-l1, #e5e8ec)',
+      stroke: 'var(--ec-border)',
       strokeWidth: 1,
       opacity: index === 3 ? 0.9 : 0.5,
     });
@@ -332,7 +415,7 @@ function DashboardRadar(props) {
     return h('line', {
       key: 'spoke-' + index,
       x1: center, y1: center, x2: pair[0], y2: pair[1],
-      stroke: 'var(--dsw-alias-border-l1, #e5e8ec)', strokeWidth: 1, opacity: 0.45,
+      stroke: 'var(--ec-border)', strokeWidth: 1, opacity: 0.45,
     });
   });
   const area = axes.map(function (axis, index) {
@@ -341,7 +424,7 @@ function DashboardRadar(props) {
   }).join(' ');
   const dots = axes.map(function (axis, index) {
     const pair = pointAt(index, clampNumber(Number(axis.value) || 0, 0, 100) / 100);
-    return h('circle', { key: 'dot-' + axis.key, cx: pair[0], cy: pair[1], r: 3, fill: 'var(--dsw-alias-brand-primary, #5b6cff)' });
+    return h('circle', { key: 'dot-' + axis.key, cx: pair[0], cy: pair[1], r: 3, fill: 'var(--ec-brand)' });
   });
   const labels = axes.map(function (axis, index) {
     const pair = pointAt(index, 1.18);
@@ -349,7 +432,7 @@ function DashboardRadar(props) {
       key: 'label-' + axis.key,
       x: pair[0], y: pair[1],
       textAnchor: 'middle', dominantBaseline: 'middle',
-      fontSize: 11, fill: 'var(--dsw-alias-label-secondary, #5c6370)',
+      fontSize: 11, fill: 'var(--ec-text-2)',
     }, L(axis.zh, axis.en));
   });
   const legend = axes.map(function (axis) {
@@ -366,8 +449,8 @@ function DashboardRadar(props) {
       axes.length
         ? h('polygon', {
           points: area,
-          fill: 'color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 18%, transparent)',
-          stroke: 'var(--dsw-alias-brand-primary, #5b6cff)',
+          fill: 'color-mix(in srgb, var(--ec-brand) 18%, transparent)',
+          stroke: 'var(--ec-brand)',
           strokeWidth: 1.6,
         })
         : null,
@@ -697,6 +780,63 @@ function DashboardView(props) {
   const activityItems = activityRequest.data && Array.isArray(activityRequest.data.items)
     ? activityRequest.data.items
     : [];
+
+  // ---- today's tasks (first screen focus) --------------------------------
+  // The three daily tracks the App already aggregates: vocabulary (review +
+  // new words), close reading, and output practice (writing / translation /
+  // speaking). Every figure comes from a payload that is already loaded
+  // (/bootstrap + the recent-activity request) — no extra round trip.
+  const outputSummary = (props.bootstrap && props.bootstrap.outputSummary) || {};
+  const outputTotal = (Number(outputSummary.writing) || 0)
+    + (Number(outputSummary.translation) || 0)
+    + (Number(outputSummary.speaking) || 0);
+  const outputToday = Boolean(outputSummary.lastAt)
+    && String(outputSummary.lastAt).slice(0, 10) === String(today);
+  const gapNew = Math.min(Math.max(0, dailyNewWords - todayNewWords), newAvailable);
+  const vocabDone = todayReviews >= dailyReviewLimit && todayNewWords >= dailyNewWords;
+  const readingDone = todayMinutes >= dailyMinutes;
+  const focusTasks = [
+    {
+      key: 'vocab',
+      icon: 'book',
+      title: L('背词', 'Vocabulary'),
+      meta: L(
+        `待复习 ${dueNow} · 新词 ${todayNewWords}/${dailyNewWords} · 推荐词还剩 ${gapNew}`,
+        `${dueNow} due · ${todayNewWords}/${dailyNewWords} new words · ${gapNew} suggested left`,
+      ),
+      done: vocabDone,
+      action: dueNow > 0
+        ? L(`去复习 · ${dueNow}`, `Review · ${dueNow}`)
+        : L('背新词', 'Learn words'),
+      primary: true,
+      onClick: dueNow > 0 ? startReview : startNew,
+    },
+    {
+      key: 'reading',
+      icon: 'reading',
+      title: L('精读', 'Close reading'),
+      meta: L(
+        `今天 ${todayMinutes}/${dailyMinutes} 分钟 · 真题 ${Number(realSummary.readingSections) || 0} 篇`,
+        `${todayMinutes}/${dailyMinutes} min today · ${Number(realSummary.readingSections) || 0} sections`,
+      ),
+      done: readingDone,
+      action: L('每日精读', 'Daily reading'),
+      onClick: function openReading() { go('reading'); },
+    },
+    {
+      key: 'output',
+      icon: 'pen',
+      title: L('输出', 'Output'),
+      meta: outputToday
+        ? L(`今天已批改一次 · 累计 ${outputTotal} 次`, `One graded today · ${outputTotal} total`)
+        : L(`写作 / 翻译 / 口语待练 · 累计 ${outputTotal} 次`, `Writing / translation / speaking pending · ${outputTotal} total`),
+      done: outputToday,
+      action: L('去写作', 'Writing'),
+      onClick: function openWriting() { go('writing'); },
+    },
+  ];
+  const focusLeft = focusTasks.filter(function notDone(task) { return !task.done; }).length;
+
   // Kept as a single node so the CET-6-only dashboard keeps exactly the same
   // hero markup as before; the badge wrapper only appears on a non-default track.
   const eyebrowNode = h('div', { className: 'ec-hero-eyebrow' },
@@ -704,7 +844,7 @@ function DashboardView(props) {
     L('今日学习计划', 'Today’s study plan'),
   );
 
-  return h('div', null,
+  return h('div', { className: 'ec-dash' },
     // --- hero: greeting + today's plan + primary CTA ----------------------
     h('div', { className: 'ec-hero' },
       h('div', { className: 'ec-hero-main' },
@@ -794,6 +934,74 @@ function DashboardView(props) {
       ),
     ),
 
+    // --- today's tasks: the only block the first screen really needs ------
+    // Placed directly under the hero. The progress ring and the three bars
+    // are the same figures the previous "today's progress" card rendered,
+    // now grouped with the tasks they belong to.
+    h(Card, {
+      className: 'ec-dash-focus-card',
+      title: L('今日待办', "Today's tasks"),
+      subtitle: focusLeft === 0
+        ? L('三件事都完成了，保持节奏就好。', 'All three done — just keep the rhythm.')
+        : L(
+          `还剩 ${focusLeft} 项 · 复习 ${todayReviews}/${dailyReviewLimit} · 新词 ${todayNewWords}/${dailyNewWords}`,
+          `${focusLeft} left · ${todayReviews}/${dailyReviewLimit} reviews · ${todayNewWords}/${dailyNewWords} new words`,
+        ),
+      right: h(Pill, { tone: focusLeft === 0 ? 'ok' : 'brand' },
+        focusLeft === 0
+          ? L('今日完成', 'All done')
+          : L(`${focusTasks.length - focusLeft} / ${focusTasks.length} 项`, `${focusTasks.length - focusLeft} / ${focusTasks.length} done`)),
+    },
+      h('div', { className: 'ec-dash-focus' },
+        h('div', { className: 'ec-dash-todos' }, focusTasks.map(function renderFocusTask(task) {
+          return h('div', {
+            key: task.key,
+            className: 'ec-dash-todo',
+            'data-done': task.done ? 'true' : 'false',
+          },
+            h('span', { className: 'ec-dash-todo-ico' }, h(Icon, { name: task.icon, size: 15 })),
+            h('div', { className: 'ec-dash-todo-main' },
+              h('div', { className: 'ec-dash-todo-head' },
+                h('span', { className: 'ec-dash-todo-title' }, task.title),
+                task.done
+                  ? h(Icon, { name: 'check', size: 13, style: { color: 'var(--ec-ok)' } })
+                  : null,
+              ),
+              h('div', { className: 'ec-dash-todo-meta' }, task.meta),
+            ),
+            h(Btn, {
+              size: 'sm',
+              variant: task.done ? 'ghost' : task.primary ? 'primary' : 'outline',
+              onClick: task.onClick,
+            }, task.action),
+          );
+        })),
+        h('div', { className: 'ec-dash-tracks' },
+          h('div', { className: 'ec-dash-tracks-head' },
+            h(Icon, { name: 'chart', size: 13 }),
+            h('span', null, L('双轨进度', 'Two-track progress')),
+            h('span', { className: 'ec-dash-tracks-tag' }, L(trackLabel.zh, trackLabel.en)),
+          ),
+          h('div', { className: 'ec-dash-tracks-ring' },
+            h(Ring, {
+              value: Math.min(totalDone, totalTarget),
+              total: totalTarget,
+              label: `${overallPercent}%`,
+              sub: L('今日完成', 'today'),
+              size: 92,
+              stroke: 9,
+              tone: overallPercent >= 100 ? 'ok' : undefined,
+            }),
+          ),
+          h('div', { className: 'ec-dash-tracks-bars' },
+            renderProgressRow(L('复习', 'Reviews'), todayReviews, dailyReviewLimit),
+            renderProgressRow(L('新词', 'New words'), todayNewWords, dailyNewWords),
+            renderProgressRow(L('学习分钟', 'Minutes'), todayMinutes, dailyMinutes),
+          ),
+        ),
+      ),
+    ),
+
     // --- four KPI cards ---------------------------------------------------
     h('div', { className: 'ec-grid ec-grid-4' }, kpiCards.map(function (item) {
       return h('div', { key: item.key },
@@ -806,7 +1014,7 @@ function DashboardView(props) {
               style: {
                 color: item.iconTone
                   ? `var(--ec-${item.iconTone})`
-                  : 'var(--dsw-alias-label-tertiary, #8a8f98)',
+                  : 'var(--ec-text-3)',
               },
             }),
           ),
@@ -819,87 +1027,129 @@ function DashboardView(props) {
       );
     })),
 
-    // --- today's progress -------------------------------------------------
-    h(Card, {
-      title: L('今日进度', "Today's progress"),
-      subtitle: L(`复习 + 新词 共 ${totalTarget} 个目标`, `Review + new words: ${totalTarget} cards`),
-    },
-      h('div', {
-        style: {
-          display: 'grid',
-          gridTemplateColumns: 'auto minmax(0, 1fr)',
-          gap: 16,
-          alignItems: 'center',
-        },
+    // --- secondary row 1: ability radar + recent activity -----------------
+    h('div', { className: 'ec-dash-split' },
+      h(Card, {
+        title: L('能力雷达', 'Ability radar'),
+        subtitle: L('按练习历史折算 0–100', 'Scaled 0–100 from practice history'),
+        right: h(Btn, { size: 'sm', variant: 'outline', icon: 'rotate', onClick: function () { setRadarNonce((n) => n + 1); props.reload(); } }, L('刷新', 'Refresh')),
       },
-        h(Ring, {
-          value: Math.min(totalDone, totalTarget),
-          total: totalTarget,
-          label: `${overallPercent}%`,
-          sub: L('今日', 'today'),
-          size: 82,
-          stroke: 8,
-          tone: overallPercent >= 100 ? 'ok' : undefined,
-        }),
-        h('div', null,
-          renderProgressRow(L('复习', 'Reviews'), todayReviews, dailyReviewLimit),
-          renderProgressRow(L('新词', 'New words'), todayNewWords, dailyNewWords),
-          renderProgressRow(L('学习分钟', 'Minutes'), todayMinutes, dailyMinutes),
-        ),
+        h(DashboardRadar, { axes: abilityAxes }),
+      ),
+
+      // --- recent activity (same row as the radar) --------------------------
+      h(Card, {
+        title: L('最近活动', 'Recent activity'),
+        right: h(Btn, {
+          size: 'sm',
+          variant: 'ghost',
+          icon: 'refresh',
+          disabled: activityRequest.loading,
+          onClick: activityRequest.reload,
+        }, L('刷新', 'Refresh')),
+      },
+        activityRequest.loading && !activityRequest.data
+          ? h(Loading, { label: L('加载活动记录…', 'Loading activity…'), rows: 3 })
+          : activityRequest.error
+            ? h(ErrorNotice, { error: activityRequest.error, onRetry: activityRequest.reload })
+            : activityItems.length === 0
+              ? h(Empty, {
+                icon: 'list',
+                title: L('还没有学习记录', 'No activity yet'),
+                desc: L('完成一次复习或练习后，这里会出现记录。', 'Your reviews and practices will show up here.'),
+              })
+              : h('div', null, activityItems.map(function (item, index) {
+                return h('div', { key: (item && item.at) || index, className: 'ec-dash-activity-row' },
+                  h('span', { className: 'ec-dash-activity-ico' },
+                    h(Icon, { name: DashboardIconForKind(item && item.kind), size: 14 }),
+                  ),
+                  h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
+                    h('div', { className: 'ec-small' }, String((item && item.label) || '—')),
+                    item && item.detail
+                      ? h('div', { className: 'ec-tiny ec-faint ec-dash-ellipsis' }, String(item.detail))
+                      : null,
+                  ),
+                  item && item.score !== null && item.score !== undefined
+                    ? h(Pill, { tone: 'brand' }, String(item.score))
+                    : null,
+                  h('span', {
+                    className: 'ec-tiny ec-faint',
+                    title: item && item.at ? fmtDateTime(item.at) : undefined,
+                  }, DashboardRelativeTime(item && item.at)),
+                );
+              })),
       ),
     ),
 
-    // --- ability radar -----------------------------------------------------
-    h(Card, {
-      title: L('能力雷达', 'Ability radar'),
-      subtitle: L('按练习历史折算 0–100', 'Scaled 0–100 from practice history'),
-      right: h(Btn, { size: 'sm', variant: 'outline', icon: 'rotate', onClick: function () { setRadarNonce((n) => n + 1); props.reload(); } }, L('刷新', 'Refresh')),
-    },
-      h(DashboardRadar, { axes: abilityAxes }),
-    ),
-
-    // --- start learning ---------------------------------------------------
-    h(Card, {
-      title: L('开始学习', 'Start learning'),
-      subtitle: L('从最需要的地方开始', 'Pick up where you left off'),
-    },
-      h('div', { className: 'ec-row', style: { marginBottom: 12, gap: 10 } },
-        h(Btn, { variant: 'primary', icon: 'book', onClick: startReview },
-          L('复习到期词', 'Review due') + (dueNow > 0 ? ` · ${dueNow}` : ''),
-        ),
-        h(Btn, { variant: dueNow > 0 ? 'outline' : 'primary', icon: 'plus', onClick: startNew },
-          L('背新词', 'New words') + (newAvailable > 0 ? ` · ${newAvailable}` : ''),
-        ),
-      ),
-      newAvailable === 0
-        ? h('div', {
-          className: 'ec-tiny ec-faint',
-          style: { marginBottom: 10 },
-        }, L('词库推荐词已全部加入生词本，先去复习巩固一下吧。', 'All suggested words are in your notebook — review them first.'))
-        : null,
-      h('div', { className: 'ec-grid ec-grid-4' }, skills.map(function (item) {
-        return h('button', {
-          key: item.tab,
-          type: 'button',
-          className: 'ec-dash-skill-card',
-          onClick: function () { go(item.tab); },
-        },
-          h(Icon, {
-            name: item.icon,
-            size: 18,
-            style: { color: 'var(--dsw-alias-brand-primary, #5b6cff)' },
-          }),
-          h('span', { className: 'ec-h3', style: { margin: 0 } }, L(item.zh, item.en)),
-          h('span', { className: 'ec-tiny ec-faint' },
-            item.count > 0
-              ? L(`${item.count} ${item.unitZh}真题`, `${item.count} past ${item.unitEn}`)
-              : L('内容准备中', 'Content coming soon'),
+    // --- secondary row 2: start learning + today's suggestions ------------
+    h('div', { className: 'ec-dash-split' },
+      // --- start learning ---------------------------------------------------
+      h(Card, {
+        title: L('开始学习', 'Start learning'),
+        subtitle: L('从最需要的地方开始', 'Pick up where you left off'),
+      },
+        h('div', { className: 'ec-row', style: { marginBottom: 12, gap: 10 } },
+          h(Btn, { variant: 'primary', icon: 'book', onClick: startReview },
+            L('复习到期词', 'Review due') + (dueNow > 0 ? ` · ${dueNow}` : ''),
           ),
-        );
-      })),
+          h(Btn, { variant: dueNow > 0 ? 'outline' : 'primary', icon: 'plus', onClick: startNew },
+            L('背新词', 'New words') + (newAvailable > 0 ? ` · ${newAvailable}` : ''),
+          ),
+        ),
+        newAvailable === 0
+          ? h('div', {
+            className: 'ec-tiny ec-faint',
+            style: { marginBottom: 10 },
+          }, L('词库推荐词已全部加入生词本，先去复习巩固一下吧。', 'All suggested words are in your notebook — review them first.'))
+          : null,
+        h('div', { className: 'ec-grid ec-grid-4' }, skills.map(function (item) {
+          return h('button', {
+            key: item.tab,
+            type: 'button',
+            className: 'ec-dash-skill-card',
+            onClick: function () { go(item.tab); },
+          },
+            h(Icon, {
+              name: item.icon,
+              size: 18,
+              style: { color: 'var(--ec-brand)' },
+            }),
+            h('span', { className: 'ec-h3', style: { margin: 0 } }, L(item.zh, item.en)),
+            h('span', { className: 'ec-tiny ec-faint' },
+              item.count > 0
+                ? L(`${item.count} ${item.unitZh}真题`, `${item.count} past ${item.unitEn}`)
+                : L('内容准备中', 'Content coming soon'),
+            ),
+          );
+        })),
+      ),
+
+      // --- today's suggestions (same row as start learning) -----------------
+      h(Card, {
+        title: L('今日建议', "Today's plan"),
+        subtitle: L('根据你的进度自动生成', 'Generated from your progress'),
+      },
+        suggestions.length === 0
+          ? h(Empty, {
+            icon: 'sparkles',
+            title: L('保持节奏就好', 'Just keep going'),
+            desc: L('今天的目标都完成了，休息一下也是学习的一部分。', 'All goals are done — rest is part of learning.'),
+          })
+          : h('div', null, suggestions.map(function (item) {
+            return h('div', { key: item.key, className: 'ec-dash-suggestion' },
+              h('span', { className: 'ec-dash-suggestion-ico' },
+                h(Icon, { name: item.icon, size: 13 }),
+              ),
+              h('div', { className: 'ec-small', style: { flex: '1 1 auto', minWidth: 0 } }, item.text),
+              item.action
+                ? h(Btn, { size: 'sm', variant: 'outline', onClick: item.action.onClick }, item.action.label)
+                : null,
+            );
+          })),
+      ),
     ),
 
-    // --- vocabulary overview ---------------------------------------------
+    // --- vocabulary overview (full width: seven stats need the room) -------
     h(Card, {
       title: L('词汇库', 'Vocabulary'),
       subtitle: L('词库与生词本概览', 'Dictionary & wordbook at a glance'),
@@ -952,73 +1202,6 @@ function DashboardView(props) {
           `${L('今天', 'Today')} · ${fmtDate(today)}`,
         ),
       ),
-    ),
-
-    // --- recent activity --------------------------------------------------
-    h(Card, {
-      title: L('最近活动', 'Recent activity'),
-      right: h(Btn, {
-        size: 'sm',
-        variant: 'ghost',
-        icon: 'refresh',
-        disabled: activityRequest.loading,
-        onClick: activityRequest.reload,
-      }, L('刷新', 'Refresh')),
-    },
-      activityRequest.loading && !activityRequest.data
-        ? h(Loading, { label: L('加载活动记录…', 'Loading activity…'), rows: 3 })
-        : activityRequest.error
-          ? h(ErrorNotice, { error: activityRequest.error, onRetry: activityRequest.reload })
-          : activityItems.length === 0
-            ? h(Empty, {
-              icon: 'list',
-              title: L('还没有学习记录', 'No activity yet'),
-              desc: L('完成一次复习或练习后，这里会出现记录。', 'Your reviews and practices will show up here.'),
-            })
-            : h('div', null, activityItems.map(function (item, index) {
-              return h('div', { key: (item && item.at) || index, className: 'ec-dash-activity-row' },
-                h('span', { className: 'ec-dash-activity-ico' },
-                  h(Icon, { name: DashboardIconForKind(item && item.kind), size: 14 }),
-                ),
-                h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
-                  h('div', { className: 'ec-small' }, String((item && item.label) || '—')),
-                  item && item.detail
-                    ? h('div', { className: 'ec-tiny ec-faint ec-dash-ellipsis' }, String(item.detail))
-                    : null,
-                ),
-                item && item.score !== null && item.score !== undefined
-                  ? h(Pill, { tone: 'brand' }, String(item.score))
-                  : null,
-                h('span', {
-                  className: 'ec-tiny ec-faint',
-                  title: item && item.at ? fmtDateTime(item.at) : undefined,
-                }, DashboardRelativeTime(item && item.at)),
-              );
-            })),
-    ),
-
-    // --- today's suggestions ---------------------------------------------
-    h(Card, {
-      title: L('今日建议', "Today's plan"),
-      subtitle: L('根据你的进度自动生成', 'Generated from your progress'),
-    },
-      suggestions.length === 0
-        ? h(Empty, {
-          icon: 'sparkles',
-          title: L('保持节奏就好', 'Just keep going'),
-          desc: L('今天的目标都完成了，休息一下也是学习的一部分。', 'All goals are done — rest is part of learning.'),
-        })
-        : h('div', null, suggestions.map(function (item) {
-          return h('div', { key: item.key, className: 'ec-dash-suggestion' },
-            h('span', { className: 'ec-dash-suggestion-ico' },
-              h(Icon, { name: item.icon, size: 13 }),
-            ),
-            h('div', { className: 'ec-small', style: { flex: '1 1 auto', minWidth: 0 } }, item.text),
-            item.action
-              ? h(Btn, { size: 'sm', variant: 'outline', onClick: item.action.onClick }, item.action.label)
-              : null,
-          );
-        })),
     ),
   );
 }

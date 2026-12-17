@@ -65,6 +65,38 @@ function OutWordCount(text) {
   return String(text || '').trim().split(/\s+/).filter(Boolean).length;
 }
 
+/**
+ * 批改完成后把复盘区滚入视野、返回作答时滚回工作台。
+ * verify-client 环境没有真实 DOM（ref 上拿不到 scrollIntoView），
+ * 这里只做能力检测，拿不到就静默跳过。
+ */
+function OutScrollIntoView(node) {
+  if (!node || typeof node.scrollIntoView !== 'function') return;
+  node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/**
+ * 写作 / 翻译 / 口语三页共用：批改完成 → 滚到 `.ec-out-review` 复盘区；
+ * 从复盘返回作答 → 滚回 `.ec-out-workbench` 工作台。
+ * 返回 { reviewRef, workbenchRef }，由视图挂到对应容器上。
+ */
+function useOutReviewFocus(attempt) {
+  const reviewRef = React.useRef(null);
+  const workbenchRef = React.useRef(null);
+  const hadReviewRef = React.useRef(false);
+  React.useEffect(() => {
+    if (attempt) {
+      hadReviewRef.current = true;
+      OutScrollIntoView(reviewRef.current);
+      return;
+    }
+    if (!hadReviewRef.current) return;
+    hadReviewRef.current = false;
+    OutScrollIntoView(workbenchRef.current);
+  }, [attempt]);
+  return { reviewRef, workbenchRef };
+}
+
 function OutScoreTone(attempt) {
   const scores = (attempt && attempt.scores) || {};
   const total = Number(scores.total) || 0;
@@ -372,10 +404,57 @@ CSS_CHUNKS.push(`
 .ec-out-history-snippet { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ec-out-history-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ec-out-hint { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ec-brand) 7%, transparent); font-size: 12.5px; line-height: 1.7; color: var(--ec-text-2); }
+
+/* ---------- 双栏工作台：左栏题干（sticky）/ 右栏作答，<980px 回落单栏 ---------- */
+.ec-out-workbench { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; scroll-margin-top: 12px; }
+.ec-out-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ec-out-col > .ec-card { flex: 0 0 auto; }
+.ec-out-col > .ec-card + .ec-card { margin-top: 0; }
+.ec-out-col > .ec-out-feedback { min-width: 0; }
+.ec-out-col > .ec-out-feedback > .ec-card + .ec-card { margin-top: 0; }
+.ec-out-review { scroll-margin-top: 12px; }
+.ec-out-prompt { font-size: 14px; line-height: 1.75; color: var(--ec-text); white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+.ec-out-prompt-cn { margin-top: 6px; font-size: 13px; color: var(--ec-text-2); }
+.ec-out-source-ref { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--ec-border); }
+.ec-out-attempt-text {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border-left: 3px solid color-mix(in srgb, var(--ec-brand) 55%, transparent);
+  background: var(--ec-surface-2);
+  color: var(--ec-text);
+  font-size: 13.5px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  max-height: 340px;
+  overflow: auto;
+}
+.ec-out-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 @media (max-width: 720px) {
   .ec-out-title { font-size: 17px; }
   .ec-out-score-num { font-size: 34px; }
   .ec-out-timer-value { font-size: 19px; }
   .ec-out-history-actions { width: 100%; justify-content: flex-end; }
+}
+@media (min-width: 980px) {
+  .ec-out-workbench { grid-template-columns: minmax(280px, .86fr) minmax(0, 1.14fr); }
+  .ec-out-col-source {
+    position: sticky;
+    top: 12px;
+    max-height: calc(100vh - 200px);
+    max-height: calc(100dvh - 200px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ec-border-strong) 80%, transparent) transparent;
+  }
+  .ec-out-col-source::-webkit-scrollbar { width: 6px; }
+  .ec-out-col-source::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--ec-border-strong) 80%, transparent);
+    border-radius: 999px;
+  }
+  .ec-out-col-source::-webkit-scrollbar-track { background: transparent; }
 }
 `);

@@ -19,22 +19,22 @@ CSS_CHUNKS.push(`
 .ec-vocab-speak {
   display: inline-flex; align-items: center; justify-content: center;
   width: 28px; height: 28px; border-radius: 50%; border: 1px solid transparent;
-  background: transparent; color: var(--ec-text-2, #5b6474); cursor: pointer;
+  background: transparent; color: var(--ec-text-2); cursor: pointer;
   transition: background .12s ease, color .12s ease, transform .12s ease;
 }
-.ec-vocab-speak:hover { background: color-mix(in srgb, var(--ec-brand, #4e6bff) 10%, transparent); color: var(--ec-brand, #4e6bff); }
+.ec-vocab-speak:hover { background: color-mix(in srgb, var(--ec-brand) 10%, transparent); color: var(--ec-brand); }
 .ec-vocab-speak:active { transform: scale(.92); }
-.ec-vocab-speak:focus-visible { outline: 2px solid var(--ec-brand, #4e6bff); outline-offset: 1px; }
-.ec-vocab-speak.is-speaking { color: var(--ec-brand, #4e6bff); background: color-mix(in srgb, var(--ec-brand, #4e6bff) 10%, transparent); }
+.ec-vocab-speak:focus-visible { outline: 2px solid var(--ec-brand); outline-offset: 1px; }
+.ec-vocab-speak.is-speaking { color: var(--ec-brand); background: color-mix(in srgb, var(--ec-brand) 10%, transparent); }
 .ec-vocab-speak.is-speaking svg { animation: ec-vocab-speak-spin .9s linear infinite; }
 @keyframes ec-vocab-speak-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ec-vocab-speak.is-speaking svg { animation: none; } }
 .ec-vocab-phonetic {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px; color: var(--dsw-alias-label-secondary, #5c6370);
+  font-size: 12.5px; color: var(--ec-text-2);
 }
-.ec-vocab-trans { font-size: 13px; color: var(--dsw-alias-label-secondary, #5c6370); margin-top: 2px; }
-.ec-vocab-front-hint { margin-top: 14px; font-size: 11.5px; color: var(--dsw-alias-label-tertiary, #8a8f98); }
+.ec-vocab-trans { font-size: 13px; color: var(--ec-text-2); margin-top: 2px; }
+.ec-vocab-front-hint { margin-top: 14px; font-size: 11.5px; color: var(--ec-text-3); }
 .ec-vocab-trans-line { font-size: 14.5px; line-height: 1.6; }
 .ec-vocab-grade-row {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -42,22 +42,22 @@ CSS_CHUNKS.push(`
 }
 .ec-vocab-grade-btn {
   width: 100%; padding: 10px 6px; border-radius: 10px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
-  color: var(--dsw-alias-label-primary, #1f2329);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface);
+  color: var(--ec-text);
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   transition: border-color .12s ease, background .12s ease;
 }
-.ec-vocab-grade-btn:hover:not([disabled]) { background: var(--dsw-alias-bg-layer-2, #f2f4f7); }
+.ec-vocab-grade-btn:hover:not([disabled]) { background: var(--ec-surface-2); }
 .ec-vocab-grade-btn[disabled] { opacity: .5; cursor: not-allowed; }
-.ec-vocab-kbd { font-size: 10.5px; font-weight: 500; color: var(--dsw-alias-label-tertiary, #8a8f98); }
+.ec-vocab-kbd { font-size: 10.5px; font-weight: 500; color: var(--ec-text-3); }
 .ec-vocab-search-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ec-vocab-search-row > .ec-input { flex: 1 1 220px; }
 .ec-vocab-line-item, .ec-vocab-book-row {
   display: flex; align-items: center; gap: 10px; padding: 9px 12px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec); border-radius: 8px;
-  background: var(--dsw-alias-bg-base, #ffffff);
+  border: 1px solid var(--ec-border); border-radius: 8px;
+  background: var(--ec-bg);
 }
 .ec-vocab-line-item + .ec-vocab-line-item,
 .ec-vocab-book-row + .ec-vocab-book-row { margin-top: 8px; }
@@ -74,10 +74,10 @@ CSS_CHUNKS.push(`
 .ec-vocab-ai-section { margin-bottom: 12px; }
 .ec-vocab-ai-label {
   font-size: 12px; font-weight: 600;
-  color: var(--dsw-alias-label-secondary, #5c6370); margin-bottom: 3px;
+  color: var(--ec-text-2); margin-bottom: 3px;
 }
 .ec-vocab-ai-example {
-  padding: 7px 10px; border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  padding: 7px 10px; border: 1px solid var(--ec-border);
   border-radius: 8px;
 }
 .ec-vocab-ai-example + .ec-vocab-ai-example { margin-top: 6px; }
@@ -98,29 +98,29 @@ CSS_CHUNKS.push(`
 }
 .ec-vocab-spell-prompt {
   font-size: 15px; line-height: 1.6; font-weight: 560;
-  color: var(--dsw-alias-label-primary, #1f2329);
+  color: var(--ec-text);
 }
 .ec-vocab-spell-speak {
   display: inline-flex; align-items: center; justify-content: center;
   width: 42px; height: 42px; flex: 0 0 auto; border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--ec-brand, #4e6bff) 34%, transparent);
-  background: color-mix(in srgb, var(--ec-brand, #4e6bff) 9%, transparent);
-  color: var(--ec-brand, #4e6bff); cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--ec-brand) 34%, transparent);
+  background: color-mix(in srgb, var(--ec-brand) 9%, transparent);
+  color: var(--ec-brand); cursor: pointer;
   transition: background .12s ease, transform .12s ease;
 }
-.ec-vocab-spell-speak:hover { background: color-mix(in srgb, var(--ec-brand, #4e6bff) 18%, transparent); }
+.ec-vocab-spell-speak:hover { background: color-mix(in srgb, var(--ec-brand) 18%, transparent); }
 .ec-vocab-spell-speak:active { transform: scale(.94); }
-.ec-vocab-spell-speak:focus-visible { outline: 2px solid var(--ec-brand, #4e6bff); outline-offset: 2px; }
+.ec-vocab-spell-speak:focus-visible { outline: 2px solid var(--ec-brand); outline-offset: 2px; }
 .ec-vocab-spell-speak.is-speaking svg { animation: ec-vocab-speak-spin .9s linear infinite; }
 .ec-vocab-spell-context {
   margin-top: 12px; padding: 9px 12px; border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
+  background: var(--ec-surface-2);
   font-size: 13.5px; line-height: 1.8;
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  color: var(--ec-text-2);
 }
 .ec-vocab-spell-blank {
   display: inline-block; min-width: 62px; margin: 0 2px;
-  border-bottom: 2px solid var(--dsw-alias-brand-primary, #5b6cff);
+  border-bottom: 2px solid var(--ec-brand);
   text-align: center; line-height: 1.2;
 }
 .ec-vocab-spell-input {
@@ -139,41 +139,41 @@ CSS_CHUNKS.push(`
 }
 .ec-vocab-spell-char {
   min-width: 12px; text-align: center;
-  color: var(--dsw-alias-label-primary, #1f2329);
+  color: var(--ec-text);
 }
 .ec-vocab-spell-char[data-ok="false"] {
-  color: var(--dsw-alias-state-error-primary, #e5484d);
-  text-decoration: underline wavy var(--dsw-alias-state-error-primary, #e5484d);
+  color: var(--ec-bad);
+  text-decoration: underline wavy var(--ec-bad);
   text-underline-offset: 3px;
 }
-.ec-vocab-spell-char.is-missing { color: var(--dsw-alias-label-tertiary, #8a8f98); text-decoration: none; }
+.ec-vocab-spell-char.is-missing { color: var(--ec-text-3); text-decoration: none; }
 .ec-vocab-spell-char.is-extra { text-decoration: line-through; }
 .ec-vocab-spell-caret {
   width: 2px; height: 20px; border-radius: 1px; margin-left: 1px;
-  background: var(--dsw-alias-brand-primary, #5b6cff);
+  background: var(--ec-brand);
   animation: ec-vocab-spell-blink 1s steps(2, start) infinite;
 }
 @keyframes ec-vocab-spell-blink { 50% { opacity: 0; } }
 .ec-vocab-spell-answer {
   display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
   margin-top: 10px; padding: 8px 12px; border-radius: 10px;
-  border: 1px dashed var(--dsw-alias-border-l2, #cfd4da);
+  border: 1px dashed var(--ec-border-strong);
 }
 .ec-vocab-spell-target {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 18px; font-weight: 700; letter-spacing: 1.5px;
 }
 .ec-vocab-spell-target > span[data-ok="false"] {
-  color: var(--dsw-alias-state-error-primary, #e5484d);
-  text-decoration: underline wavy var(--dsw-alias-state-error-primary, #e5484d);
+  color: var(--ec-bad);
+  text-decoration: underline wavy var(--ec-bad);
   text-underline-offset: 3px;
 }
 .ec-vocab-spell-verdict {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   margin-top: 12px; padding: 9px 12px; border-radius: 10px;
   font-size: 13px; font-weight: 560;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface);
 }
 .ec-vocab-spell-verdict[data-tone="ok"] {
   color: var(--ec-ok);
@@ -192,7 +192,7 @@ CSS_CHUNKS.push(`
 }
 .ec-vocab-spell-suggest {
   margin-left: auto; font-size: 11.5px; font-weight: 500;
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  color: var(--ec-text-2);
 }
 .ec-vocab-spell-toggles {
   display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap;
@@ -200,20 +200,107 @@ CSS_CHUNKS.push(`
 }
 .ec-vocab-spell-toggle {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: 12px; color: var(--dsw-alias-label-secondary, #5c6370);
+  font-size: 12px; color: var(--ec-text-2);
 }
 .ec-vocab-spell-toggle[data-disabled="true"] { opacity: .55; }
 .ec-vocab-spell-grade-btn[data-suggested="true"] {
-  border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 62%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ec-brand, #4e6bff) 32%, transparent);
+  border-color: color-mix(in srgb, var(--ec-brand) 62%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ec-brand) 32%, transparent);
 }
 .ec-vocab-spell-hint {
   margin-top: 8px; font-size: 11.5px;
-  color: var(--dsw-alias-label-tertiary, #8a8f98);
+  color: var(--ec-text-3);
 }
 @media (prefers-reduced-motion: reduce) {
   .ec-vocab-spell-caret { animation: none; }
   .ec-vocab-spell-speak.is-speaking svg { animation: none; }
+}
+`);
+
+// Focus pass: the review / spell stages sit in one comfortable reading column
+// (max 680px, centred), the card faces get a clearer type scale, and every
+// per-character spelling verdict is painted from theme tokens so it stays
+// readable in both appearances.
+CSS_CHUNKS.push(`
+.ec-vocab-stage { width: 100%; max-width: 680px; margin-left: auto; margin-right: auto; }
+.ec-vocab-flip, .ec-vocab-spell-card { max-width: 680px; margin-left: auto; margin-right: auto; }
+
+/* --- review card: word first, phonetic / context secondary --- */
+.ec-vocab-flip .ec-flip-inner { min-height: 272px; }
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) { padding: 30px 24px; }
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-vocab-word {
+  font-size: 38px; font-weight: 780; line-height: 1.14; letter-spacing: -.8px;
+}
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-vocab-phonetic {
+  font-size: 14px; letter-spacing: .2px; color: var(--ec-text-2);
+}
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-small { font-size: 13.5px; line-height: 1.65; }
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-vocab-speak { width: 30px; height: 30px; }
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-vocab-front-hint { margin-top: 18px; }
+.ec-vocab-flip .ec-flip-back .ec-vocab-trans-line { font-size: 15px; line-height: 1.68; }
+
+/* --- spelling: one verdict colour per character, from theme tokens --- */
+.ec-vocab-stage .ec-vocab-spell-input { font-size: 21px; letter-spacing: 4px; }
+.ec-vocab-spell-input[data-verdict="ok"] {
+  border-color: color-mix(in srgb, var(--ec-ok) 60%, transparent);
+  background: color-mix(in srgb, var(--ec-ok) 7%, var(--ec-surface));
+}
+.ec-vocab-spell-input[data-verdict="warn"] {
+  border-color: color-mix(in srgb, var(--ec-warn) 60%, transparent);
+  background: color-mix(in srgb, var(--ec-warn) 7%, var(--ec-surface));
+}
+.ec-vocab-spell-input[data-verdict="bad"] {
+  border-color: color-mix(in srgb, var(--ec-bad) 60%, transparent);
+  background: color-mix(in srgb, var(--ec-bad) 7%, var(--ec-surface));
+}
+.ec-vocab-spell-char {
+  min-width: 13px; padding: 1px 2px; border-radius: 5px; line-height: 1.35;
+  color: var(--ec-text);
+  transition: color .1s ease, background .1s ease;
+}
+.ec-vocab-spell-char[data-ok="true"] {
+  color: var(--ec-ok);
+  background: color-mix(in srgb, var(--ec-ok) 13%, transparent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ec-ok) 52%, transparent);
+  text-underline-offset: 3px;
+}
+.ec-vocab-spell-char[data-ok="false"] {
+  color: var(--ec-bad);
+  background: color-mix(in srgb, var(--ec-bad) 13%, transparent);
+  text-decoration: underline wavy var(--ec-bad);
+  text-underline-offset: 3px;
+}
+.ec-vocab-spell-char.is-missing {
+  color: var(--ec-text-3);
+  background: var(--ec-surface-2);
+  border-bottom: 1px dashed color-mix(in srgb, var(--ec-text-3) 55%, transparent);
+  text-decoration: none;
+}
+.ec-vocab-spell-char.is-extra {
+  text-decoration: line-through;
+  text-decoration-color: var(--ec-bad);
+}
+.ec-vocab-spell-target > span[data-ok="false"][data-typed="true"] {
+  color: var(--ec-bad);
+  background: color-mix(in srgb, var(--ec-bad) 11%, transparent);
+  border-radius: 4px;
+  text-decoration: underline wavy var(--ec-bad);
+  text-underline-offset: 3px;
+}
+.ec-vocab-spell-target > span[data-ok="false"][data-typed="false"] {
+  color: var(--ec-text-3); text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  .ec-vocab-stage, .ec-vocab-flip, .ec-vocab-spell-card { max-width: none; }
+  .ec-vocab-flip .ec-flip-inner { min-height: 236px; }
+  .ec-vocab-flip .ec-flip-face:not(.ec-flip-back) { padding: 24px 16px; }
+  .ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-vocab-word {
+    font-size: 30px; letter-spacing: -.4px;
+  }
+  .ec-vocab-stage .ec-vocab-spell-input { font-size: 19px; letter-spacing: 3px; }
+  .ec-vocab-spell-chars { font-size: 16px; }
 }
 `);
 
@@ -445,7 +532,7 @@ function VocabStars(count) {
       key: index,
       name: 'star',
       size: 11,
-      style: { color: 'var(--dsw-alias-state-warn-primary, #d98a00)' },
+      style: { color: 'var(--ec-warn)' },
     }));
   }
   return h('span', {
@@ -1345,7 +1432,7 @@ function VocabularyView(props) {
     const collins = Number(entry.collins) || 0;
     const isNew = Boolean(card && card.isNew);
     const isSuggested = Boolean(card && card.suggested);
-    return h('div', null,
+    return h('div', { className: 'ec-vocab-stage' },
       h('div', { className: 'ec-row-between', style: { marginBottom: 10 } },
         h('div', { className: 'ec-row', style: { gap: 6 } },
           h(Pill, { tone: 'brand' }, `${L('进度', 'Progress')} ${reviewIndex + 1} / ${queue.length}`),
@@ -1492,15 +1579,15 @@ function VocabularyView(props) {
             marginTop: 12,
             padding: '12px 14px',
             borderRadius: 10,
-            border: '1px dashed color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d98a00) 45%, transparent)',
-            background: 'color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d98a00) 6%, transparent)',
+            border: '1px dashed color-mix(in srgb, var(--ec-warn) 45%, transparent)',
+            background: 'color-mix(in srgb, var(--ec-warn) 6%, transparent)',
           },
         },
-          h('div', { className: 'ec-small', style: { color: 'var(--dsw-alias-state-warn-primary, #d98a00)', marginBottom: 8 } },
+          h('div', { className: 'ec-small', style: { color: 'var(--ec-warn)', marginBottom: 8 } },
             L('当前后端是旧版本，还不能从词库按词频推荐新词；重启一次 dsh web 后会自动启用。先用内置 CET-6 词表开始背吧：', 'The running backend is an older build, so frequency-ranked suggestions are not available yet. Restart dsh web to enable them. Meanwhile you can start with the built-in CET-6 list:')),
           h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 6, marginBottom: 10 } },
             offlineBatch.slice(0, 6).map(function renderOfflineWord(item) {
-              return h('div', { key: item[0], style: { padding: '6px 8px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-2, #eef1f7)' } },
+              return h('div', { key: item[0], style: { padding: '6px 8px', borderRadius: 8, background: 'var(--ec-surface-2)' } },
                 h('div', { className: 'ec-mono', style: { fontWeight: 640, fontSize: 13 } }, item[0]),
                 h('div', { className: 'ec-tiny ec-muted' }, item[2]),
               );
@@ -1595,6 +1682,9 @@ function VocabularyView(props) {
       nodes.push(h('span', {
         key: `spell-target-${index}`,
         'data-ok': ok ? 'true' : 'false',
+        // Presentation only: lets CSS keep "not typed yet" quieter than a
+        // real mismatch without touching the comparison above.
+        'data-typed': typedChar ? 'true' : 'false',
       }, goal.charAt(index)));
     }
     return nodes;
@@ -1797,7 +1887,7 @@ function VocabularyView(props) {
           },
         }, L('跳过', 'Skip')),
       });
-    return h('div', null,
+    return h('div', { className: 'ec-vocab-stage' },
       h('div', { className: 'ec-row-between', style: { marginBottom: 10 } },
         h('div', { className: 'ec-row', style: { gap: 6 } },
           h(Pill, { tone: 'brand' }, `${L('进度', 'Progress')} ${spellIndex + 1} / ${queue.length}`),

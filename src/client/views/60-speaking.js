@@ -22,6 +22,7 @@ function SpeakingView(props) {
   const prepTimer = useTimer(60);
   const speakTimer = useTimer(speakSeconds);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=speaking'), []);
+  const outFocus = useOutReviewFocus(attempt);
 
   const words = OutWordCount(transcript);
   const targetBand = roundHalf(clampNumber(Number(profile.ieltsTargetBand) || 6.5, 4, 9));
@@ -131,6 +132,7 @@ function SpeakingView(props) {
       durationSec,
     })
       .then((data) => {
+        stopRecognition();
         setAttempt(data && data.attempt ? data.attempt : null);
         setHistoryKey((value) => value + 1);
         toast(L('批改完成', 'Graded'), 'ok');
@@ -140,7 +142,7 @@ function SpeakingView(props) {
   }
 
   function renderConfig() {
-    return h(Card, null,
+    return h(Card, { title: L('题目与设置', 'Topic & settings') },
       h('div', { className: 'ec-out-config' },
         h('div', { className: 'ec-out-config-row' },
           h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('评分标准', 'Standard')),
@@ -169,6 +171,10 @@ function SpeakingView(props) {
               ? L('如：Describe a place you like to visit.（可选 Part 2 话题卡）', 'e.g. Describe a place you like to visit.')
               : L('粘贴任意六级口语话题，或自己拟定题目', 'Paste any CET-6 speaking topic or write your own'),
           }),
+        ),
+        h('div', { className: 'ec-out-config-row' },
+          h(Btn, { size: 'sm', variant: 'ghost', icon: 'volume', onClick: readPrompt }, L('朗读题目', 'Read topic')),
+          h('span', { className: 'ec-tiny ec-faint' }, L('用浏览器朗读题目，方便跟读', 'Read the topic aloud in your browser')),
         ),
         h('div', { className: 'ec-small ec-muted' },
           mode === 'ielts'
@@ -205,7 +211,6 @@ function SpeakingView(props) {
           }),
           h('span', { className: 'ec-out-counter' }, L('目标时长约 ' + Math.round(speakSeconds / 60) + ' 分钟', 'about ' + Math.round(speakSeconds / 60) + ' min')),
         ),
-        h(Btn, { size: 'sm', variant: 'ghost', icon: 'volume', onClick: readPrompt }, L('朗读题目', 'Read topic')),
       ),
     );
   }
@@ -239,19 +244,47 @@ function SpeakingView(props) {
     );
   }
 
-  function renderFeedback() {
-    if (!attempt) {
-      return h(Card, { title: L('评分结果', 'Score sheet') },
-        h(Empty, {
-          icon: 'mic',
-          title: L('交卷后显示评分', 'Your score appears here'),
-          desc: mode === 'ielts'
-            ? L('FC/LR/GRA/P 四维分数、中式表达改写与 Part 3 追问。', 'FC/LR/GRA/P bands, Chinglish rewrites and follow-up questions.')
-            : L('四维分数、逐句病句与改进建议。', 'Four dimensions, sentence fixes and next steps.'),
-        }),
-      );
-    }
-    return h(OutputFeedback, { attempt });
+  function backToEditor() {
+    stopRecognition();
+    setAttempt(null);
+  }
+
+  /** 对照复盘左栏：本次题目与我的转写稿，sticky。 */
+  function renderReviewSource() {
+    const source = attempt || {};
+    const text = String(source.transcript || '');
+    const words = OutWordCount(text);
+    const partLabel = source.mode === 'ielts'
+      ? String(source.part || 'part2').replace('part', 'Part ')
+      : L('六级口语', 'CET-6 speaking');
+    return h('div', { className: 'ec-out-col ec-out-col-source' },
+      h(Card, { title: L('本次题目', 'Prompt'), right: OutModeBadge(source) },
+        source.prompt
+          ? h('div', { className: 'ec-out-prompt' }, source.prompt)
+          : h('div', { className: 'ec-small ec-muted' }, L('本次没有记录题目', 'No prompt was recorded')),
+        h('div', { className: 'ec-out-meta' },
+          h(Pill, { tone: 'brand' }, partLabel),
+          source.minutes ? h('span', { className: 'ec-tiny ec-faint' }, source.minutes + ' ' + L('分钟', 'min')) : null,
+        ),
+      ),
+      h(Card, {
+        title: L('我的转写', 'Your transcript'),
+        subtitle: words + ' ' + L('词', 'words'),
+        right: h(Btn, { size: 'sm', variant: 'outline', icon: 'pen', onClick: backToEditor }, L('返回作答', 'Edit again')),
+      },
+      h('div', { className: 'ec-out-attempt-text' }, text || L('（无转写记录）', '(no transcript recorded)'))),
+    );
+  }
+
+  function renderReview() {
+    return h('div', {
+      className: 'ec-out-workbench ec-out-review',
+      id: 'ec-out-review-speaking',
+      ref: outFocus.reviewRef,
+    },
+    renderReviewSource(),
+    h('div', { className: 'ec-out-col ec-out-col-main' }, h(OutputFeedback, { attempt })),
+    );
   }
 
   return h('div', { className: 'ec-out' },
@@ -260,10 +293,12 @@ function SpeakingView(props) {
       h('div', { className: 'ec-out-title' }, L('口语模拟与批改', 'Speaking studio')),
       h('div', { className: 'ec-out-sub' }, L('六级口语按 15 分制，雅思按 FC/LR/GRA/P 四维；支持浏览器语音转写，也可手输转写稿。', 'CET-6 / IELTS speaking, dictate live or paste a transcript.')),
     ),
-    renderConfig(),
-    renderTimer(),
-    renderTranscript(),
-    renderFeedback(),
+    attempt
+      ? renderReview()
+      : h('div', { className: 'ec-out-workbench', ref: outFocus.workbenchRef },
+        h('div', { className: 'ec-out-col ec-out-col-source' }, renderConfig()),
+        h('div', { className: 'ec-out-col ec-out-col-main' }, renderTimer(), renderTranscript()),
+      ),
     h(OutputHistoryPanel, {
       kind: 'speaking',
       reloadKey: historyKey,

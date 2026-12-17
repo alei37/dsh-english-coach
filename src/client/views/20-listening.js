@@ -12,26 +12,26 @@ CSS_CHUNKS.push(`
   cursor: pointer;
   transition: background .15s, color .15s;
 }
-.ec-listening-line:hover { background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #f2f4f7) 72%, transparent); }
+.ec-listening-line:hover { background: color-mix(in srgb, var(--ec-surface-2) 72%, transparent); }
 .ec-listening-line[data-active="true"] {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 12%, transparent);
+  background: color-mix(in srgb, var(--ec-brand) 12%, transparent);
 }
 .ec-listening-line[data-active="true"] .ec-script-text {
-  color: var(--dsw-alias-brand-primary, #5b6cff);
+  color: var(--ec-brand);
   font-weight: 560;
 }
-.ec-listening-line[data-active="true"] .ec-speaker { color: var(--dsw-alias-brand-primary, #5b6cff); }
+.ec-listening-line[data-active="true"] .ec-speaker { color: var(--ec-brand); }
 .ec-listening-now {
   margin-top: 8px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
   font-size: 12.5px;
   line-height: 1.6;
 }
 .ec-listening-translation {
-  border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-top: 1px dashed var(--ec-border);
   margin-top: 10px;
   padding-top: 10px;
 }
@@ -39,8 +39,8 @@ CSS_CHUNKS.push(`
   margin-top: 8px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
   font-size: 12.5px;
   line-height: 1.65;
 }
@@ -54,16 +54,16 @@ CSS_CHUNKS.push(`
   margin-top: 10px;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface);
 }
-.ec-dictation-ok { border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, #2f9e63) 45%, transparent); }
-.ec-dictation-bad { border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #c98a1b) 45%, transparent); }
+.ec-dictation-ok { border-color: color-mix(in srgb, var(--ec-ok) 45%, transparent); }
+.ec-dictation-bad { border-color: color-mix(in srgb, var(--ec-warn) 45%, transparent); }
 .ec-dictation-text {
   margin-top: 4px;
   font-size: 13.5px;
   line-height: 1.7;
-  color: var(--dsw-alias-label-primary, #23252b);
+  color: var(--ec-text);
 }
 `);
 
@@ -76,11 +76,11 @@ CSS_CHUNKS.push(`
 .ec-listening-paper-q {
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-top: 1px dashed var(--ec-border);
 }
 .ec-listening-paper-review {
   padding: 10px 0;
-  border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-top: 1px dashed var(--ec-border);
 }
 .ec-listening-paper-review:first-child { border-top: 0; }
 `);
@@ -288,7 +288,7 @@ CSS_CHUNKS.push(`
   .ec-listening-real-error { margin-top: 8px; color: var(--ec-bad); font-size: 12px; line-height: 1.6; }
   .ec-listening-real-audio { width: 100%; margin-top: 12px; }
   .ec-listening-drill { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-  .ec-listening-shadow-text { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2, #f2f4f7); font-size: 13.5px; line-height: 1.75; }
+  .ec-listening-shadow-text { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2); font-size: 13.5px; line-height: 1.75; }
   .ec-listening-lookup-results { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
   .ec-listening-daily-done { display: inline-flex; align-items: center; gap: 6px; color: var(--ec-ok); font-size: 12.5px; }
 `);
@@ -636,7 +636,7 @@ function ListeningView(props) {
             className: 'ec-list-item',
             onClick: () => realStart(paperId),
           },
-            h('span', { style: { flex: '0 0 auto', color: 'var(--dsw-alias-brand-primary, #5b6cff)' } },
+            h('span', { style: { flex: '0 0 auto', color: 'var(--ec-brand)' } },
               h(Icon, { name: 'headphones', size: 18 })),
             h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
               h('div', { className: 'ec-h3', style: { margin: 0 } }, ListeningRealPaperTitle(paper)),
@@ -649,7 +649,7 @@ function ListeningView(props) {
               : progressCount > 0
                 ? h(Pill, { tone: 'brand' }, L('继续 ', 'Resume ') + String(progressCount) + '/25')
                 : h(Pill, {}, L('未做', 'New')),
-            h(Icon, { name: 'chevron-right', size: 15, style: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)' } }),
+            h(Icon, { name: 'chevron-right', size: 15, style: { color: 'var(--ec-text-3)' } }),
           );
         })),
     );

@@ -1,6 +1,6 @@
 # dsh-english-coach — Client 视图实现规范（v1）
 
-> **2026-11 变更**：写作 / 翻译 / 口语 / 模考 tab 已停用（生成题移除、只保留真题），对应 §5.5–§5.8 仅作历史参考；当前生效 tab 为 dashboard / stats / vocabulary / listening / reading / settings。
+> **2026-12 变更**：写作 / 翻译 / 口语已以「真题题干 + 双标准 AI 批改」回归；当前主 Tab 为 dashboard / stats / vocabulary / listening / reading / writing / translation / speaking / shadowing（9 个），设置由顶栏齿轮进入（保留 `goto('settings')`）。外观为三态「跟随系统 / 浅色 / 深色」（默认跟随系统），见 `docs/THEME-POLISH.md`。
 
 本文件是 **Client 半视图作者** 的施工图。先读 `docs/CONTRACT.md`（Host API 形状）与 `docs/CONTENT-SCHEMA.md`（content JSON 形状）。
 
@@ -54,7 +54,7 @@
   today,            // 'YYYY-MM-DD'
   examInfo,         // { date: 'YYYY-MM-DD', daysLeft: number }
   reload,           // () => void：重新拉 /bootstrap（提交练习、背词后调用，更新头部/统计）
-  go,               // (tabId) => void：切换 tab（'dashboard'|'vocabulary'|'listening'|'reading'|'writing'|'translation'|'speaking'|'exam'|'settings'）
+  go,               // (tabId) => void：切换 tab（'dashboard'|'stats'|'vocabulary'|'listening'|'reading'|'writing'|'translation'|'speaking'|'shadowing'|'settings'）
   toast,            // toast(message, kind?) kind: 'success'|'error'|'warn'|'info'
   L,                // L(zh, en) 按当前界面语言取值
   locale,           // Client locale 服务（一般不用直接碰）
@@ -68,7 +68,7 @@
 ### 常量 / 语言 / 格式
 
 ```js
-TABS                        // [{id, zh, en}] 7 个 tab：总览/统计/词汇/听力/阅读/跟读/设置
+TABS                        // [{id, zh, en}] 9 个主 tab：总览/统计/词汇/听力/阅读/写作/翻译/口语/跟读（设置走顶栏齿轮）
 PANEL_ID                    // 'english-coach'
 NS                          // 'dsh-english-coach'
 API_BASE                    // '/english-coach/api'
@@ -139,6 +139,8 @@ PanelGlyph({size})               // 仅侧栏图标，视图不用
 
 CSS 只允许这些变量：`--dsw-alias-bg-base`、`--dsw-alias-bg-layer-1`、`--dsw-alias-bg-layer-2`、`--dsw-alias-bg-overlay`、`--dsw-alias-border-l1`、`--dsw-alias-border-l2`、`--dsw-alias-brand-primary`、`--dsw-alias-label-primary`、`--dsw-alias-label-secondary`、`--dsw-alias-label-tertiary`、`--dsw-alias-state-error-primary`、`--dsw-alias-state-idle-primary`、`--dsw-alias-state-success-primary`、`--dsw-alias-state-warn-primary`。
 写法统一：`var(--dsw-alias-border-l1, #e5e8ec)`。另有派生变量 `--ec-brand`/`--ec-ok`/`--ec-bad`/`--ec-warn`（10-shared 已定义）。
+
+主题与布局类：`ec-appearance` `ec-appearance-btn` `ec-tabbar-wrap` `ec-tab-sep` `ec-out-workbench` `ec-out-col-source` `ec-out-col-main` `ec-out-review` `ec-out-attempt-text`。`--ec-*` 语义变量见 `docs/THEME-POLISH.md`（浅/深两套，禁止写死颜色）。
 
 本包**已有**的 class（直接用，别重复造）：`ec-root` `ec-header` `ec-header-main` `ec-header-meta` `ec-brand` `ec-title` `ec-subtitle` `ec-countdown` `ec-countdown-num` `ec-countdown-unit` `ec-tabbar` `ec-tab` `ec-body` `ec-card` `ec-h2` `ec-h3` `ec-grid` `ec-grid-2/3/4` `ec-row` `ec-row-between` `ec-hr` `ec-list` `ec-list-item` `ec-scroll-x` `ec-empty` `ec-empty-title` `ec-btn`（+primary/outline/ghost/danger/sm/block）`ec-input` `ec-textarea` `ec-select` `ec-pill`（+brand/ok/warn/bad）`ec-progress` `ec-option` `ec-option-key` `ec-split` `ec-split-2` `ec-split-side` `ec-overlay` `ec-modal` `ec-toast-wrap` `ec-toast` `ec-kbd` `ec-badge-ai` `ec-ring-label` `ec-ring-sub` `ec-article` `ec-blank` `ec-script-line` `ec-speaker` `ec-script-text` `ec-mark` `ec-flame` `ec-stat-value` `ec-stat-label` `ec-divider-label` `ec-linkish` `ec-sr-only` `ec-spinner` `ec-skeleton` `ec-flip-card` `ec-flip-inner` `ec-flip-face` `ec-flip-back` `ec-heat` `ec-heat-cell` `ec-timer` `ec-small` `ec-tiny` `ec-muted` `ec-faint` `ec-mono`。
 

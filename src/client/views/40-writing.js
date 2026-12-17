@@ -19,6 +19,7 @@ function WritingView(props) {
   const [historyKey, setHistoryKey] = React.useState(0);
   const timer = useTimer(minutes * 60);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=writing'), []);
+  const outFocus = useOutReviewFocus(attempt);
 
   const words = OutWordCount(essay);
   const minWords = mode === 'ielts' ? (taskType === 'task1' ? 150 : 250) : 150;
@@ -94,7 +95,7 @@ function WritingView(props) {
   }
 
   function renderConfig() {
-    return h(Card, null,
+    return h(Card, { title: L('题目与设置', 'Prompt & settings') },
       h('div', { className: 'ec-out-config' },
         h('div', { className: 'ec-out-config-row' },
           h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('评分标准', 'Standard')),
@@ -116,7 +117,7 @@ function WritingView(props) {
             : null,
         ),
         h(OutputBankSelect, { bank, exam: mode, value: bankId, onChange: applyPrompt }),
-        h('div', { className: 'ec-grid ec-grid-2', style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 } },
+        h('div', { className: 'ec-grid ec-grid-2' },
           h(Field, { label: L('英文题干', 'Question (English)') },
             h(Input, { value: prompt, onChange: setPrompt, placeholder: L('从上方真题题库选择，或粘贴任意真题题干', 'Pick a verified prompt above or paste your own') }),
           ),
@@ -171,19 +172,45 @@ function WritingView(props) {
     );
   }
 
-  function renderFeedback() {
-    if (!attempt) {
-      return h(Card, { title: L('评分结果', 'Score sheet') },
-        h(Empty, {
-          icon: 'pen',
-          title: L('交卷后显示评分', 'Your score appears here'),
-          desc: mode === 'ielts'
-            ? L('四维分数、离 6.5/7.0 的差距、逐句病句与 6.5→7.0 升格。', 'Four criteria, the 6.5/7.0 gap, sentence fixes and band-7 upgrades.')
-            : L('三维分数、逐句病句与升格表达。', 'Three dimensions, sentence fixes and upgrades.'),
-        }),
-      );
-    }
-    return h(OutputFeedback, { attempt });
+  function backToEditor() {
+    setAttempt(null);
+  }
+
+  /** 对照复盘左栏：本次题目 + 我的原文（sticky，长文可滚动）。 */
+  function renderReviewSource() {
+    const source = attempt || {};
+    const text = String(source.text || '');
+    const words = Number(source.wordCount) || OutWordCount(text);
+    const taskLabel = source.taskType === 'task1' ? 'Task 1' : source.taskType === 'task2' ? 'Task 2' : L('作文', 'Essay');
+    return h('div', { className: 'ec-out-col ec-out-col-source' },
+      h(Card, { title: L('本次题目', 'Prompt'), right: OutModeBadge(source) },
+        source.prompt
+          ? h('div', { className: 'ec-out-prompt' }, source.prompt)
+          : h('div', { className: 'ec-small ec-muted' }, L('本次没有记录题目', 'No prompt was recorded')),
+        source.promptCn ? h('div', { className: 'ec-out-prompt ec-out-prompt-cn' }, source.promptCn) : null,
+        h('div', { className: 'ec-out-meta' },
+          h(Pill, { tone: 'brand' }, taskLabel),
+          source.minutes ? h('span', { className: 'ec-tiny ec-faint' }, source.minutes + ' ' + L('分钟', 'min')) : null,
+        ),
+      ),
+      h(Card, {
+        title: L('我的原文', 'Your answer'),
+        subtitle: words + ' ' + L('词', 'words'),
+        right: h(Btn, { size: 'sm', variant: 'outline', icon: 'pen', onClick: backToEditor }, L('返回作答', 'Edit again')),
+      },
+      h('div', { className: 'ec-out-attempt-text' }, text || L('（无原文记录）', '(no text recorded)'))),
+    );
+  }
+
+  function renderReview() {
+    return h('div', {
+      className: 'ec-out-workbench ec-out-review',
+      id: 'ec-out-review-writing',
+      ref: outFocus.reviewRef,
+    },
+    renderReviewSource(),
+    h('div', { className: 'ec-out-col ec-out-col-main' }, h(OutputFeedback, { attempt })),
+    );
   }
 
   return h('div', { className: 'ec-out' },
@@ -192,9 +219,12 @@ function WritingView(props) {
       h('div', { className: 'ec-out-title' }, L('写作批改台', 'Writing grader')),
       h('div', { className: 'ec-out-sub' }, L('六级作文按 15 分制，雅思按 TR/CC/LR/GRA 四维 0–9 分；只收录可核验的真题题干，也可粘贴自备题目。', 'CET-6 on a 15-point scale, IELTS on TR/CC/LR/GRA bands 0–9; verified past prompts or your own.')),
     ),
-    renderConfig(),
-    renderEditor(),
-    renderFeedback(),
+    attempt
+      ? renderReview()
+      : h('div', { className: 'ec-out-workbench', ref: outFocus.workbenchRef },
+        h('div', { className: 'ec-out-col ec-out-col-source' }, renderConfig()),
+        h('div', { className: 'ec-out-col ec-out-col-main' }, renderEditor()),
+      ),
     h(OutputHistoryPanel, {
       kind: 'writing',
       reloadKey: historyKey,

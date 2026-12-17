@@ -15,7 +15,7 @@ CSS_CHUNKS.push(`
 }
 .ec-settings-row:first-child { padding-top: 0; }
 .ec-settings-row + .ec-settings-row {
-  border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-top: 1px dashed var(--ec-border);
 }
 .ec-settings-toggle { flex: 1 1 auto; min-width: 0; }
 .ec-settings-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -25,10 +25,10 @@ CSS_CHUNKS.push(`
   display: block;
   margin-top: 6px;
   padding: 8px 10px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  border: 1px solid var(--ec-border);
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
   font-size: 12px;
   line-height: 1.6;
   word-break: break-all;
@@ -36,16 +36,16 @@ CSS_CHUNKS.push(`
 .ec-settings-save-hint {
   margin-top: 10px;
   font-size: 12px;
-  color: var(--dsw-alias-state-warn-primary, #b26a00);
+  color: var(--ec-warn);
 }
 .ec-settings-about-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ec-settings-danger-box {
   margin-top: 10px;
   padding: 10px 12px;
-  border: 1px dashed color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 45%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--ec-bad) 45%, transparent);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 6%, transparent);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: color-mix(in srgb, var(--ec-bad) 6%, transparent);
+  color: var(--ec-text-2);
   font-size: 12.5px;
   line-height: 1.7;
 }
@@ -53,8 +53,8 @@ CSS_CHUNKS.push(`
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
   font-size: 12.5px;
   line-height: 1.8;
 }
@@ -65,24 +65,24 @@ CSS_CHUNKS.push(`
   gap: 8px;
   margin-top: 12px;
   padding: 9px 12px;
-  border: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border: 1px dashed var(--ec-border);
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1, #fafbfc);
-  color: var(--dsw-alias-label-primary, #1f2329);
+  background: var(--ec-surface);
+  color: var(--ec-text);
   font-size: 13px;
   line-height: 1.6;
   font-variant-numeric: tabular-nums;
 }
 .ec-settings-track-label {
   font-size: 12px;
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  color: var(--ec-text-2);
 }
 .ec-settings-track-item { font-weight: 560; }
 .ec-settings-track-item[data-empty="true"] {
   font-weight: 500;
-  color: var(--dsw-alias-label-tertiary, #9aa0a6);
+  color: var(--ec-text-3);
 }
-.ec-settings-track-sep { color: var(--dsw-alias-label-tertiary, #9aa0a6); }
+.ec-settings-track-sep { color: var(--ec-text-3); }
 `);
 
 // ---------------------------------------------------------------------------
@@ -649,7 +649,7 @@ function SettingsView(props) {
   // ---- 渲染小工具 ----
   function renderSaveBadge(dirty) {
     return dirty
-      ? h('span', { className: 'ec-tiny', style: { color: 'var(--dsw-alias-state-warn-primary, #b26a00)' } },
+      ? h('span', { className: 'ec-tiny', style: { color: 'var(--ec-warn)' } },
         L('未保存', 'Unsaved'))
       : h('span', { className: 'ec-tiny ec-faint' }, L('已同步', 'Saved'));
   }
@@ -664,6 +664,36 @@ function SettingsView(props) {
         checked: Boolean(draftSettings[key]),
         onChange: (value) => updateSettings({ [key]: value === true }),
       }),
+    );
+  }
+
+  function renderAppearanceCard() {
+    const themeOptions = [
+      { value: 'system', label: L('跟随系统', 'System') },
+      { value: 'light', label: L('浅色', 'Light') },
+      { value: 'dark', label: L('深色', 'Dark') },
+    ];
+    const current = ['system', 'light', 'dark'].indexOf(props.appearance) >= 0 ? props.appearance : 'system';
+    const resolved = props.effectiveAppearance === 'dark' ? L('深色', 'Dark') : L('浅色', 'Light');
+    return h(Card, {
+      title: L('外观主题', 'Appearance'),
+      subtitle: L('默认跟随系统；也可固定浅色或深色。与顶栏切换同步，点击立即生效并保存在本机。',
+        'Follow the system by default, or pin light/dark. Synced with the header toggle and saved locally.'),
+    },
+      h(Field, {
+        label: L('主题', 'Theme'),
+        hint: current === 'system'
+          ? L(`跟随系统：当前解析为${resolved}`, `System: currently ${resolved}`)
+          : L('已固定，不随系统变化', 'Pinned — ignores system changes'),
+      },
+        h(Segmented, {
+          options: themeOptions,
+          value: current,
+          onChange: function onTheme(next) {
+            if (typeof props.onAppearanceChange === 'function') props.onAppearanceChange(next);
+          },
+        }),
+      ),
     );
   }
 
@@ -1130,6 +1160,7 @@ function SettingsView(props) {
         ? h(Pill, { tone: 'warn' }, `${L('距考试', 'Days to exam')} ${examDaysLeft} ${L('天', 'day(s)')}`)
         : null,
     }),
+    renderAppearanceCard(),
     renderLearningCard(),
     renderProfileCard(),
     renderGuideCard(),

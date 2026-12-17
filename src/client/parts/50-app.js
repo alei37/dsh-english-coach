@@ -47,11 +47,60 @@ function renderView(tabId, viewProps) {
 CSS_CHUNKS.push(`
 .ec-tab-badge {
   min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
-  background: var(--ec-brand); color: #fff;
+  background: var(--ec-tab-badge-bg); color: var(--ec-tab-badge-text);
   font-size: 10.5px; font-weight: 700; line-height: 1;
   display: inline-flex; align-items: center; justify-content: center;
 }
-.ec-tab[data-active="true"] .ec-tab-badge { background: color-mix(in srgb, var(--ec-brand) 82%, #000); }
+
+/* ---------- appearance switcher + settings gear ---------- */
+.ec-appearance {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+  border-radius: 999px; border: 1px solid var(--ec-border);
+  background: var(--ec-surface-2);
+}
+.ec-appearance-btn {
+  width: 28px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 999px; background: transparent; color: var(--ec-text-3);
+  cursor: pointer; padding: 0; transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.ec-appearance-btn:hover { color: var(--ec-text); background: color-mix(in srgb, var(--ec-surface) 65%, transparent); }
+.ec-appearance-btn[data-active="true"] {
+  background: var(--ec-surface); color: var(--ec-brand);
+  box-shadow: var(--ec-shadow-xs), inset 0 0 0 1px color-mix(in srgb, var(--ec-brand) 20%, transparent);
+}
+.ec-appearance-btn:focus-visible { outline: none; box-shadow: var(--ec-ring); }
+.ec-header-gear[data-active="true"], .ec-header-gear.ec-btn-outline { color: var(--ec-brand); }
+
+/* ---------- grouped tab bar: overflow fades + separators ---------- */
+.ec-tabbar-wrap { position: relative; flex: 0 0 auto; }
+.ec-tabbar-wrap::before, .ec-tabbar-wrap::after {
+  content: ""; position: absolute; top: 0; bottom: 1px; width: 38px; z-index: 7;
+  pointer-events: none; opacity: 0; transition: opacity .18s ease;
+}
+.ec-tabbar-wrap::before { left: 0; background: linear-gradient(90deg, var(--ec-bg), transparent); }
+.ec-tabbar-wrap::after { right: 0; background: linear-gradient(270deg, var(--ec-bg), transparent); }
+.ec-tabbar-wrap[data-fade="left"]::before,
+.ec-tabbar-wrap[data-fade="both"]::before,
+.ec-tabbar-wrap[data-fade="right"]::after,
+.ec-tabbar-wrap[data-fade="both"]::after { opacity: 1; }
+.ec-tab-sep {
+  flex: 0 0 auto; width: 1px; height: 18px; margin: 0 6px;
+  background: color-mix(in srgb, var(--ec-border-strong) 78%, transparent);
+  align-self: center;
+}
+@media (max-width: 980px) {
+  .ec-header-cta { display: none; }
+  .ec-appearance-btn { width: 24px; }
+}
+@media (max-width: 760px) {
+  .ec-header-aux { display: none; }
+  .ec-tab-sep { margin: 0 3px; }
+}
+@media (max-width: 520px) {
+  .ec-appearance-btn { width: 21px; }
+  .ec-header-main .ec-title { font-size: 16px; }
+}
+.ec-header-main .ec-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ec-tab-dot {
   width: 6px; height: 6px; border-radius: 50%;
   background: var(--ec-warn); flex: 0 0 auto;
@@ -114,8 +163,13 @@ const APPEARANCE_ORDER = ['system', 'light', 'dark'];
 
 function isHostDark() {
   try {
-    if (typeof document !== 'undefined' && document.body && typeof document.body.hasAttribute === 'function') {
-      if (document.body.hasAttribute('data-ds-dark-theme')) return true;
+    if (typeof document !== 'undefined') {
+      const roots = [document.documentElement, document.body].filter(Boolean);
+      for (const node of roots) {
+        if (typeof node.hasAttribute === 'function' && node.hasAttribute('data-ds-dark-theme')) return true;
+        if (typeof node.getAttribute === 'function' && String(node.getAttribute('data-theme') || '').toLowerCase() === 'dark') return true;
+        if (node.classList && typeof node.classList.contains === 'function' && node.classList.contains('dark')) return true;
+      }
     }
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       return window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -143,7 +197,7 @@ function App(props) {
 
   const [tab, setTab] = React.useState(() => {
     const saved = readLocal('tab', '');
-    return TABS.some((item) => item.id === saved) ? saved : 'dashboard';
+    return TABS.some((item) => item.id === saved) || saved === 'settings' ? saved : 'dashboard';
   });
   const [bootKey, setBootKey] = React.useState(0);
   const [bootNonce, setBootNonce] = React.useState(0);
@@ -168,8 +222,10 @@ function App(props) {
   }, []);
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [appearancePref, setAppearancePref] = React.useState(() => {
-    const stored = readLocal('appearance', 'light');
-    return APPEARANCE_ORDER.indexOf(stored) >= 0 ? stored : 'light';
+    // 默认跟随系统；旧版本只在用户手动切换时写 localStorage，
+    // 因此已有的 light/dark 选择会被保留。
+    const stored = readLocal('appearance', 'system');
+    return APPEARANCE_ORDER.indexOf(stored) >= 0 ? stored : 'system';
   });
   const [hostDark, setHostDark] = React.useState(isHostDark);
   React.useEffect(() => {
@@ -177,26 +233,31 @@ function App(props) {
     const media = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     const sync = () => setHostDark(isHostDark());
     if (media && typeof media.addEventListener === 'function') media.addEventListener('change', sync);
+    else if (media && typeof media.addListener === 'function') media.addListener(sync);
     let observer = null;
-    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body) {
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
       observer = new MutationObserver(sync);
-      observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] });
+      const targets = [document.documentElement, document.body].filter(Boolean);
+      for (const target of targets) {
+        observer.observe(target, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'data-theme', 'class'] });
+      }
     }
+    sync();
     return () => {
       if (media && typeof media.removeEventListener === 'function') media.removeEventListener('change', sync);
+      else if (media && typeof media.removeListener === 'function') media.removeListener(sync);
       if (observer) observer.disconnect();
     };
   }, []);
   const effectiveAppearance = appearancePref === 'system' ? (hostDark ? 'dark' : 'light') : appearancePref;
-  const cycleAppearance = React.useCallback(() => {
-    const index = APPEARANCE_ORDER.indexOf(appearancePref);
-    const next = APPEARANCE_ORDER[(index + 1) % APPEARANCE_ORDER.length];
+  const changeAppearance = React.useCallback((next) => {
+    if (APPEARANCE_ORDER.indexOf(next) < 0) return;
     setAppearancePref(next);
     writeLocal('appearance', next);
-    toast(next === 'system' ? L('面板外观：跟随宿主', 'Panel appearance: follow shell')
+    toast(next === 'system' ? L('面板外观：跟随系统', 'Panel appearance: follow system')
       : next === 'light' ? L('面板外观：浅色', 'Panel appearance: light')
         : L('面板外观：深色', 'Panel appearance: dark'), 'info');
-  }, [appearancePref, toast, locale]);
+  }, [toast, locale]);
 
   const bootstrap = request.data;
   const loading = request.loading && !bootstrap;
@@ -229,6 +290,50 @@ function App(props) {
     const node = tabRefs.current[nextTab];
     if (node && typeof node.focus === 'function') node.focus();
   }, [tab]);
+
+  // --- tab bar overflow: gradient hints + horizontal wheel scrolling ------
+  const tabbarRef = React.useRef(null);
+  const [tabFade, setTabFade] = React.useState({ left: false, right: false });
+  const updateTabbarOverflow = React.useCallback(() => {
+    const node = tabbarRef.current;
+    if (!node) return;
+    const max = node.scrollWidth - node.clientWidth;
+    const left = node.scrollLeft > 4;
+    const right = max > 4 && node.scrollLeft < max - 4;
+    setTabFade((previous) => (previous.left === left && previous.right === right ? previous : { left, right }));
+  }, []);
+  React.useEffect(() => {
+    const node = tabbarRef.current;
+    if (!node || typeof window === 'undefined') return undefined;
+    updateTabbarOverflow();
+    const onScroll = () => updateTabbarOverflow();
+    const onWheel = (event) => {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      if (node.scrollWidth - node.clientWidth <= 0) return;
+      node.scrollLeft += event.deltaY;
+      event.preventDefault();
+    };
+    node.addEventListener('scroll', onScroll, { passive: true });
+    node.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      node.removeEventListener('scroll', onScroll);
+      node.removeEventListener('wheel', onWheel);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [updateTabbarOverflow]);
+  React.useEffect(() => {
+    updateTabbarOverflow();
+    const node = tabbarRef.current;
+    if (node) {
+      const active = node.querySelector('[data-active="true"]');
+      if (active && typeof active.scrollIntoView === 'function') active.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
+    const raf = typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
+      ? window.requestAnimationFrame(updateTabbarOverflow)
+      : null;
+    return () => { if (raf && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(raf); };
+  }, [tab, bootstrap, updateTabbarOverflow]);
 
   // Roving-tabindex keyboard navigation for the tab bar (Arrow/Home/End).
   const onTabBarKeyDown = React.useCallback((event) => {
@@ -279,7 +384,10 @@ function App(props) {
     toast,
     L,
     locale,
-  }), [bootstrap, refreshBootstrap, goto, locale, localeRevision]);
+    appearance: appearancePref,
+    effectiveAppearance,
+    onAppearanceChange: changeAppearance,
+  }), [bootstrap, refreshBootstrap, goto, locale, localeRevision, appearancePref, effectiveAppearance, changeAppearance]);
 
   // 元素本身也要缓存：只缓存 viewProps 不够，App 每次重渲染都会 new 一个元素，
   // React 仍会整棵重渲染视图（视图没有包 React.memo）。缓存元素后，toast 弹出/消失、
@@ -293,6 +401,45 @@ function App(props) {
   const examDate = (stats && stats.exam && stats.exam.date) || viewProps.examInfo.date;
   const showCountdown = Boolean(examDate) && daysLeft !== undefined && daysLeft !== null && Number.isFinite(Number(daysLeft));
   const targetScore = (stats && stats.exam && stats.exam.targetScore) || (viewProps.profile && viewProps.profile.targetScore) || 500;
+  // 顶栏按备考轨道切换文案：cet6 / ielts / both。
+  const profileTrack = ['cet6', 'ielts', 'both'].indexOf(viewProps.profile && viewProps.profile.examTrack) >= 0
+    ? viewProps.profile.examTrack
+    : 'cet6';
+  const ieltsBand = Number(viewProps.profile && viewProps.profile.ieltsTargetBand) || 6.5;
+  const ieltsInfo = (viewProps.examInfo && viewProps.examInfo.ielts) || {};
+  const ieltsExamDate = ieltsInfo.date || (viewProps.profile && viewProps.profile.ieltsExamDate) || '';
+  const ieltsDays = Number.isFinite(Number(ieltsInfo.daysLeft))
+    ? Number(ieltsInfo.daysLeft)
+    : (stats && stats.exam && stats.exam.ielts && Number.isFinite(Number(stats.exam.ielts.daysLeft))
+      ? Number(stats.exam.ielts.daysLeft)
+      : null);
+  const trackTitle = profileTrack === 'ielts'
+    ? L('雅思 6.5 备考 · 听说读写', 'IELTS 6.5 prep · listen · speak · read · write')
+    : profileTrack === 'both'
+      ? L('六级 + 雅思 6.5 双轨备考', 'CET-6 + IELTS 6.5 · dual track')
+      : L('六级备考 · 听说读写', 'CET-6 prep · listen · speak · read · write');
+  const trackTarget = profileTrack === 'ielts'
+    ? `Band ${ieltsBand}`
+    : profileTrack === 'both'
+      ? `${L('六级', 'CET-6')} ${targetScore} · Band ${ieltsBand}`
+      : `${L('目标', 'Target')} ${targetScore}`;
+  const trackDate = profileTrack === 'ielts'
+    ? ieltsExamDate
+    : profileTrack === 'both'
+      ? (examDate || ieltsExamDate)
+      : examDate;
+  const trackDateText = trackDate ? fmtDate(trackDate, true) : '';
+  // 最近一场（双轨时可能六级更近，也可能雅思更近）。
+  const examCandidates = [];
+  if ((profileTrack === 'cet6' || profileTrack === 'both') && showCountdown) {
+    examCandidates.push({ key: 'cet6', label: L('六级', 'CET-6'), days: Number(daysLeft), date: examDate });
+  }
+  if ((profileTrack === 'ielts' || profileTrack === 'both') && ieltsExamDate && ieltsDays !== null) {
+    examCandidates.push({ key: 'ielts', label: 'IELTS', days: ieltsDays, date: ieltsExamDate });
+  }
+  const nextExam = examCandidates
+    .filter((entry) => Number.isFinite(entry.days))
+    .sort((a, b) => a.days - b.days)[0] || null;
   // 徽标要读两次 localStorage（JSON.parse + 逐键扫描）。App 每次 toast / 切 tab /
   // bootstrap 刷新都会重渲染，所以只在这些输入变化时重算，避免每次渲染同步读盘。
   const tabBadges = React.useMemo(
@@ -312,41 +459,71 @@ function App(props) {
       h('div', { className: 'ec-header-main' },
         h('div', { className: 'ec-brand' }, h(PanelGlyph, { size: 30 })),
         h('div', { style: { minWidth: 0 } },
-          h('div', { className: 'ec-title' }, L('英语教练', 'English Coach')),
+          h('div', { className: 'ec-title' }, trackTitle),
           h('div', { className: 'ec-subtitle' },
-            L('六级备考 · 听说读写', 'CET-6 prep · listen · speak · read · write'),
-            bootstrap ? h('span', { className: 'ec-dot' }) : null,
-            bootstrap ? h('span', { className: 'ec-faint' },
-              `${L('目标', 'Target')} ${targetScore}`) : null,
-            bootstrap && examDate ? h('span', { className: 'ec-dot' }) : null,
-            bootstrap && examDate ? h('span', { className: 'ec-faint' }, fmtDate(examDate, true)) : null,
+            bootstrap ? h('span', { className: 'ec-faint' }, trackTarget) : null,
+            trackDateText ? h('span', { className: 'ec-dot' }) : null,
+            trackDateText ? h('span', { className: 'ec-faint' }, trackDateText) : null,
+            bootstrap && profileTrack !== 'cet6' && !ieltsExamDate
+              ? h('span', { className: 'ec-dot' })
+              : null,
+            bootstrap && profileTrack !== 'cet6' && !ieltsExamDate
+              ? h('span', { className: 'ec-faint' }, L('未设置雅思考试日期', 'IELTS date not set'))
+              : null,
           ),
         ),
       ),
       h('div', { className: 'ec-header-meta' },
-        showCountdown
-          ? h('div', { className: 'ec-countdown', title: examDate || undefined },
-            h('div', { className: 'ec-countdown-num' }, Number(daysLeft) >= 0 ? String(daysLeft) : '—'),
-            h('div', { className: 'ec-countdown-unit' }, L('天后六级', 'days to CET-6')),
+        nextExam
+          ? h('div', { className: 'ec-countdown', title: nextExam.date || undefined },
+            h('div', { className: 'ec-countdown-num' }, nextExam.days >= 0 ? String(nextExam.days) : '—'),
+            h('div', { className: 'ec-countdown-unit' },
+              nextExam.key === 'ielts'
+                ? L('天后雅思', 'days to IELTS')
+                : L('天后六级', 'days to CET-6')),
           )
           : null,
         stats && stats.streak ? h(StreakPill, { current: stats.streak.current }) : null,
         h(AIBadge, { ai: viewProps.ai }),
+        h('div', {
+          className: 'ec-appearance',
+          role: 'group',
+          'aria-label': L('外观主题', 'Appearance'),
+        },
+          APPEARANCE_ORDER.map((value) => {
+            const label = value === 'system'
+              ? L('跟随系统', 'Follow system')
+              : value === 'light'
+                ? L('浅色', 'Light')
+                : L('深色', 'Dark');
+            return h('button', {
+              key: value,
+              type: 'button',
+              className: 'ec-appearance-btn',
+              'data-active': appearancePref === value ? 'true' : 'false',
+              title: value === 'system' && effectiveAppearance !== appearancePref
+                ? `${label} · ${effectiveAppearance === 'dark' ? L('当前深色', 'dark now') : L('当前浅色', 'light now')}`
+                : label,
+              'aria-label': label,
+              'aria-pressed': appearancePref === value ? 'true' : 'false',
+              onClick: () => changeAppearance(value),
+            }, h(Icon, { name: AppearanceIconName(value), size: 15 }));
+          }),
+        ),
         h(Btn, {
-          variant: 'ghost',
+          variant: tab === 'settings' ? 'outline' : 'ghost',
           size: 'sm',
-          icon: AppearanceIconName(appearancePref),
-          title: appearancePref === 'system'
-            ? L('面板外观：跟随宿主（点击切换）', 'Panel appearance: follow shell (click to cycle)')
-            : appearancePref === 'light'
-              ? L('面板外观：浅色（点击切换）', 'Panel appearance: light (click to cycle)')
-              : L('面板外观：深色（点击切换）', 'Panel appearance: dark (click to cycle)'),
-          onClick: cycleAppearance,
+          icon: 'settings',
+          className: 'ec-header-gear',
+          title: L('设置', 'Settings'),
+          'aria-label': L('设置', 'Settings'),
+          onClick: () => goto('settings'),
         }),
         h(Btn, {
           variant: 'ghost',
           size: 'sm',
           icon: 'info',
+          className: 'ec-header-aux',
           title: L('快捷键与操作提示', 'Shortcuts & tips'),
           onClick: () => setHelpOpen(true),
         }),
@@ -362,6 +539,7 @@ function App(props) {
           variant: 'ghost',
           size: 'sm',
           icon: 'refresh',
+          className: 'ec-header-aux',
           title: L('刷新数据', 'Refresh data'),
           onClick: refreshBootstrap,
           disabled: request.loading,
@@ -369,10 +547,33 @@ function App(props) {
       ),
     ),
 
-    h('div', { className: 'ec-tabbar', role: 'tablist', onKeyDown: onTabBarKeyDown },
-      TABS.map((item) => h('button', {
+    h('div', {
+      className: 'ec-tabbar-wrap',
+      'data-fade': tabFade.left && tabFade.right ? 'both' : (tabFade.left ? 'left' : (tabFade.right ? 'right' : 'none')),
+    },
+    h('div', {
+      className: 'ec-tabbar',
+      role: 'tablist',
+      ref: tabbarRef,
+      onKeyDown: onTabBarKeyDown,
+    },
+    TABS.map(function renderTabItem(item, index) {
+      const nodes = [];
+      const group = TAB_GROUPS.filter((entry) => entry.tabs.indexOf(item.id) >= 0)[0];
+      const prev = index > 0 ? TABS[index - 1] : null;
+      const prevGroup = prev ? TAB_GROUPS.filter((entry) => entry.tabs.indexOf(prev.id) >= 0)[0] : null;
+      if (group && prevGroup && group.id !== prevGroup.id) {
+        nodes.push(h('span', {
+          key: 'sep-' + item.id,
+          className: 'ec-tab-sep',
+          role: 'presentation',
+          'aria-hidden': 'true',
+          title: L(group.zh, group.en),
+        }));
+      }
+      nodes.push(h('button', {
         key: item.id,
-        id: `ec-tab-${item.id}`,
+        id: 'ec-tab-' + item.id,
         type: 'button',
         role: 'tab',
         className: 'ec-tab',
@@ -383,17 +584,20 @@ function App(props) {
         ref: (node) => { tabRefs.current[item.id] = node; },
         onClick: () => goto(item.id),
       },
-        h(Icon, { name: TAB_ICONS[item.id] || 'grid', size: 15 }),
-        h('span', null, L(item.zh, item.en)),
-        (function renderTabBadge() {
-          const badge = tabBadges[item.id];
-          if (!badge) return null;
-          if (badge.count) {
-            return h('span', { className: 'ec-tab-badge' }, badge.count > 99 ? '99+' : String(badge.count));
-          }
-          return h('span', { className: 'ec-tab-dot', title: L('今天还没完成', 'Not done today') });
-        })(),
-      )),
+      h(Icon, { name: TAB_ICONS[item.id] || 'grid', size: 15 }),
+      h('span', null, L(item.zh, item.en)),
+      (function renderTabBadge() {
+        const badge = tabBadges[item.id];
+        if (!badge) return null;
+        if (badge.count) {
+          return h('span', { className: 'ec-tab-badge' }, badge.count > 99 ? '99+' : String(badge.count));
+        }
+        return h('span', { className: 'ec-tab-dot', title: L('今天还没完成', 'Not done today') });
+      })(),
+      ));
+      return nodes;
+    }),
+    ),
     ),
 
     h('div', {

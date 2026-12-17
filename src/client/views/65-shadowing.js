@@ -1007,7 +1007,7 @@ CSS_CHUNKS.push(`
 .ec-shadow { display: flex; flex-direction: column; gap: 16px; }
 .ec-shadow-head { background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ec-brand) 9%, transparent), transparent 60%), var(--ec-surface); }
 .ec-shadow-head-main { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
-.ec-shadow-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .04em; color: var(--dsw-alias-brand-primary, #3f5ae8); font-weight: 600; }
+.ec-shadow-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .04em; color: var(--ec-brand); font-weight: 600; }
 .ec-shadow-title { font-size: 20px; font-weight: 780; line-height: 1.35; color: var(--ec-text); }
 .ec-shadow-sub { font-size: 12.5px; color: var(--ec-text-2); }
 .ec-shadow-progress-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
@@ -1019,9 +1019,9 @@ CSS_CHUNKS.push(`
 .ec-shadow-current-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ec-shadow-en { font-size: 21px; line-height: 1.65; font-weight: 600; letter-spacing: .01em; color: var(--ec-text); margin: 6px 0 8px; }
 .ec-shadow-cues { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.ec-shadow-shared { margin-left: 6px; font-size: 11.5px; color: var(--dsw-alias-label-tertiary, #8a8f98); }
+.ec-shadow-shared { margin-left: 6px; font-size: 11.5px; color: var(--ec-text-3); }
   .ec-shadow-notes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .ec-shadow-note { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l1, #d8dae0); color: var(--dsw-alias-label-secondary, #5b6472); }
+  .ec-shadow-note { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--ec-border); color: var(--ec-text-2); }
   .ec-shadow-cue { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ec-warn) 12%, transparent); color: var(--ec-warn); border: 1px solid color-mix(in srgb, var(--ec-warn) 28%, transparent); }
 .ec-shadow-zh { font-size: 14px; line-height: 1.75; color: var(--ec-text-2); margin-bottom: 10px; }
 .ec-shadow-controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 10px; }

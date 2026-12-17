@@ -15,6 +15,7 @@ function TranslationView(props) {
   const [showReference, setShowReference] = React.useState(false);
   const timer = useTimer(30 * 60);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=translation'), []);
+  const outFocus = useOutReviewFocus(attempt);
 
   const words = OutWordCount(candidate);
   const sourceWords = String(sourceCn || '').replace(/\s+/g, '').length;
@@ -66,7 +67,7 @@ function TranslationView(props) {
   }
 
   function renderConfig() {
-    return h(Card, null,
+    return h(Card, { title: L('原文与参考译文', 'Source & reference') },
       h('div', { className: 'ec-out-config' },
         h('div', { className: 'ec-out-config-row' },
           h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('评分标准', 'Standard')),
@@ -125,17 +126,44 @@ function TranslationView(props) {
     );
   }
 
-  function renderFeedback() {
-    if (!attempt) {
-      return h(Card, { title: L('评分结果', 'Score sheet') },
-        h(Empty, {
-          icon: 'languages',
-          title: L('交卷后显示评分', 'Your score appears here'),
-          desc: L('15 分制总分、逐句修改、更好表达与参考译文对比。', 'A 15-point score, sentence fixes, better phrasings and reference comparison.'),
-        }),
-      );
-    }
-    return h(OutputFeedback, { attempt });
+  function backToEditor() {
+    setAttempt(null);
+  }
+
+  /** 对照复盘左栏：中文原文（+ 参考译文）与我的译文，sticky。 */
+  function renderReviewSource() {
+    const source = attempt || {};
+    const text = String(source.candidateEn || '');
+    const words = OutWordCount(text);
+    return h('div', { className: 'ec-out-col ec-out-col-source' },
+      h(Card, { title: L('中文原文', 'Chinese source'), right: OutModeBadge(source) },
+        source.sourceCn
+          ? h('div', { className: 'ec-out-prompt' }, source.sourceCn)
+          : h('div', { className: 'ec-small ec-muted' }, L('本次没有记录原文', 'No source was recorded')),
+        source.referenceEn
+          ? h('div', { className: 'ec-out-source-ref' },
+            h('div', { className: 'ec-tiny ec-faint' }, L('参考译文', 'Reference')),
+            h('div', { className: 'ec-out-prompt ec-out-prompt-cn' }, source.referenceEn))
+          : null,
+      ),
+      h(Card, {
+        title: L('我的译文', 'Your translation'),
+        subtitle: words + ' ' + L('词', 'words'),
+        right: h(Btn, { size: 'sm', variant: 'outline', icon: 'pen', onClick: backToEditor }, L('返回作答', 'Edit again')),
+      },
+      h('div', { className: 'ec-out-attempt-text' }, text || L('（无译文记录）', '(no text recorded)'))),
+    );
+  }
+
+  function renderReview() {
+    return h('div', {
+      className: 'ec-out-workbench ec-out-review',
+      id: 'ec-out-review-translation',
+      ref: outFocus.reviewRef,
+    },
+    renderReviewSource(),
+    h('div', { className: 'ec-out-col ec-out-col-main' }, h(OutputFeedback, { attempt })),
+    );
   }
 
   return h('div', { className: 'ec-out' },
@@ -144,9 +172,12 @@ function TranslationView(props) {
       h('div', { className: 'ec-out-title' }, L('汉译英批改台', 'Translation grader')),
       h('div', { className: 'ec-out-sub' }, L('六级汉译英 15 分制；按句给出更好译法与中文原因，避免只给一个分数。', 'CET-6 Chinese→English, 15-point scale, with sentence-level fixes and reasons.')),
     ),
-    renderConfig(),
-    renderEditor(),
-    renderFeedback(),
+    attempt
+      ? renderReview()
+      : h('div', { className: 'ec-out-workbench', ref: outFocus.workbenchRef },
+        h('div', { className: 'ec-out-col ec-out-col-source' }, renderConfig()),
+        h('div', { className: 'ec-out-col ec-out-col-main' }, renderEditor()),
+      ),
     h(OutputHistoryPanel, {
       kind: 'translation',
       reloadKey: historyKey,

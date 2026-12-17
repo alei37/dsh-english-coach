@@ -329,7 +329,7 @@ function buildMockProps(locale) {
     outputSummary: { writing: 2, translation: 1, speaking: 1, lastAt: '2026-11-16T11:00:00.000Z' },
     tabs: [
       'dashboard', 'stats', 'vocabulary', 'listening', 'reading',
-      'writing', 'translation', 'speaking', 'shadowing', 'settings',
+      'writing', 'translation', 'speaking', 'shadowing',
     ],
     exam: {
       date: '2026-12-19',
@@ -418,6 +418,9 @@ function buildMockProps(locale) {
     ai: bootstrap.ai,
     today: bootstrap.today,
     examInfo: bootstrap.exam,
+    appearance: 'system',
+    effectiveAppearance: 'light',
+    onAppearanceChange() {},
     reload() {},
     go() {},
     toast() {},
@@ -491,6 +494,7 @@ function main() {
       };
     })(),
   };
+  const localStore = Object.create(null);
   sandbox.window = {
     document: sandbox.document,
     navigator: sandbox.navigator,
@@ -498,6 +502,14 @@ function main() {
     addEventListener() {},
     removeEventListener() {},
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    localStorage: {
+      getItem(key) {
+        const name = String(key);
+        return Object.prototype.hasOwnProperty.call(localStore, name) ? localStore[name] : null;
+      },
+      setItem(key, value) { localStore[String(key)] = String(value); },
+      removeItem(key) { delete localStore[String(key)]; },
+    },
     setTimeout,
     clearTimeout,
     setInterval,
@@ -583,6 +595,24 @@ function main() {
   else {
     if (!css.includes('--dsw-alias-')) fail('injected CSS uses no --dsw-alias-* theme tokens');
     if (!/ec-[a-z0-9-]+/.test(css)) warn('injected CSS defines no ec-* classes');
+    const themeChecks = [
+      ['light palette', css.includes('.ec-root[data-appearance="light"]')],
+      ['dark palette', css.includes('.ec-root[data-appearance="dark"]')],
+      ['dark base #0c1017', css.includes('--ec-bg: #0c1017')],
+      ['dark card #141923', css.includes('--ec-surface: #141923')],
+      ['dark input #1b2230', css.includes('--ec-surface-2: #1b2230')],
+      ['dark overlay #202838', css.includes('--ec-surface-3: #202838')],
+      ['dark brand #7c93ff', css.includes('--ec-brand: #7c93ff')],
+      ['dark border 8%', css.includes('rgba(255, 255, 255, .08)')],
+      ['dark ok/warn/bad', css.includes('--ec-ok: #34d399') && css.includes('--ec-warn: #fbbf24') && css.includes('--ec-bad: #f87171')],
+      ['tab badge token', css.includes('--ec-tab-badge-bg') && css.includes('var(--ec-tab-badge-bg)')],
+      ['no badge blackening', !css.includes('var(--ec-brand) 82%, #000')],
+      ['no white-mixed brand gradient', !css.includes('color-mix(in srgb, var(--ec-brand) 82%, #fff)')],
+      ['audio color-scheme dark', css.includes('color-scheme: dark')],
+    ];
+    const failedTheme = themeChecks.filter((entry) => !entry[1]).map((entry) => entry[0]);
+    if (failedTheme.length) fail(`theme contract missing: ${failedTheme.join(' / ')}`);
+    else pass(`theme palettes: ${themeChecks.length} contract checks`);
     pass(`stylesheet: ${(css.length / 1024).toFixed(1)} KiB (${injectedCss.length} <style> tag)`);
   }
 
@@ -628,11 +658,70 @@ function main() {
     return report();
   }
   const props = buildMockProps(locale);
+  function collectClassNames(node, out) {
+    if (!node) return out;
+    if (Array.isArray(node)) {
+      for (const child of node) collectClassNames(child, out);
+      return out;
+    }
+    if (typeof node !== 'object') return out;
+    const className = node.props && node.props.className;
+    if (typeof className === 'string') {
+      for (const name of className.split(/\s+/)) if (name) out.push(name);
+    }
+    collectClassNames(node.children, out);
+    return out;
+  }
+  function findDataAttribute(node, attribute) {
+    if (!node) return null;
+    if (Array.isArray(node)) {
+      for (const child of node) {
+        const found = findDataAttribute(child, attribute);
+        if (found !== null) return found;
+      }
+      return null;
+    }
+    if (typeof node !== 'object') return null;
+    if (node.props && node.props[attribute] !== undefined) return node.props[attribute];
+    return findDataAttribute(node.children, attribute);
+  }
   if (typeof internals.app !== 'function') fail('App component not exposed by build');
   else {
     try {
-      render(React.createElement(internals.app, { locale }));
+      const tree = render(React.createElement(internals.app, { locale }));
       pass('App renders without throwing');
+      const classes = collectClassNames(tree, []);
+      const appearanceButtons = classes.filter((name) => name === 'ec-appearance-btn').length;
+      const tabButtons = classes.filter((name) => name === 'ec-tab').length;
+      const separators = classes.filter((name) => name === 'ec-tab-sep').length;
+      const rootAppearance = findDataAttribute(tree, 'data-appearance');
+      if (appearanceButtons !== 3) fail(`appearance switcher should expose 3 states, got ${appearanceButtons}`);
+      else pass('appearance switcher: 3 states');
+      if (tabButtons !== 9) fail(`main tab bar should have 9 tabs (settings moved to header), got ${tabButtons}`);
+      else pass('main tab bar: 9 tabs');
+      if (separators !== 2) fail(`tab groups should insert 2 separators, got ${separators}`);
+      else pass('tab groups: 2 separators');
+      if (rootAppearance !== 'light' && rootAppearance !== 'dark') fail(`root data-appearance should resolve to light/dark, got ${String(rootAppearance)}`);
+      else pass(`root appearance resolved: ${rootAppearance}`);
+      if (classes.indexOf('ec-header-gear') < 0) fail('settings gear button missing from header');
+      else pass('header settings gear present');
+
+      // Stored manual preference wins over the system default.
+      localStore['dsh-english-coach:appearance'] = JSON.stringify('dark');
+      const darkTree = render(React.createElement(internals.app, { locale }));
+      const darkRoot = findDataAttribute(darkTree, 'data-appearance');
+      if (darkRoot !== 'dark') fail(`stored dark preference did not resolve to dark (got ${String(darkRoot)})`);
+      else pass('stored appearance=dark resolves dark');
+      delete localStore['dsh-english-coach:appearance'];
+
+      // system mode follows prefers-color-scheme.
+      const originalMatchMedia = sandbox.window.matchMedia;
+      sandbox.window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+      const systemTree = render(React.createElement(internals.app, { locale }));
+      const systemRoot = findDataAttribute(systemTree, 'data-appearance');
+      sandbox.window.matchMedia = originalMatchMedia;
+      if (systemRoot !== 'dark') fail(`system mode did not follow prefers-color-scheme: dark (got ${String(systemRoot)})`);
+      else pass('system mode follows prefers-color-scheme');
     } catch (error) {
       fail(`App render failed: ${error && error.stack ? error.stack.split('\n').slice(0, 3).join(' | ') : error}`);
     }

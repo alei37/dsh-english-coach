@@ -21,7 +21,7 @@
  *   views/65-shadowing.js
  *   views/80-settings.js
  *
- * Built at 2026-12-17T14:29:49.473Z
+ * Built at 2026-12-17T14:50:12.004Z
  */
 
 window.__ModuleLoader__.load({
@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
     'use strict';
     const React = require('react');
     const h = React.createElement;
-    const BUILD_ID = "2026-12-17T14:29:49.473Z";
+    const BUILD_ID = "2026-12-17T14:50:12.004Z";
     try { window.__dshEnglishCoachBuild = BUILD_ID; } catch (error) {}
 
     // ===== parts/10-shared.js ================================================
@@ -111,7 +111,11 @@ const TABS = [
   { id: 'translation', zh: '翻译', en: 'Translation' },
   { id: 'speaking', zh: '口语', en: 'Speaking' },
   { id: 'shadowing', zh: '跟读', en: 'Shadowing' },
-  { id: 'settings', zh: '设置', en: 'Settings' },
+];
+const TAB_GROUPS = [
+  { id: 'overview', zh: '概览', en: 'Overview', tabs: ['dashboard', 'stats'] },
+  { id: 'skills', zh: '词汇 · 听力 · 阅读', en: 'Words · Listening · Reading', tabs: ['vocabulary', 'listening', 'reading'] },
+  { id: 'output', zh: '写作 · 翻译 · 口语 · 跟读', en: 'Writing · Translation · Speaking · Shadowing', tabs: ['writing', 'translation', 'speaking', 'shadowing'] },
 ];
 /** Stylesheet chunks contributed by every source file, inserted once on mount. */
 const CSS_CHUNKS = [];
@@ -228,22 +232,135 @@ CSS_CHUNKS.push(`
 .ec-root {
   --ec-radius: 12px;
   --ec-radius-sm: 8px;
+  --ec-radius-xs: 6px;
   --ec-gap: 14px;
-  --ec-brand: var(--dsw-alias-brand-primary, #5b6cff);
-  --ec-ok: var(--dsw-alias-state-success-primary, #22a06b);
-  --ec-warn: var(--dsw-alias-state-warn-primary, #d98a00);
-  --ec-bad: var(--dsw-alias-state-error-primary, #e5484d);
-  --ec-idle: var(--dsw-alias-state-idle-primary, #8a8f98);
+  --ec-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  /* ---- light palette (default; [data-appearance="light"] re-asserts) ---- */
+  --ec-bg: #f5f7fb;
+  --ec-surface: #ffffff;
+  --ec-surface-2: #eef2f8;
+  --ec-surface-3: #f7f9fd;
+  --ec-overlay: #ffffff;
+  --ec-input-bg: #ffffff;
+  --ec-border: #e3e8f1;
+  --ec-border-strong: #cfd7e4;
+  --ec-text: #182033;
+  --ec-text-2: #5a6475;
+  --ec-text-3: #6f7a8c;
+  --ec-brand: #3f5ae8;
+  --ec-brand-contrast: #ffffff;
+  --ec-brand-soft: rgba(63, 90, 232, .10);
+  --ec-brand-strong: color-mix(in srgb, var(--ec-brand) 78%, #101528);
+  --ec-ok: #0b7f55;
+  --ec-ok-contrast: #ffffff;
+  --ec-warn: #92600a;
+  --ec-warn-contrast: #ffffff;
+  --ec-bad: #d92d36;
+  --ec-bad-contrast: #ffffff;
+  --ec-idle: #8a90a0;
+  --ec-shadow-xs: 0 1px 2px rgba(16, 24, 40, .05);
+  --ec-shadow-sm: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 28px -20px rgba(16, 24, 40, .22);
+  --ec-shadow-md: 0 2px 6px rgba(16, 24, 40, .05), 0 20px 46px -24px rgba(16, 24, 40, .30);
+  --ec-shadow-lg: 0 2px 8px rgba(16, 24, 40, .06), 0 36px 84px -34px rgba(16, 24, 40, .38);
+  --ec-ring: 0 0 0 3px color-mix(in srgb, var(--ec-brand) 24%, transparent);
+  --ec-brand-grad: linear-gradient(140deg, #6b80ff 0%, var(--ec-brand) 52%, #4a3cff 100%);
+  --ec-logo-grad: linear-gradient(140deg, #7b8cff 0%, var(--ec-brand) 52%, #6a4dff 100%);
+  --ec-progress-grad: linear-gradient(90deg, color-mix(in srgb, var(--ec-brand) 55%, #ffffff), var(--ec-brand));
+  --ec-inset-highlight: rgba(255, 255, 255, .28);
+  --ec-scrollbar: rgba(24, 32, 51, .26);
+  --ec-mask: rgba(9, 13, 20, .42);
+  --ec-hl-bg: rgba(250, 204, 21, .32);
+  --ec-hl-border: rgba(217, 119, 6, .45);
+  --ec-tab-badge-bg: var(--ec-brand);
+  --ec-tab-badge-text: var(--ec-brand-contrast);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   min-height: 100%;
   height: 100%;
-  color: var(--dsw-alias-label-primary, #1f2329);
-  background: var(--dsw-alias-bg-base, #ffffff);
+  color: var(--ec-text);
+  background: var(--ec-bg);
   font-size: 14px;
   line-height: 1.55;
 }
+.ec-root[data-appearance="light"] {
+  color-scheme: light;
+  --dsw-alias-bg-base: #f5f7fb;
+  --dsw-alias-bg-layer-1: #ffffff;
+  --dsw-alias-bg-layer-2: #eef2f8;
+  --dsw-alias-bg-overlay: #ffffff;
+  --dsw-alias-border-l1: #e3e8f1;
+  --dsw-alias-border-l2: #cfd7e4;
+  --dsw-alias-brand-primary: #3f5ae8;
+  --dsw-alias-label-primary: #182033;
+  --dsw-alias-label-secondary: #5a6475;
+  --dsw-alias-label-tertiary: #6f7a8c;
+  --dsw-alias-state-success-primary: #0b7f55;
+  --dsw-alias-state-warn-primary: #92600a;
+  --dsw-alias-state-error-primary: #d92d36;
+  --dsw-alias-state-idle-primary: #8a90a0;
+  --dsw-specific-sidebar-fill: #f0f3fa;
+}
+.ec-root[data-appearance="dark"] {
+  color-scheme: dark;
+  --ec-bg: #0c1017;
+  --ec-surface: #141923;
+  --ec-surface-2: #1b2230;
+  --ec-surface-3: #202838;
+  --ec-overlay: #202838;
+  --ec-input-bg: #1b2230;
+  --ec-border: rgba(255, 255, 255, .08);
+  --ec-border-strong: rgba(255, 255, 255, .16);
+  --ec-text: #e8ecf5;
+  --ec-text-2: #a7b1c4;
+  --ec-text-3: #8b95a8;
+  --ec-brand: #7c93ff;
+  --ec-brand-contrast: #0b1020;
+  --ec-brand-soft: rgba(124, 147, 255, .14);
+  --ec-brand-strong: color-mix(in srgb, var(--ec-brand) 84%, #ffffff);
+  --ec-ok: #34d399;
+  --ec-ok-contrast: #0b1020;
+  --ec-warn: #fbbf24;
+  --ec-warn-contrast: #0b1020;
+  --ec-bad: #f87171;
+  --ec-bad-contrast: #0b1020;
+  --ec-idle: #7c8598;
+  --ec-shadow-xs: 0 1px 2px rgba(0, 0, 0, .45);
+  --ec-shadow-sm: 0 1px 3px rgba(0, 0, 0, .45), 0 12px 30px -18px rgba(0, 0, 0, .55);
+  --ec-shadow-md: 0 2px 8px rgba(0, 0, 0, .45), 0 22px 50px -22px rgba(0, 0, 0, .60);
+  --ec-shadow-lg: 0 4px 14px rgba(0, 0, 0, .45), 0 40px 90px -30px rgba(0, 0, 0, .65);
+  --ec-ring: 0 0 0 3px color-mix(in srgb, var(--ec-brand) 30%, transparent);
+  --ec-brand-grad: linear-gradient(140deg, #8ea2ff 0%, var(--ec-brand) 55%, #5a6ee0 100%);
+  --ec-logo-grad: linear-gradient(140deg, #8ea2ff 0%, #667aea 55%, #4d5fc8 100%);
+  --ec-progress-grad: linear-gradient(90deg, #9aacff, var(--ec-brand));
+  --ec-inset-highlight: rgba(255, 255, 255, .10);
+  --ec-scrollbar: rgba(255, 255, 255, .22);
+  --ec-mask: rgba(0, 0, 0, .55);
+  --ec-hl-bg: rgba(251, 191, 36, .20);
+  --ec-hl-border: rgba(251, 191, 36, .45);
+  --dsw-alias-bg-base: #0c1017;
+  --dsw-alias-bg-layer-1: #141923;
+  --dsw-alias-bg-layer-2: #1b2230;
+  --dsw-alias-bg-overlay: #202838;
+  --dsw-alias-border-l1: rgba(255, 255, 255, .08);
+  --dsw-alias-border-l2: rgba(255, 255, 255, .16);
+  --dsw-alias-brand-primary: #7c93ff;
+  --dsw-alias-label-primary: #e8ecf5;
+  --dsw-alias-label-secondary: #a7b1c4;
+  --dsw-alias-label-tertiary: #8b95a8;
+  --dsw-alias-state-success-primary: #34d399;
+  --dsw-alias-state-warn-primary: #fbbf24;
+  --dsw-alias-state-error-primary: #f87171;
+  --dsw-alias-state-idle-primary: #7c8598;
+  --dsw-specific-sidebar-fill: #0f141c;
+}
+.ec-root[data-appearance="dark"] .ec-hero {
+  border-color: color-mix(in srgb, var(--ec-brand) 26%, transparent);
+}
+.ec-root audio, .ec-root video { color-scheme: inherit; }
+.ec-root[data-appearance="dark"] audio,
+.ec-root[data-appearance="dark"] video { color-scheme: dark; }
+.ec-root audio { border-radius: 10px; }
 .ec-root *, .ec-root *::before, .ec-root *::after { box-sizing: border-box; }
 .ec-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 18px 18px; }
 .ec-header {
@@ -252,7 +369,7 @@ CSS_CHUNKS.push(`
 }
 .ec-header-main { flex: 1 1 240px; min-width: 0; }
 .ec-title { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: .2px; }
-.ec-subtitle { margin: 2px 0 0; font-size: 12px; color: var(--dsw-alias-label-secondary, #5c6370); }
+.ec-subtitle { margin: 2px 0 0; font-size: 12px; color: var(--ec-text-2); }
 .ec-header-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ec-tabbar {
   display: flex; gap: 4px; overflow-x: auto; padding: 0 12px 8px;
@@ -261,18 +378,18 @@ CSS_CHUNKS.push(`
 .ec-tabbar::-webkit-scrollbar { display: none; }
 .ec-tab {
   flex: 0 0 auto; border: 0; cursor: pointer; background: transparent;
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  color: var(--ec-text-2);
   font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 999px;
   white-space: nowrap; transition: background .15s, color .15s;
 }
-.ec-tab:hover { background: var(--dsw-alias-bg-layer-2, #f2f4f7); color: var(--dsw-alias-label-primary, #1f2329); }
+.ec-tab:hover { background: var(--ec-surface-2); color: var(--ec-text); }
 .ec-tab[data-active="true"] {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 14%, transparent);
-  color: var(--dsw-alias-brand-primary, #5b6cff); font-weight: 600;
+  background: var(--ec-brand-soft);
+  color: var(--ec-brand); font-weight: 600;
 }
 .ec-card {
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  background: var(--ec-surface);
+  border: 1px solid var(--ec-border);
   border-radius: var(--ec-radius);
   padding: 14px 16px;
 }
@@ -285,16 +402,16 @@ CSS_CHUNKS.push(`
 .ec-row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .ec-h2 { margin: 0 0 4px; font-size: 15px; font-weight: 640; }
 .ec-h3 { margin: 0 0 4px; font-size: 13.5px; font-weight: 620; }
-.ec-muted { color: var(--dsw-alias-label-secondary, #5c6370); }
-.ec-faint { color: var(--dsw-alias-label-tertiary, #8a8f98); }
+.ec-muted { color: var(--ec-text-2); }
+.ec-faint { color: var(--ec-text-3); }
 .ec-tiny { font-size: 11.5px; }
 .ec-small { font-size: 12.5px; }
 .ec-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .ec-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: 1px solid transparent; border-radius: var(--ec-radius-sm);
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-primary, #1f2329);
+  background: var(--ec-surface-2);
+  color: var(--ec-text);
   font: inherit; font-size: 13px; font-weight: 530; padding: 6px 13px;
   cursor: pointer; transition: filter .15s, background .15s, border-color .15s;
   user-select: none; white-space: nowrap;
@@ -302,70 +419,70 @@ CSS_CHUNKS.push(`
 .ec-btn:hover { filter: brightness(.96); }
 .ec-btn:active { filter: brightness(.92); }
 .ec-btn[disabled] { opacity: .5; cursor: not-allowed; filter: none; }
-.ec-btn-primary { background: var(--dsw-alias-brand-primary, #5b6cff); color: #fff; }
+.ec-btn-primary { background: var(--ec-brand); color: var(--ec-brand-contrast); }
 .ec-btn-primary:hover { filter: brightness(1.05); }
-.ec-btn-outline { background: transparent; border-color: var(--dsw-alias-border-l2, #cfd4da); }
-.ec-btn-ghost { background: transparent; color: var(--dsw-alias-label-secondary, #5c6370); }
-.ec-btn-ghost:hover { background: var(--dsw-alias-bg-layer-2, #f2f4f7); }
-.ec-btn-danger { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 12%, transparent); color: var(--dsw-alias-state-error-primary, #e5484d); }
+.ec-btn-outline { background: transparent; border-color: var(--ec-border-strong); color: var(--ec-text); }
+.ec-btn-ghost { background: transparent; color: var(--ec-text-2); }
+.ec-btn-ghost:hover { background: var(--ec-surface-2); }
+.ec-btn-danger { background: color-mix(in srgb, var(--ec-bad) 12%, transparent); color: var(--ec-bad); }
 .ec-btn-sm { padding: 3px 9px; font-size: 12px; border-radius: 7px; }
 .ec-btn-block { width: 100%; }
 .ec-input, .ec-textarea, .ec-select {
   width: 100%; font: inherit; font-size: 13.5px; color: inherit;
-  background: var(--dsw-alias-bg-base, #fff);
-  border: 1px solid var(--dsw-alias-border-l2, #cfd4da);
+  background: var(--ec-input-bg);
+  border: 1px solid var(--ec-border-strong);
   border-radius: var(--ec-radius-sm); padding: 7px 10px; outline: none;
   transition: border-color .15s, box-shadow .15s;
 }
 .ec-input:focus, .ec-textarea:focus, .ec-select:focus {
-  border-color: var(--dsw-alias-brand-primary, #5b6cff);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 16%, transparent);
+  border-color: var(--ec-brand);
+  box-shadow: var(--ec-ring);
 }
 .ec-textarea { min-height: 120px; resize: vertical; line-height: 1.6; }
 .ec-pill {
   display: inline-flex; align-items: center; gap: 4px; border-radius: 999px;
   padding: 1px 9px; font-size: 11.5px; font-weight: 560; line-height: 1.7;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7); color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2); color: var(--ec-text-2);
   border: 1px solid transparent; white-space: nowrap;
 }
-.ec-pill-brand { background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 13%, transparent); color: var(--dsw-alias-brand-primary, #5b6cff); }
-.ec-pill-ok { background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #22a06b) 13%, transparent); color: var(--dsw-alias-state-success-primary, #22a06b); }
-.ec-pill-warn { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d98a00) 14%, transparent); color: var(--dsw-alias-state-warn-primary, #d98a00); }
-.ec-pill-bad { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 12%, transparent); color: var(--dsw-alias-state-error-primary, #e5484d); }
-.ec-progress { height: 6px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2, #f2f4f7); overflow: hidden; }
+.ec-pill-brand { background: var(--ec-brand-soft); color: var(--ec-brand); }
+.ec-pill-ok { background: color-mix(in srgb, var(--ec-ok) 13%, transparent); color: var(--ec-ok); }
+.ec-pill-warn { background: color-mix(in srgb, var(--ec-warn) 14%, transparent); color: var(--ec-warn); }
+.ec-pill-bad { background: color-mix(in srgb, var(--ec-bad) 12%, transparent); color: var(--ec-bad); }
+.ec-progress { height: 6px; border-radius: 999px; background: var(--ec-surface-2); overflow: hidden; }
 .ec-progress > span { display: block; height: 100%; border-radius: 999px; background: var(--ec-brand); transition: width .25s; }
-.ec-hr { border: 0; border-top: 1px solid var(--dsw-alias-border-l1, #e5e8ec); margin: 12px 0; }
+.ec-hr { border: 0; border-top: 1px solid var(--ec-border); margin: 12px 0; }
 .ec-option {
   display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: left;
   padding: 9px 12px; border-radius: var(--ec-radius-sm); cursor: pointer;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  background: var(--dsw-alias-bg-base, #fff); font: inherit; font-size: 13.5px; color: inherit;
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface); font: inherit; font-size: 13.5px; color: inherit;
   transition: border-color .12s, background .12s;
 }
-.ec-option:hover { border-color: var(--dsw-alias-border-l2, #cfd4da); }
-.ec-option[data-state="selected"] { border-color: var(--dsw-alias-brand-primary, #5b6cff); background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 7%, transparent); }
-.ec-option[data-state="correct"] { border-color: var(--dsw-alias-state-success-primary, #22a06b); background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #22a06b) 9%, transparent); }
-.ec-option[data-state="wrong"] { border-color: var(--dsw-alias-state-error-primary, #e5484d); background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 8%, transparent); }
+.ec-option:hover { border-color: var(--ec-border-strong); }
+.ec-option[data-state="selected"] { border-color: var(--ec-brand); background: var(--ec-brand-soft); }
+.ec-option[data-state="correct"] { border-color: var(--ec-ok); background: color-mix(in srgb, var(--ec-ok) 9%, transparent); }
+.ec-option[data-state="wrong"] { border-color: var(--ec-bad); background: color-mix(in srgb, var(--ec-bad) 8%, transparent); }
 .ec-option-key {
   flex: 0 0 20px; height: 20px; border-radius: 50%; display: inline-flex;
   align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7); color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2); color: var(--ec-text-2);
 }
 .ec-option[data-state="selected"] .ec-option-key,
-.ec-option[data-state="correct"] .ec-option-key { background: var(--ec-brand); color: #fff; }
-.ec-option[data-state="wrong"] .ec-option-key { background: var(--ec-bad); color: #fff; }
+.ec-option[data-state="correct"] .ec-option-key { background: var(--ec-brand); color: var(--ec-brand-contrast); }
+.ec-option[data-state="wrong"] .ec-option-key { background: var(--ec-bad); color: var(--ec-bad-contrast); }
 .ec-list { display: flex; flex-direction: column; gap: 8px; }
 .ec-list-item {
   display: flex; align-items: center; gap: 10px; padding: 9px 12px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec); border-radius: var(--ec-radius-sm);
-  background: var(--dsw-alias-bg-base, #fff); cursor: pointer; text-align: left;
+  border: 1px solid var(--ec-border); border-radius: var(--ec-radius-sm);
+  background: var(--ec-surface); cursor: pointer; text-align: left;
   font: inherit; color: inherit; width: 100%;
 }
-.ec-list-item:hover { border-color: var(--dsw-alias-border-l2, #cfd4da); }
-.ec-list-item[data-active="true"] { border-color: var(--dsw-alias-brand-primary, #5b6cff); background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 6%, transparent); }
+.ec-list-item:hover { border-color: var(--ec-border-strong); }
+.ec-list-item[data-active="true"] { border-color: var(--ec-brand); background: var(--ec-brand-soft); }
 .ec-scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.ec-empty { padding: 28px 16px; text-align: center; color: var(--dsw-alias-label-secondary, #5c6370); font-size: 13px; }
-.ec-empty-title { font-size: 14px; font-weight: 600; color: var(--dsw-alias-label-primary, #1f2329); margin-bottom: 4px; }
+.ec-empty { padding: 28px 16px; text-align: center; color: var(--ec-text-2); font-size: 13px; }
+.ec-empty-title { font-size: 14px; font-weight: 600; color: var(--ec-text); margin-bottom: 4px; }
 .ec-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 @media (min-width: 1020px) {
   .ec-split-2 { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); }
@@ -374,21 +491,21 @@ CSS_CHUNKS.push(`
 .ec-overlay {
   position: fixed; inset: 0; z-index: 60; display: flex; align-items: center;
   justify-content: center; padding: 20px;
-  background: color-mix(in srgb, #000 46%, transparent);
+  background: var(--ec-mask);
 }
 .ec-modal {
   width: min(760px, 100%); max-height: min(86vh, 900px); overflow: auto;
-  background: var(--dsw-alias-bg-overlay, #fff);
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  background: var(--ec-overlay);
+  border: 1px solid var(--ec-border);
   border-radius: 14px; padding: 18px 20px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .28);
+  box-shadow: var(--ec-shadow-lg);
 }
 .ec-toast-wrap { position: fixed; right: 18px; bottom: 18px; z-index: 80; display: flex; flex-direction: column; gap: 8px; }
 .ec-toast {
   min-width: 200px; max-width: 340px; padding: 9px 13px; border-radius: 10px;
-  background: var(--dsw-alias-bg-overlay, #1f2329); color: var(--dsw-alias-label-primary, #fff);
-  border: 1px solid var(--dsw-alias-border-l1, transparent);
-  box-shadow: 0 8px 26px rgba(0, 0, 0, .18); font-size: 13px;
+  background: var(--ec-overlay); color: var(--ec-text);
+  border: 1px solid var(--ec-border);
+  box-shadow: var(--ec-shadow-md); font-size: 13px;
   animation: ec-toast-in .18s ease-out;
 }
 .ec-toast[data-kind="success"] { border-left: 3px solid var(--ec-ok); }
@@ -399,44 +516,44 @@ CSS_CHUNKS.push(`
 .ec-tab:focus-visible { outline: 2px solid var(--ec-brand); outline-offset: 2px; }
 @keyframes ec-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .ec-lookup { position: fixed; right: 18px; bottom: 84px; z-index: 90; width: min(360px, calc(100vw - 36px));
-  background: var(--dsw-alias-bg-layer-2, #242424); border: 1px solid var(--dsw-alias-border-l1, #888);
-  border-radius: 12px; padding: 12px; box-shadow: 0 16px 48px rgba(0, 0, 0, .38); }
+  background: var(--ec-overlay); border: 1px solid var(--ec-border);
+  border-radius: 12px; padding: 12px; box-shadow: var(--ec-shadow-lg); }
 .ec-lookup-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .ec-lookup-word { font-family: var(--dsw-specific-mono-font-family, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 16px; font-weight: 600; color: var(--dsw-alias-label-primary, #eee); }
+  font-size: 16px; font-weight: 600; color: var(--ec-text); }
 .ec-lookup-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.ec-lookup-ai { border-top: 1px dashed var(--dsw-alias-border-l1, #666); margin-top: 10px; padding-top: 8px; }
+.ec-lookup-ai { border-top: 1px dashed var(--ec-border-strong); margin-top: 10px; padding-top: 8px; }
 .ec-article { cursor: text; }
 .ec-kbd {
   font-family: ui-monospace, Menlo, monospace; font-size: 11px; padding: 1px 5px;
-  border-radius: 4px; border: 1px solid var(--dsw-alias-border-l2, #cfd4da);
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
+  border-radius: 4px; border: 1px solid var(--ec-border-strong);
+  background: var(--ec-surface-2);
 }
 .ec-badge-ai {
   display: inline-flex; align-items: center; gap: 4px; font-size: 11px;
-  color: var(--dsw-alias-brand-primary, #5b6cff); font-weight: 600;
+  color: var(--ec-brand); font-weight: 600;
 }
-.ec-ring-label { font-size: 15px; font-weight: 700; fill: var(--dsw-alias-label-primary, #1f2329); }
-.ec-ring-sub { font-size: 9px; fill: var(--dsw-alias-label-secondary, #5c6370); }
-.ec-article { font-size: 14.5px; line-height: 1.85; color: var(--dsw-alias-label-primary, #1f2329); }
+.ec-ring-label { font-size: 15px; font-weight: 700; fill: var(--ec-text); }
+.ec-ring-sub { font-size: 9px; fill: var(--ec-text-2); }
+.ec-article { font-size: 14.5px; line-height: 1.85; color: var(--ec-text); }
 .ec-article p { margin: 0 0 .8em; }
-.ec-article .ec-para-mark { color: var(--dsw-alias-brand-primary, #5b6cff); font-weight: 700; margin-right: 6px; }
+.ec-article .ec-para-mark { color: var(--ec-brand); font-weight: 700; margin-right: 6px; }
 .ec-blank {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 86px; height: 22px; margin: 0 3px; padding: 0 6px;
-  border-bottom: 1.5px solid var(--dsw-alias-brand-primary, #5b6cff);
-  font-size: 12.5px; color: var(--dsw-alias-brand-primary, #5b6cff); vertical-align: baseline;
+  border-bottom: 1.5px solid var(--ec-brand);
+  font-size: 12.5px; color: var(--ec-brand); vertical-align: baseline;
 }
 .ec-script-line { display: flex; gap: 10px; padding: 4px 0; }
-.ec-speaker { flex: 0 0 26px; font-size: 11.5px; font-weight: 700; color: var(--dsw-alias-label-tertiary, #8a8f98); padding-top: 2px; }
+.ec-speaker { flex: 0 0 26px; font-size: 11.5px; font-weight: 700; color: var(--ec-text-3); padding-top: 2px; }
 .ec-script-text { flex: 1 1 auto; min-width: 0; }
-.ec-mark { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d98a00) 26%, transparent); border-radius: 3px; padding: 0 1px; }
-.ec-flame { color: var(--dsw-alias-state-warn-primary, #d98a00); }
+.ec-mark { background: var(--ec-hl-bg); box-shadow: inset 0 0 0 1px var(--ec-hl-border); border-radius: 3px; padding: 0 1px; }
+.ec-flame { color: var(--ec-warn); }
 .ec-stat-value { font-size: 22px; font-weight: 700; letter-spacing: -.3px; line-height: 1.15; }
-.ec-stat-label { font-size: 11.5px; color: var(--dsw-alias-label-secondary, #5c6370); }
-.ec-divider-label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dsw-alias-label-tertiary, #8a8f98); }
-.ec-divider-label::before, .ec-divider-label::after { content: ""; flex: 1 1 auto; border-top: 1px solid var(--dsw-alias-border-l1, #e5e8ec); }
-.ec-linkish { border: 0; background: none; padding: 0; font: inherit; color: var(--dsw-alias-brand-primary, #5b6cff); cursor: pointer; }
+.ec-stat-label { font-size: 11.5px; color: var(--ec-text-2); }
+.ec-divider-label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ec-text-3); }
+.ec-divider-label::before, .ec-divider-label::after { content: ""; flex: 1 1 auto; border-top: 1px solid var(--ec-border); }
+.ec-linkish { border: 0; background: none; padding: 0; font: inherit; color: var(--ec-brand); cursor: pointer; }
 .ec-linkish:hover { text-decoration: underline; }
 .ec-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 `);
@@ -1017,16 +1134,16 @@ CSS_CHUNKS.push(`
 @keyframes ec-spin { to { transform: rotate(360deg); } }
 .ec-spinner {
   width: 18px; height: 18px; border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--dsw-alias-border-l2, #cfd4da) 70%, transparent);
-  border-top-color: var(--dsw-alias-brand-primary, #5b6cff);
+  border: 2px solid color-mix(in srgb, var(--ec-border-strong) 70%, transparent);
+  border-top-color: var(--ec-brand);
   animation: ec-spin .8s linear infinite; flex: 0 0 auto;
 }
 .ec-skeleton {
   height: 14px; border-radius: 6px;
   background: linear-gradient(90deg,
-    color-mix(in srgb, var(--dsw-alias-border-l1, #e5e8ec) 45%, transparent),
-    color-mix(in srgb, var(--dsw-alias-border-l1, #e5e8ec) 90%, transparent),
-    color-mix(in srgb, var(--dsw-alias-border-l1, #e5e8ec) 45%, transparent));
+    color-mix(in srgb, var(--ec-border) 45%, transparent),
+    color-mix(in srgb, var(--ec-border) 90%, transparent),
+    color-mix(in srgb, var(--ec-border) 45%, transparent));
   background-size: 200% 100%;
   animation: ec-skeleton 1.1s ease-in-out infinite;
 }
@@ -1044,27 +1161,27 @@ CSS_CHUNKS.push(`
   position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 20px; border-radius: var(--ec-radius);
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface);
 }
 .ec-flip-back { transform: rotateY(180deg); }
 .ec-body::-webkit-scrollbar { width: 8px; height: 8px; }
 .ec-body::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--dsw-alias-border-l2, #cfd4da) 80%, transparent);
+  background: color-mix(in srgb, var(--ec-border-strong) 80%, transparent);
   border-radius: 999px;
 }
 .ec-body::-webkit-scrollbar-track { background: transparent; }
 .ec-heat { display: flex; gap: 3px; flex-wrap: wrap; }
-.ec-heat-cell { width: 13px; height: 13px; border-radius: 3px; background: var(--dsw-alias-bg-layer-2, #f2f4f7); }
+.ec-heat-cell { width: 13px; height: 13px; border-radius: 3px; background: var(--ec-surface-2); }
 .ec-timer { font-variant-numeric: tabular-nums; font-family: ui-monospace, Menlo, monospace; font-weight: 650; }
-.ec-timer[data-urgent="true"] { color: var(--dsw-alias-state-error-primary, #e5484d); }
+.ec-timer[data-urgent="true"] { color: var(--ec-bad); }
 .ec-lookup-sentence { max-width: 380px; max-height: 66vh; overflow: auto; }
 .ec-lookup-quote {
   margin-top: 6px; padding: 8px 10px; border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  font-size: 12.5px; line-height: 1.65; color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2);
+  font-size: 12.5px; line-height: 1.65; color: var(--ec-text-2);
 }
-.ec-lookup-point { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec); }
+.ec-lookup-point { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--ec-border-strong); }
 .ec-lookup-grammar { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 `);
 function Card(props) {
@@ -1148,7 +1265,7 @@ function Ring(props) {
   const done = circumference * (percent / 100);
   const tone = props.tone === 'ok' ? 'var(--ec-ok)' : props.tone === 'warn' ? 'var(--ec-warn)' : props.tone === 'bad' ? 'var(--ec-bad)' : 'var(--ec-brand)';
   return h('svg', { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: 'img', 'aria-label': `${Math.round(percent)}%` },
-    h('circle', { cx: size / 2, cy: size / 2, r: radius, fill: 'none', stroke: 'var(--dsw-alias-bg-layer-2, #f2f4f7)', strokeWidth: stroke }),
+    h('circle', { cx: size / 2, cy: size / 2, r: radius, fill: 'none', stroke: 'var(--ec-surface-2)', strokeWidth: stroke }),
     h('circle', {
       cx: size / 2,
       cy: size / 2,
@@ -1190,7 +1307,7 @@ function ScoreBar(props) {
 }
 function Empty(props) {
   return h('div', { className: 'ec-empty', style: props.style },
-    props.icon ? h(Icon, { name: props.icon, size: 26, style: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)' } }) : null,
+    props.icon ? h(Icon, { name: props.icon, size: 26, style: { color: 'var(--ec-text-3)' } }) : null,
     h('div', { className: 'ec-empty-title' }, props.title || L('暂无数据', 'Nothing here yet')),
     props.desc ? h('div', null, props.desc) : null,
     props.action ? h('div', { style: { marginTop: 10 } }, props.action) : null,
@@ -1227,7 +1344,7 @@ function ErrorNotice(props) {
   const message = props.error ? describeError(props.error) : (props.message || L('加载失败', 'Failed to load'));
   return h('div', {
     className: 'ec-card',
-    style: { borderColor: 'color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 38%, transparent)' },
+    style: { borderColor: 'color-mix(in srgb, var(--ec-bad) 38%, transparent)' },
   },
     h('div', { className: 'ec-row', style: { gap: 8 } },
       h(Icon, { name: 'alert', size: 16, style: { color: 'var(--ec-bad)' } }),
@@ -1241,7 +1358,7 @@ function ErrorNotice(props) {
 }
 function Segmented(props) {
   const options = props.options || [];
-  return h('div', { className: 'ec-segmented', style: st({ display: 'flex', alignItems: 'center', flexWrap: 'nowrap', gap: 4, padding: 3, borderRadius: 999, background: 'var(--dsw-alias-bg-layer-2, #f2f4f7)', width: 'fit-content', maxWidth: '100%', overflowX: 'auto' }, props.style) },
+  return h('div', { className: 'ec-segmented', style: st({ display: 'flex', alignItems: 'center', flexWrap: 'nowrap', gap: 4, padding: 3, borderRadius: 999, background: 'var(--ec-surface-2)', width: 'fit-content', maxWidth: '100%', overflowX: 'auto' }, props.style) },
     options.map((option) => {
       const value = typeof option === 'string' ? option : option.value;
       const label = typeof option === 'string' ? option : option.label;
@@ -1252,7 +1369,7 @@ function Segmented(props) {
         className: 'ec-tab',
         'data-active': active ? 'true' : 'false',
         'aria-pressed': active ? 'true' : 'false',
-        style: st({ padding: '4px 12px', background: active ? 'var(--dsw-alias-bg-base, #fff)' : 'transparent', boxShadow: active ? '0 1px 3px rgba(0,0,0,.12)' : 'none' }, props.size === 'sm' ? { fontSize: 12, padding: '2px 9px' } : null),
+        style: st({ padding: '4px 12px', background: active ? 'var(--ec-surface)' : 'transparent', boxShadow: active ? 'var(--ec-shadow-xs)' : 'none' }, props.size === 'sm' ? { fontSize: 12, padding: '2px 9px' } : null),
         onClick: () => props.onChange(value),
       }, label);
     }),
@@ -1303,11 +1420,11 @@ function Toggle(props) {
     onClick: () => { if (props.disabled) return; props.onChange(!on); },
     style: {
       width: 38, height: 22, borderRadius: 999, border: 0, cursor: props.disabled ? 'not-allowed' : 'pointer', opacity: props.disabled ? 0.55 : 1, padding: 2,
-      background: on ? 'var(--dsw-alias-brand-primary, #5b6cff)' : 'var(--dsw-alias-border-l2, #cfd4da)',
+      background: on ? 'var(--ec-brand)' : 'var(--ec-border-strong)',
       display: 'inline-flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start',
       transition: 'background .15s', flex: '0 0 auto',
     },
-  }, h('span', { style: { width: 18, height: 18, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,.25)' } }));
+  }, h('span', { style: { width: 18, height: 18, borderRadius: '50%', background: 'var(--ec-surface)', boxShadow: 'var(--ec-shadow-sm)' } }));
 }
 /**
  * Render a radio list for a multiple-choice question.
@@ -1967,26 +2084,10 @@ CSS_CHUNKS.push(`
   --ec-radius-sm: 10px;
   --ec-radius-xs: 8px;
   --ec-gap: 16px;
-  --ec-brand-strong: color-mix(in srgb, var(--ec-brand) 76%, #1c2140);
-  --ec-brand-soft: color-mix(in srgb, var(--ec-brand) 11%, transparent);
-  --ec-surface: var(--dsw-alias-bg-layer-1, #ffffff);
-  --ec-surface-2: var(--dsw-alias-bg-layer-2, #eef1f7);
-  --ec-surface-3: color-mix(in srgb, var(--ec-surface-2) 55%, var(--ec-surface));
-  --ec-border: var(--dsw-alias-border-l1, #e4e8f0);
-  --ec-border-strong: var(--dsw-alias-border-l2, #ccd4e1);
-  --ec-text: var(--dsw-alias-label-primary, #1a1f2b);
-  --ec-text-2: var(--dsw-alias-label-secondary, #5b6474);
-  --ec-text-3: var(--dsw-alias-label-tertiary, #8b93a3);
-  --ec-shadow-xs: 0 1px 2px rgba(16, 24, 40, .05);
-  --ec-shadow-sm: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 28px -20px rgba(16, 24, 40, .22);
-  --ec-shadow-md: 0 2px 6px rgba(16, 24, 40, .05), 0 20px 46px -24px rgba(16, 24, 40, .30);
-  --ec-shadow-lg: 0 2px 8px rgba(16, 24, 40, .06), 0 36px 84px -34px rgba(16, 24, 40, .38);
-  --ec-ring: 0 0 0 3px color-mix(in srgb, var(--ec-brand) 24%, transparent);
-  --ec-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   background:
     radial-gradient(1100px 420px at 6% -12%, color-mix(in srgb, var(--ec-brand) 10%, transparent), transparent 62%),
     radial-gradient(860px 380px at 102% -8%, color-mix(in srgb, var(--ec-ok) 7%, transparent), transparent 58%),
-    color-mix(in srgb, var(--dsw-alias-bg-base, #f5f7fb) 86%, var(--dsw-alias-bg-layer-2, #e9eef7));
+    var(--ec-bg);
   color: var(--ec-text);
   font-family: var(--ec-font);
   -webkit-font-smoothing: antialiased;
@@ -1995,7 +2096,7 @@ CSS_CHUNKS.push(`
 .ec-root ::selection { background: color-mix(in srgb, var(--ec-brand) 24%, transparent); }
 .ec-root ::-webkit-scrollbar { width: 9px; height: 9px; }
 .ec-root ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--ec-text-3) 42%, transparent);
+  background: var(--ec-scrollbar);
   border-radius: 999px; border: 2px solid transparent; background-clip: padding-box;
 }
 .ec-root ::-webkit-scrollbar-track { background: transparent; }
@@ -2008,16 +2109,16 @@ CSS_CHUNKS.push(`
   position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 14px; flex-wrap: nowrap;
   height: 78px; box-sizing: border-box; padding: 0 22px;
   border-bottom: 1px solid color-mix(in srgb, var(--ec-border) 55%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-bg-base, #f5f7fb) 74%, transparent);
+  background: color-mix(in srgb, var(--ec-bg) 74%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
 .ec-header-main { display: flex; align-items: center; gap: 13px; flex: 1 1 260px; min-width: 0; }
 .ec-brand {
   width: 44px; height: 44px; flex: 0 0 auto; border-radius: 14px;
-  display: grid; place-items: center; color: #fff;
-  background: linear-gradient(140deg, #7b8cff 0%, var(--ec-brand) 52%, #6a4dff 100%);
-  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--ec-brand) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, .35);
+  display: grid; place-items: center; color: var(--ec-brand-contrast);
+  background: var(--ec-logo-grad);
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--ec-brand) 75%, transparent), inset 0 1px 0 var(--ec-inset-highlight);
 }
 .ec-title { margin: 0; font-size: 20px; font-weight: 760; letter-spacing: -.4px; line-height: 1.2; }
 .ec-subtitle { margin: 3px 0 0; font-size: 12.5px; color: var(--ec-text-2); display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
@@ -2045,9 +2146,9 @@ CSS_CHUNKS.push(`
   position: relative; flex: 0 0 auto; z-index: 6;
   display: flex; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden;
   height: 58px; box-sizing: border-box; padding: 0 16px;
-  justify-content: center;
+  justify-content: safe center;
   border-bottom: 1px solid color-mix(in srgb, var(--ec-border) 50%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-bg-base, #f5f7fb) 80%, transparent);
+  background: color-mix(in srgb, var(--ec-bg) 80%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   scrollbar-width: none;
@@ -2113,13 +2214,13 @@ CSS_CHUNKS.push(`
 .ec-btn:hover { filter: none; background: color-mix(in srgb, var(--ec-surface-2) 78%, var(--ec-text-3) 8%); }
 .ec-btn:active { transform: translateY(.5px); filter: none; }
 .ec-btn-primary {
-  background: linear-gradient(140deg, color-mix(in srgb, var(--ec-brand) 82%, #fff) 0%, var(--ec-brand) 48%, color-mix(in srgb, var(--ec-brand) 80%, #3e2bff) 100%);
-  color: #fff; border-color: transparent;
-  box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--ec-brand) 65%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28);
+  background: var(--ec-brand-grad);
+  color: var(--ec-brand-contrast); border-color: transparent;
+  box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--ec-brand) 65%, transparent), inset 0 1px 0 var(--ec-inset-highlight);
 }
 .ec-btn-primary:hover {
   filter: brightness(1.04);
-  box-shadow: 0 14px 28px -14px color-mix(in srgb, var(--ec-brand) 72%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28);
+  box-shadow: 0 14px 28px -14px color-mix(in srgb, var(--ec-brand) 72%, transparent), inset 0 1px 0 var(--ec-inset-highlight);
   transform: translateY(-1px);
 }
 .ec-btn-outline { background: var(--ec-surface); border-color: var(--ec-border-strong); color: var(--ec-text); }
@@ -2151,7 +2252,7 @@ CSS_CHUNKS.push(`
 .ec-pill-warn { background: color-mix(in srgb, var(--ec-warn) 12%, transparent); color: var(--ec-warn); border-color: color-mix(in srgb, var(--ec-warn) 20%, transparent); }
 .ec-pill-bad { background: color-mix(in srgb, var(--ec-bad) 10%, transparent); color: var(--ec-bad); border-color: color-mix(in srgb, var(--ec-bad) 18%, transparent); }
 .ec-progress { height: 8px; background: var(--ec-surface-2); box-shadow: inset 0 1px 2px rgba(16, 24, 40, .05); }
-.ec-progress > span { background: linear-gradient(90deg, color-mix(in srgb, var(--ec-brand) 58%, #fff), var(--ec-brand)); }
+.ec-progress > span { background: var(--ec-progress-grad); }
 .ec-stat-value { font-size: 24px; font-weight: 780; letter-spacing: -.5px; }
 .ec-stat-label { font-size: 11.5px; font-weight: 540; color: var(--ec-text-2); }
 /* ---------- option rows & lists ---------- */
@@ -2175,10 +2276,10 @@ CSS_CHUNKS.push(`
 .ec-empty-title { font-size: 14.5px; font-weight: 660; color: var(--ec-text); }
 .ec-spinner { width: 20px; height: 20px; border-width: 2.5px; }
 /* ---------- overlays ---------- */
-.ec-overlay { background: color-mix(in srgb, #0b1020 44%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: ec-fade-in .16s ease-out; }
+.ec-overlay { background: var(--ec-mask); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: ec-fade-in .16s ease-out; }
 .ec-modal {
-  background: var(--ec-surface);
-  border: 1px solid color-mix(in srgb, var(--ec-border) 78%, transparent);
+  background: var(--ec-overlay);
+  border: 1px solid var(--ec-border);
   border-radius: 20px; padding: 22px 24px;
   box-shadow: var(--ec-shadow-lg);
   animation: ec-pop-in .22s cubic-bezier(.16, 1, .3, 1);
@@ -2188,7 +2289,7 @@ CSS_CHUNKS.push(`
 .ec-toast-wrap { right: 20px; bottom: 20px; gap: 10px; }
 .ec-toast {
   min-width: 220px; max-width: 360px; padding: 10px 14px; border-radius: 13px;
-  background: color-mix(in srgb, var(--ec-surface) 94%, transparent);
+  background: var(--ec-overlay);
   color: var(--ec-text);
   border: 1px solid var(--ec-border);
   box-shadow: var(--ec-shadow-md);
@@ -2199,7 +2300,7 @@ CSS_CHUNKS.push(`
 .ec-toast[data-kind="warn"] { border-left: 3px solid var(--ec-warn); }
 .ec-toast[data-kind="info"] { border-left: 3px solid var(--ec-brand); }
 .ec-lookup {
-  background: var(--ec-surface);
+  background: var(--ec-overlay);
   border: 1px solid var(--ec-border);
   border-radius: 16px; padding: 14px 16px;
   box-shadow: var(--ec-shadow-lg);
@@ -2219,7 +2320,7 @@ CSS_CHUNKS.push(`
 }
 .ec-kbd { border-radius: 6px; padding: 1.5px 6px; background: var(--ec-surface); box-shadow: var(--ec-shadow-xs); }
 .ec-flip-face { border-radius: var(--ec-radius); box-shadow: var(--ec-shadow-sm); }
-.ec-heat-cell { border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(16, 24, 40, .04); transition: transform .14s ease; }
+.ec-heat-cell { border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ec-border) 70%, transparent); transition: transform .14s ease; }
 .ec-heat-cell:hover { transform: scale(1.16); }
 .ec-ring-label { font-size: 17px; font-weight: 780; }
 .ec-ring-sub { font-size: 9.5px; font-weight: 560; }
@@ -2318,50 +2419,11 @@ CSS_CHUNKS.push(`
 .ec-kbd { color: var(--ec-text-2); }
 .ec-option { box-shadow: none; }
 .ec-option[data-state="selected"] { border-color: var(--ec-brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-brand) 12%, transparent); }
-.ec-option[data-state="correct"] { border-color: var(--ec-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-ok) 12%, transparent); }
-.ec-option[data-state="wrong"] { border-color: var(--ec-bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-bad) 10%, transparent); }
+.ec-option[data-state="correct"] { border-color: var(--ec-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-ok) 18%, transparent); }
+.ec-option[data-state="wrong"] { border-color: var(--ec-bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-bad) 16%, transparent); }
 `);
 CSS_CHUNKS.push(`
 /* ---------- panel-local appearance (independent of the shell theme) ---------- */
-.ec-root[data-appearance="light"] {
-  color-scheme: light;
-  --dsw-alias-bg-base: #f4f6fb;
-  --dsw-alias-bg-layer-1: #ffffff;
-  --dsw-alias-bg-layer-2: #eef1f7;
-  --dsw-alias-bg-overlay: #ffffff;
-  --dsw-alias-border-l1: #e4e8f0;
-  --dsw-alias-border-l2: #ccd4e1;
-  --dsw-alias-brand-primary: #3f5ae8;
-  --dsw-alias-label-primary: #1a1f2b;
-  --dsw-alias-label-secondary: #5b6474;
-  --dsw-alias-label-tertiary: #667085;
-  --dsw-alias-state-error-primary: #e5484d;
-  --dsw-alias-state-idle-primary: #8a90a0;
-  --dsw-alias-state-success-primary: #0b7f55;
-  --dsw-alias-state-warn-primary: #92600a;
-  --dsw-specific-sidebar-fill: #f0f2f8;
-}
-.ec-root[data-appearance="dark"] {
-  color-scheme: dark;
-  --dsw-alias-bg-base: #0e1116;
-  --dsw-alias-bg-layer-1: #161b24;
-  --dsw-alias-bg-layer-2: #1c222d;
-  --dsw-alias-bg-overlay: #1b2130;
-  --dsw-alias-border-l1: #242c39;
-  --dsw-alias-border-l2: #323c4c;
-  --dsw-alias-brand-primary: #4f6ae8;
-  --dsw-alias-label-primary: #e8ebf3;
-  --dsw-alias-label-secondary: #a8b1c2;
-  --dsw-alias-label-tertiary: #7f8899;
-  --dsw-alias-state-error-primary: #f0626a;
-  --dsw-alias-state-idle-primary: #8b93a3;
-  --dsw-alias-state-success-primary: #2ecb86;
-  --dsw-alias-state-warn-primary: #e5a32b;
-  --dsw-specific-sidebar-fill: #141a23;
-}
-.ec-root[data-appearance="dark"] .ec-hero {
-  border-color: color-mix(in srgb, var(--ec-brand) 26%, transparent);
-}
 `);
 
     // ===== parts/45-speech.js ================================================
@@ -2790,6 +2852,36 @@ function OutDimLabel(key) {
 function OutWordCount(text) {
   return String(text || '').trim().split(/\s+/).filter(Boolean).length;
 }
+/**
+ * 批改完成后把复盘区滚入视野、返回作答时滚回工作台。
+ * verify-client 环境没有真实 DOM（ref 上拿不到 scrollIntoView），
+ * 这里只做能力检测，拿不到就静默跳过。
+ */
+function OutScrollIntoView(node) {
+  if (!node || typeof node.scrollIntoView !== 'function') return;
+  node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+/**
+ * 写作 / 翻译 / 口语三页共用：批改完成 → 滚到 `.ec-out-review` 复盘区；
+ * 从复盘返回作答 → 滚回 `.ec-out-workbench` 工作台。
+ * 返回 { reviewRef, workbenchRef }，由视图挂到对应容器上。
+ */
+function useOutReviewFocus(attempt) {
+  const reviewRef = React.useRef(null);
+  const workbenchRef = React.useRef(null);
+  const hadReviewRef = React.useRef(false);
+  React.useEffect(() => {
+    if (attempt) {
+      hadReviewRef.current = true;
+      OutScrollIntoView(reviewRef.current);
+      return;
+    }
+    if (!hadReviewRef.current) return;
+    hadReviewRef.current = false;
+    OutScrollIntoView(workbenchRef.current);
+  }, [attempt]);
+  return { reviewRef, workbenchRef };
+}
 function OutScoreTone(attempt) {
   const scores = (attempt && attempt.scores) || {};
   const total = Number(scores.total) || 0;
@@ -3081,11 +3173,57 @@ CSS_CHUNKS.push(`
 .ec-out-history-snippet { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ec-out-history-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ec-out-hint { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ec-brand) 7%, transparent); font-size: 12.5px; line-height: 1.7; color: var(--ec-text-2); }
+/* ---------- 双栏工作台：左栏题干（sticky）/ 右栏作答，<980px 回落单栏 ---------- */
+.ec-out-workbench { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; scroll-margin-top: 12px; }
+.ec-out-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ec-out-col > .ec-card { flex: 0 0 auto; }
+.ec-out-col > .ec-card + .ec-card { margin-top: 0; }
+.ec-out-col > .ec-out-feedback { min-width: 0; }
+.ec-out-col > .ec-out-feedback > .ec-card + .ec-card { margin-top: 0; }
+.ec-out-review { scroll-margin-top: 12px; }
+.ec-out-prompt { font-size: 14px; line-height: 1.75; color: var(--ec-text); white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+.ec-out-prompt-cn { margin-top: 6px; font-size: 13px; color: var(--ec-text-2); }
+.ec-out-source-ref { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--ec-border); }
+.ec-out-attempt-text {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border-left: 3px solid color-mix(in srgb, var(--ec-brand) 55%, transparent);
+  background: var(--ec-surface-2);
+  color: var(--ec-text);
+  font-size: 13.5px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  max-height: 340px;
+  overflow: auto;
+}
+.ec-out-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 @media (max-width: 720px) {
   .ec-out-title { font-size: 17px; }
   .ec-out-score-num { font-size: 34px; }
   .ec-out-timer-value { font-size: 19px; }
   .ec-out-history-actions { width: 100%; justify-content: flex-end; }
+}
+@media (min-width: 980px) {
+  .ec-out-workbench { grid-template-columns: minmax(280px, .86fr) minmax(0, 1.14fr); }
+  .ec-out-col-source {
+    position: sticky;
+    top: 12px;
+    max-height: calc(100vh - 200px);
+    max-height: calc(100dvh - 200px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ec-border-strong) 80%, transparent) transparent;
+  }
+  .ec-out-col-source::-webkit-scrollbar { width: 6px; }
+  .ec-out-col-source::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--ec-border-strong) 80%, transparent);
+    border-radius: 999px;
+  }
+  .ec-out-col-source::-webkit-scrollbar-track { background: transparent; }
 }
 `);
 
@@ -3132,11 +3270,58 @@ function renderView(tabId, viewProps) {
 CSS_CHUNKS.push(`
 .ec-tab-badge {
   min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
-  background: var(--ec-brand); color: #fff;
+  background: var(--ec-tab-badge-bg); color: var(--ec-tab-badge-text);
   font-size: 10.5px; font-weight: 700; line-height: 1;
   display: inline-flex; align-items: center; justify-content: center;
 }
-.ec-tab[data-active="true"] .ec-tab-badge { background: color-mix(in srgb, var(--ec-brand) 82%, #000); }
+/* ---------- appearance switcher + settings gear ---------- */
+.ec-appearance {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+  border-radius: 999px; border: 1px solid var(--ec-border);
+  background: var(--ec-surface-2);
+}
+.ec-appearance-btn {
+  width: 28px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 999px; background: transparent; color: var(--ec-text-3);
+  cursor: pointer; padding: 0; transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.ec-appearance-btn:hover { color: var(--ec-text); background: color-mix(in srgb, var(--ec-surface) 65%, transparent); }
+.ec-appearance-btn[data-active="true"] {
+  background: var(--ec-surface); color: var(--ec-brand);
+  box-shadow: var(--ec-shadow-xs), inset 0 0 0 1px color-mix(in srgb, var(--ec-brand) 20%, transparent);
+}
+.ec-appearance-btn:focus-visible { outline: none; box-shadow: var(--ec-ring); }
+.ec-header-gear[data-active="true"], .ec-header-gear.ec-btn-outline { color: var(--ec-brand); }
+/* ---------- grouped tab bar: overflow fades + separators ---------- */
+.ec-tabbar-wrap { position: relative; flex: 0 0 auto; }
+.ec-tabbar-wrap::before, .ec-tabbar-wrap::after {
+  content: ""; position: absolute; top: 0; bottom: 1px; width: 38px; z-index: 7;
+  pointer-events: none; opacity: 0; transition: opacity .18s ease;
+}
+.ec-tabbar-wrap::before { left: 0; background: linear-gradient(90deg, var(--ec-bg), transparent); }
+.ec-tabbar-wrap::after { right: 0; background: linear-gradient(270deg, var(--ec-bg), transparent); }
+.ec-tabbar-wrap[data-fade="left"]::before,
+.ec-tabbar-wrap[data-fade="both"]::before,
+.ec-tabbar-wrap[data-fade="right"]::after,
+.ec-tabbar-wrap[data-fade="both"]::after { opacity: 1; }
+.ec-tab-sep {
+  flex: 0 0 auto; width: 1px; height: 18px; margin: 0 6px;
+  background: color-mix(in srgb, var(--ec-border-strong) 78%, transparent);
+  align-self: center;
+}
+@media (max-width: 980px) {
+  .ec-header-cta { display: none; }
+  .ec-appearance-btn { width: 24px; }
+}
+@media (max-width: 760px) {
+  .ec-header-aux { display: none; }
+  .ec-tab-sep { margin: 0 3px; }
+}
+@media (max-width: 520px) {
+  .ec-appearance-btn { width: 21px; }
+  .ec-header-main .ec-title { font-size: 16px; }
+}
+.ec-header-main .ec-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ec-tab-dot {
   width: 6px; height: 6px; border-radius: 50%;
   background: var(--ec-warn); flex: 0 0 auto;
@@ -3195,8 +3380,13 @@ function AppTabBadges(stats, profile) {
 const APPEARANCE_ORDER = ['system', 'light', 'dark'];
 function isHostDark() {
   try {
-    if (typeof document !== 'undefined' && document.body && typeof document.body.hasAttribute === 'function') {
-      if (document.body.hasAttribute('data-ds-dark-theme')) return true;
+    if (typeof document !== 'undefined') {
+      const roots = [document.documentElement, document.body].filter(Boolean);
+      for (const node of roots) {
+        if (typeof node.hasAttribute === 'function' && node.hasAttribute('data-ds-dark-theme')) return true;
+        if (typeof node.getAttribute === 'function' && String(node.getAttribute('data-theme') || '').toLowerCase() === 'dark') return true;
+        if (node.classList && typeof node.classList.contains === 'function' && node.classList.contains('dark')) return true;
+      }
     }
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       return window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -3221,7 +3411,7 @@ function App(props) {
   }
   const [tab, setTab] = React.useState(() => {
     const saved = readLocal('tab', '');
-    return TABS.some((item) => item.id === saved) ? saved : 'dashboard';
+    return TABS.some((item) => item.id === saved) || saved === 'settings' ? saved : 'dashboard';
   });
   const [bootKey, setBootKey] = React.useState(0);
   const [bootNonce, setBootNonce] = React.useState(0);
@@ -3243,8 +3433,8 @@ function App(props) {
   }, []);
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [appearancePref, setAppearancePref] = React.useState(() => {
-    const stored = readLocal('appearance', 'light');
-    return APPEARANCE_ORDER.indexOf(stored) >= 0 ? stored : 'light';
+    const stored = readLocal('appearance', 'system');
+    return APPEARANCE_ORDER.indexOf(stored) >= 0 ? stored : 'system';
   });
   const [hostDark, setHostDark] = React.useState(isHostDark);
   React.useEffect(() => {
@@ -3252,26 +3442,31 @@ function App(props) {
     const media = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     const sync = () => setHostDark(isHostDark());
     if (media && typeof media.addEventListener === 'function') media.addEventListener('change', sync);
+    else if (media && typeof media.addListener === 'function') media.addListener(sync);
     let observer = null;
-    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body) {
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
       observer = new MutationObserver(sync);
-      observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] });
+      const targets = [document.documentElement, document.body].filter(Boolean);
+      for (const target of targets) {
+        observer.observe(target, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'data-theme', 'class'] });
+      }
     }
+    sync();
     return () => {
       if (media && typeof media.removeEventListener === 'function') media.removeEventListener('change', sync);
+      else if (media && typeof media.removeListener === 'function') media.removeListener(sync);
       if (observer) observer.disconnect();
     };
   }, []);
   const effectiveAppearance = appearancePref === 'system' ? (hostDark ? 'dark' : 'light') : appearancePref;
-  const cycleAppearance = React.useCallback(() => {
-    const index = APPEARANCE_ORDER.indexOf(appearancePref);
-    const next = APPEARANCE_ORDER[(index + 1) % APPEARANCE_ORDER.length];
+  const changeAppearance = React.useCallback((next) => {
+    if (APPEARANCE_ORDER.indexOf(next) < 0) return;
     setAppearancePref(next);
     writeLocal('appearance', next);
-    toast(next === 'system' ? L('面板外观：跟随宿主', 'Panel appearance: follow shell')
+    toast(next === 'system' ? L('面板外观：跟随系统', 'Panel appearance: follow system')
       : next === 'light' ? L('面板外观：浅色', 'Panel appearance: light')
         : L('面板外观：深色', 'Panel appearance: dark'), 'info');
-  }, [appearancePref, toast, locale]);
+  }, [toast, locale]);
   const bootstrap = request.data;
   const loading = request.loading && !bootstrap;
   const error = request.error;
@@ -3297,6 +3492,48 @@ function App(props) {
     const node = tabRefs.current[nextTab];
     if (node && typeof node.focus === 'function') node.focus();
   }, [tab]);
+  const tabbarRef = React.useRef(null);
+  const [tabFade, setTabFade] = React.useState({ left: false, right: false });
+  const updateTabbarOverflow = React.useCallback(() => {
+    const node = tabbarRef.current;
+    if (!node) return;
+    const max = node.scrollWidth - node.clientWidth;
+    const left = node.scrollLeft > 4;
+    const right = max > 4 && node.scrollLeft < max - 4;
+    setTabFade((previous) => (previous.left === left && previous.right === right ? previous : { left, right }));
+  }, []);
+  React.useEffect(() => {
+    const node = tabbarRef.current;
+    if (!node || typeof window === 'undefined') return undefined;
+    updateTabbarOverflow();
+    const onScroll = () => updateTabbarOverflow();
+    const onWheel = (event) => {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      if (node.scrollWidth - node.clientWidth <= 0) return;
+      node.scrollLeft += event.deltaY;
+      event.preventDefault();
+    };
+    node.addEventListener('scroll', onScroll, { passive: true });
+    node.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      node.removeEventListener('scroll', onScroll);
+      node.removeEventListener('wheel', onWheel);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [updateTabbarOverflow]);
+  React.useEffect(() => {
+    updateTabbarOverflow();
+    const node = tabbarRef.current;
+    if (node) {
+      const active = node.querySelector('[data-active="true"]');
+      if (active && typeof active.scrollIntoView === 'function') active.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
+    const raf = typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
+      ? window.requestAnimationFrame(updateTabbarOverflow)
+      : null;
+    return () => { if (raf && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(raf); };
+  }, [tab, bootstrap, updateTabbarOverflow]);
   const onTabBarKeyDown = React.useCallback((event) => {
     const ids = TABS.map((item) => item.id);
     const index = ids.indexOf(tab);
@@ -3337,7 +3574,10 @@ function App(props) {
     toast,
     L,
     locale,
-  }), [bootstrap, refreshBootstrap, goto, locale, localeRevision]);
+    appearance: appearancePref,
+    effectiveAppearance,
+    onAppearanceChange: changeAppearance,
+  }), [bootstrap, refreshBootstrap, goto, locale, localeRevision, appearancePref, effectiveAppearance, changeAppearance]);
   const viewElement = React.useMemo(() => renderView(tab, viewProps), [tab, viewProps]);
   const stats = viewProps.stats;
   const daysLeft = stats && stats.exam && Number.isFinite(Number(stats.exam.daysLeft))
@@ -3346,6 +3586,43 @@ function App(props) {
   const examDate = (stats && stats.exam && stats.exam.date) || viewProps.examInfo.date;
   const showCountdown = Boolean(examDate) && daysLeft !== undefined && daysLeft !== null && Number.isFinite(Number(daysLeft));
   const targetScore = (stats && stats.exam && stats.exam.targetScore) || (viewProps.profile && viewProps.profile.targetScore) || 500;
+  const profileTrack = ['cet6', 'ielts', 'both'].indexOf(viewProps.profile && viewProps.profile.examTrack) >= 0
+    ? viewProps.profile.examTrack
+    : 'cet6';
+  const ieltsBand = Number(viewProps.profile && viewProps.profile.ieltsTargetBand) || 6.5;
+  const ieltsInfo = (viewProps.examInfo && viewProps.examInfo.ielts) || {};
+  const ieltsExamDate = ieltsInfo.date || (viewProps.profile && viewProps.profile.ieltsExamDate) || '';
+  const ieltsDays = Number.isFinite(Number(ieltsInfo.daysLeft))
+    ? Number(ieltsInfo.daysLeft)
+    : (stats && stats.exam && stats.exam.ielts && Number.isFinite(Number(stats.exam.ielts.daysLeft))
+      ? Number(stats.exam.ielts.daysLeft)
+      : null);
+  const trackTitle = profileTrack === 'ielts'
+    ? L('雅思 6.5 备考 · 听说读写', 'IELTS 6.5 prep · listen · speak · read · write')
+    : profileTrack === 'both'
+      ? L('六级 + 雅思 6.5 双轨备考', 'CET-6 + IELTS 6.5 · dual track')
+      : L('六级备考 · 听说读写', 'CET-6 prep · listen · speak · read · write');
+  const trackTarget = profileTrack === 'ielts'
+    ? `Band ${ieltsBand}`
+    : profileTrack === 'both'
+      ? `${L('六级', 'CET-6')} ${targetScore} · Band ${ieltsBand}`
+      : `${L('目标', 'Target')} ${targetScore}`;
+  const trackDate = profileTrack === 'ielts'
+    ? ieltsExamDate
+    : profileTrack === 'both'
+      ? (examDate || ieltsExamDate)
+      : examDate;
+  const trackDateText = trackDate ? fmtDate(trackDate, true) : '';
+  const examCandidates = [];
+  if ((profileTrack === 'cet6' || profileTrack === 'both') && showCountdown) {
+    examCandidates.push({ key: 'cet6', label: L('六级', 'CET-6'), days: Number(daysLeft), date: examDate });
+  }
+  if ((profileTrack === 'ielts' || profileTrack === 'both') && ieltsExamDate && ieltsDays !== null) {
+    examCandidates.push({ key: 'ielts', label: 'IELTS', days: ieltsDays, date: ieltsExamDate });
+  }
+  const nextExam = examCandidates
+    .filter((entry) => Number.isFinite(entry.days))
+    .sort((a, b) => a.days - b.days)[0] || null;
   const tabBadges = React.useMemo(
     () => AppTabBadges(stats, viewProps.profile),
     [stats, viewProps.profile, tab, bootNonce],
@@ -3362,41 +3639,71 @@ function App(props) {
       h('div', { className: 'ec-header-main' },
         h('div', { className: 'ec-brand' }, h(PanelGlyph, { size: 30 })),
         h('div', { style: { minWidth: 0 } },
-          h('div', { className: 'ec-title' }, L('英语教练', 'English Coach')),
+          h('div', { className: 'ec-title' }, trackTitle),
           h('div', { className: 'ec-subtitle' },
-            L('六级备考 · 听说读写', 'CET-6 prep · listen · speak · read · write'),
-            bootstrap ? h('span', { className: 'ec-dot' }) : null,
-            bootstrap ? h('span', { className: 'ec-faint' },
-              `${L('目标', 'Target')} ${targetScore}`) : null,
-            bootstrap && examDate ? h('span', { className: 'ec-dot' }) : null,
-            bootstrap && examDate ? h('span', { className: 'ec-faint' }, fmtDate(examDate, true)) : null,
+            bootstrap ? h('span', { className: 'ec-faint' }, trackTarget) : null,
+            trackDateText ? h('span', { className: 'ec-dot' }) : null,
+            trackDateText ? h('span', { className: 'ec-faint' }, trackDateText) : null,
+            bootstrap && profileTrack !== 'cet6' && !ieltsExamDate
+              ? h('span', { className: 'ec-dot' })
+              : null,
+            bootstrap && profileTrack !== 'cet6' && !ieltsExamDate
+              ? h('span', { className: 'ec-faint' }, L('未设置雅思考试日期', 'IELTS date not set'))
+              : null,
           ),
         ),
       ),
       h('div', { className: 'ec-header-meta' },
-        showCountdown
-          ? h('div', { className: 'ec-countdown', title: examDate || undefined },
-            h('div', { className: 'ec-countdown-num' }, Number(daysLeft) >= 0 ? String(daysLeft) : '—'),
-            h('div', { className: 'ec-countdown-unit' }, L('天后六级', 'days to CET-6')),
+        nextExam
+          ? h('div', { className: 'ec-countdown', title: nextExam.date || undefined },
+            h('div', { className: 'ec-countdown-num' }, nextExam.days >= 0 ? String(nextExam.days) : '—'),
+            h('div', { className: 'ec-countdown-unit' },
+              nextExam.key === 'ielts'
+                ? L('天后雅思', 'days to IELTS')
+                : L('天后六级', 'days to CET-6')),
           )
           : null,
         stats && stats.streak ? h(StreakPill, { current: stats.streak.current }) : null,
         h(AIBadge, { ai: viewProps.ai }),
+        h('div', {
+          className: 'ec-appearance',
+          role: 'group',
+          'aria-label': L('外观主题', 'Appearance'),
+        },
+          APPEARANCE_ORDER.map((value) => {
+            const label = value === 'system'
+              ? L('跟随系统', 'Follow system')
+              : value === 'light'
+                ? L('浅色', 'Light')
+                : L('深色', 'Dark');
+            return h('button', {
+              key: value,
+              type: 'button',
+              className: 'ec-appearance-btn',
+              'data-active': appearancePref === value ? 'true' : 'false',
+              title: value === 'system' && effectiveAppearance !== appearancePref
+                ? `${label} · ${effectiveAppearance === 'dark' ? L('当前深色', 'dark now') : L('当前浅色', 'light now')}`
+                : label,
+              'aria-label': label,
+              'aria-pressed': appearancePref === value ? 'true' : 'false',
+              onClick: () => changeAppearance(value),
+            }, h(Icon, { name: AppearanceIconName(value), size: 15 }));
+          }),
+        ),
         h(Btn, {
-          variant: 'ghost',
+          variant: tab === 'settings' ? 'outline' : 'ghost',
           size: 'sm',
-          icon: AppearanceIconName(appearancePref),
-          title: appearancePref === 'system'
-            ? L('面板外观：跟随宿主（点击切换）', 'Panel appearance: follow shell (click to cycle)')
-            : appearancePref === 'light'
-              ? L('面板外观：浅色（点击切换）', 'Panel appearance: light (click to cycle)')
-              : L('面板外观：深色（点击切换）', 'Panel appearance: dark (click to cycle)'),
-          onClick: cycleAppearance,
+          icon: 'settings',
+          className: 'ec-header-gear',
+          title: L('设置', 'Settings'),
+          'aria-label': L('设置', 'Settings'),
+          onClick: () => goto('settings'),
         }),
         h(Btn, {
           variant: 'ghost',
           size: 'sm',
           icon: 'info',
+          className: 'ec-header-aux',
           title: L('快捷键与操作提示', 'Shortcuts & tips'),
           onClick: () => setHelpOpen(true),
         }),
@@ -3412,16 +3719,40 @@ function App(props) {
           variant: 'ghost',
           size: 'sm',
           icon: 'refresh',
+          className: 'ec-header-aux',
           title: L('刷新数据', 'Refresh data'),
           onClick: refreshBootstrap,
           disabled: request.loading,
         }),
       ),
     ),
-    h('div', { className: 'ec-tabbar', role: 'tablist', onKeyDown: onTabBarKeyDown },
-      TABS.map((item) => h('button', {
+    h('div', {
+      className: 'ec-tabbar-wrap',
+      'data-fade': tabFade.left && tabFade.right ? 'both' : (tabFade.left ? 'left' : (tabFade.right ? 'right' : 'none')),
+    },
+    h('div', {
+      className: 'ec-tabbar',
+      role: 'tablist',
+      ref: tabbarRef,
+      onKeyDown: onTabBarKeyDown,
+    },
+    TABS.map(function renderTabItem(item, index) {
+      const nodes = [];
+      const group = TAB_GROUPS.filter((entry) => entry.tabs.indexOf(item.id) >= 0)[0];
+      const prev = index > 0 ? TABS[index - 1] : null;
+      const prevGroup = prev ? TAB_GROUPS.filter((entry) => entry.tabs.indexOf(prev.id) >= 0)[0] : null;
+      if (group && prevGroup && group.id !== prevGroup.id) {
+        nodes.push(h('span', {
+          key: 'sep-' + item.id,
+          className: 'ec-tab-sep',
+          role: 'presentation',
+          'aria-hidden': 'true',
+          title: L(group.zh, group.en),
+        }));
+      }
+      nodes.push(h('button', {
         key: item.id,
-        id: `ec-tab-${item.id}`,
+        id: 'ec-tab-' + item.id,
         type: 'button',
         role: 'tab',
         className: 'ec-tab',
@@ -3432,17 +3763,20 @@ function App(props) {
         ref: (node) => { tabRefs.current[item.id] = node; },
         onClick: () => goto(item.id),
       },
-        h(Icon, { name: TAB_ICONS[item.id] || 'grid', size: 15 }),
-        h('span', null, L(item.zh, item.en)),
-        (function renderTabBadge() {
-          const badge = tabBadges[item.id];
-          if (!badge) return null;
-          if (badge.count) {
-            return h('span', { className: 'ec-tab-badge' }, badge.count > 99 ? '99+' : String(badge.count));
-          }
-          return h('span', { className: 'ec-tab-dot', title: L('今天还没完成', 'Not done today') });
-        })(),
-      )),
+      h(Icon, { name: TAB_ICONS[item.id] || 'grid', size: 15 }),
+      h('span', null, L(item.zh, item.en)),
+      (function renderTabBadge() {
+        const badge = tabBadges[item.id];
+        if (!badge) return null;
+        if (badge.count) {
+          return h('span', { className: 'ec-tab-badge' }, badge.count > 99 ? '99+' : String(badge.count));
+        }
+        return h('span', { className: 'ec-tab-dot', title: L('今天还没完成', 'Not done today') });
+      })(),
+      ));
+      return nodes;
+    }),
+    ),
     ),
     h('div', {
       className: 'ec-body',
@@ -3490,42 +3824,42 @@ CSS_CHUNKS.push(`
   display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
   width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
   padding: 12px 14px; border-radius: var(--ec-radius);
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface);
   transition: border-color .15s ease, transform .15s ease;
 }
-.ec-dash-skill-card:hover { border-color: var(--dsw-alias-brand-primary, #5b6cff); transform: translateY(-1px); }
+.ec-dash-skill-card:hover { border-color: var(--ec-brand); transform: translateY(-1px); }
 .ec-dash-skill-card:active { transform: none; }
 .ec-dash-activity-row {
   display: flex; align-items: center; gap: 10px; padding: 7px 0;
-  border-bottom: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-bottom: 1px dashed var(--ec-border);
 }
 .ec-dash-activity-row:last-child { border-bottom: 0; padding-bottom: 0; }
 .ec-dash-activity-ico {
   flex: 0 0 auto; width: 26px; height: 26px; border-radius: 8px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
 }
 .ec-dash-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ec-dash-suggestion {
   display: flex; align-items: flex-start; gap: 10px; padding: 8px 0;
-  border-bottom: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-bottom: 1px dashed var(--ec-border);
 }
 .ec-dash-suggestion:last-child { border-bottom: 0; padding-bottom: 0; }
 .ec-dash-suggestion-ico {
   flex: 0 0 auto; width: 24px; height: 24px; border-radius: 7px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 12%, transparent);
-  color: var(--dsw-alias-brand-primary, #5b6cff);
+  background: color-mix(in srgb, var(--ec-brand) 12%, transparent);
+  color: var(--ec-brand);
 }
 `);
 CSS_CHUNKS.push(`
 .ec-dash-radar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; }
 @media (max-width: 720px) { .ec-dash-radar { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
 .ec-dash-radar-legend { display: grid; gap: 8px; min-width: 0; width: 100%; }
-.ec-dash-radar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--dsw-alias-label-secondary, #5c6370); }
-.ec-dash-radar-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 7px; background: var(--dsw-alias-brand-primary, #5b6cff); }
+.ec-dash-radar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--ec-text-2); }
+.ec-dash-radar-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 7px; background: var(--ec-brand); }
 `);
 CSS_CHUNKS.push(`
 .ec-dash-track-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -3584,6 +3918,81 @@ CSS_CHUNKS.push(`
 .ec-dash-radar-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-brand) 12%, transparent); }
 .ec-dash-radar svg { filter: drop-shadow(0 8px 20px color-mix(in srgb, var(--ec-brand) 18%, transparent)); }
 `);
+CSS_CHUNKS.push(`
+.ec-dash { display: grid; gap: 12px; }
+.ec-dash > .ec-card + .ec-card { margin-top: 0; }
+.ec-dash-split {
+  display: grid; gap: 12px; align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.ec-dash-split > .ec-card + .ec-card { margin-top: 0; }
+/* --- today's tasks --- */
+.ec-dash-focus-card {
+  border-color: color-mix(in srgb, var(--ec-brand) 22%, var(--ec-border));
+  box-shadow: var(--ec-shadow-md);
+}
+.ec-dash-focus {
+  display: grid; gap: 12px; align-items: start;
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 26%, 300px);
+}
+.ec-dash-todos { display: grid; gap: 8px; min-width: 0; }
+.ec-dash-todo {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 12px; padding: 10px 12px; border-radius: var(--ec-radius-sm);
+  border: 1px solid var(--ec-border);
+  background: color-mix(in srgb, var(--ec-surface-2) 55%, transparent);
+  transition: border-color .14s ease, background .14s ease;
+}
+.ec-dash-todo:hover { border-color: color-mix(in srgb, var(--ec-brand) 38%, var(--ec-border)); }
+.ec-dash-todo[data-done="true"] {
+  background: color-mix(in srgb, var(--ec-ok) 7%, var(--ec-surface));
+  border-color: color-mix(in srgb, var(--ec-ok) 26%, var(--ec-border));
+}
+.ec-dash-todo-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 9px;
+  background: color-mix(in srgb, var(--ec-brand) 11%, transparent);
+  color: var(--ec-brand);
+}
+.ec-dash-todo[data-done="true"] .ec-dash-todo-ico {
+  background: color-mix(in srgb, var(--ec-ok) 14%, transparent);
+  color: var(--ec-ok);
+}
+.ec-dash-todo-main { min-width: 0; }
+.ec-dash-todo-head { display: flex; align-items: center; gap: 6px; }
+.ec-dash-todo-title { font-size: 13.5px; font-weight: 660; color: var(--ec-text); }
+.ec-dash-todo-meta { margin-top: 2px; font-size: 11.5px; line-height: 1.5; color: var(--ec-text-2); }
+/* --- two-track progress (review track + new-word track + minutes) --- */
+.ec-dash-tracks {
+  display: grid; gap: 10px; align-content: start;
+  padding: 12px 13px; border-radius: var(--ec-radius-sm);
+  border: 1px solid color-mix(in srgb, var(--ec-brand) 14%, var(--ec-border));
+  background: color-mix(in srgb, var(--ec-surface-2) 60%, transparent);
+}
+.ec-dash-tracks-head {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 11.5px; font-weight: 620; letter-spacing: .2px; color: var(--ec-text-2);
+}
+.ec-dash-tracks-head > svg { color: var(--ec-brand); flex: 0 0 auto; }
+.ec-dash-tracks-tag {
+  margin-left: auto; padding: 1px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 640; color: var(--ec-brand);
+  background: color-mix(in srgb, var(--ec-brand) 11%, transparent);
+}
+.ec-dash-tracks-ring { display: grid; place-items: center; }
+.ec-dash-tracks-bars { min-width: 0; }
+.ec-dash-tracks-bars > div:last-child { margin-bottom: 0 !important; }
+@media (max-width: 860px) {
+  .ec-dash-focus { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .ec-dash { gap: 10px; }
+}
+@media (max-width: 420px) {
+  .ec-dash-todo { grid-template-columns: auto minmax(0, 1fr); }
+  .ec-dash-todo > .ec-btn { grid-column: 1 / -1; justify-self: start; }
+}
+`);
 const DashboardActivityIcons = {
   word: 'book',
   review: 'book',
@@ -3621,7 +4030,7 @@ function DashboardHeatStyle(count, max) {
   const ratio = maxValue > 0 ? Math.min(1, value / maxValue) : 1;
   const level = Math.max(1, Math.min(4, Math.ceil(ratio * 4)));
   const alpha = [0, 22, 42, 64, 86][level];
-  return { background: `color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) ${alpha}%, transparent)` };
+  return { background: `color-mix(in srgb, var(--ec-brand) ${alpha}%, transparent)` };
 }
 const DASH_TRACK_VALUES = ['cet6', 'ielts', 'both'];
 /** One raw track value → 'cet6' | 'ielts' | 'both', or '' when unknown. */
@@ -3768,7 +4177,7 @@ function DashboardRadar(props) {
       key: 'ring-' + index,
       points: polygonFor(ratio),
       fill: 'none',
-      stroke: 'var(--dsw-alias-border-l1, #e5e8ec)',
+      stroke: 'var(--ec-border)',
       strokeWidth: 1,
       opacity: index === 3 ? 0.9 : 0.5,
     });
@@ -3778,7 +4187,7 @@ function DashboardRadar(props) {
     return h('line', {
       key: 'spoke-' + index,
       x1: center, y1: center, x2: pair[0], y2: pair[1],
-      stroke: 'var(--dsw-alias-border-l1, #e5e8ec)', strokeWidth: 1, opacity: 0.45,
+      stroke: 'var(--ec-border)', strokeWidth: 1, opacity: 0.45,
     });
   });
   const area = axes.map(function (axis, index) {
@@ -3787,7 +4196,7 @@ function DashboardRadar(props) {
   }).join(' ');
   const dots = axes.map(function (axis, index) {
     const pair = pointAt(index, clampNumber(Number(axis.value) || 0, 0, 100) / 100);
-    return h('circle', { key: 'dot-' + axis.key, cx: pair[0], cy: pair[1], r: 3, fill: 'var(--dsw-alias-brand-primary, #5b6cff)' });
+    return h('circle', { key: 'dot-' + axis.key, cx: pair[0], cy: pair[1], r: 3, fill: 'var(--ec-brand)' });
   });
   const labels = axes.map(function (axis, index) {
     const pair = pointAt(index, 1.18);
@@ -3795,7 +4204,7 @@ function DashboardRadar(props) {
       key: 'label-' + axis.key,
       x: pair[0], y: pair[1],
       textAnchor: 'middle', dominantBaseline: 'middle',
-      fontSize: 11, fill: 'var(--dsw-alias-label-secondary, #5c6370)',
+      fontSize: 11, fill: 'var(--ec-text-2)',
     }, L(axis.zh, axis.en));
   });
   const legend = axes.map(function (axis) {
@@ -3812,8 +4221,8 @@ function DashboardRadar(props) {
       axes.length
         ? h('polygon', {
           points: area,
-          fill: 'color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 18%, transparent)',
-          stroke: 'var(--dsw-alias-brand-primary, #5b6cff)',
+          fill: 'color-mix(in srgb, var(--ec-brand) 18%, transparent)',
+          stroke: 'var(--ec-brand)',
           strokeWidth: 1.6,
         })
         : null,
@@ -4112,11 +4521,61 @@ function DashboardView(props) {
   const activityItems = activityRequest.data && Array.isArray(activityRequest.data.items)
     ? activityRequest.data.items
     : [];
+  const outputSummary = (props.bootstrap && props.bootstrap.outputSummary) || {};
+  const outputTotal = (Number(outputSummary.writing) || 0)
+    + (Number(outputSummary.translation) || 0)
+    + (Number(outputSummary.speaking) || 0);
+  const outputToday = Boolean(outputSummary.lastAt)
+    && String(outputSummary.lastAt).slice(0, 10) === String(today);
+  const gapNew = Math.min(Math.max(0, dailyNewWords - todayNewWords), newAvailable);
+  const vocabDone = todayReviews >= dailyReviewLimit && todayNewWords >= dailyNewWords;
+  const readingDone = todayMinutes >= dailyMinutes;
+  const focusTasks = [
+    {
+      key: 'vocab',
+      icon: 'book',
+      title: L('背词', 'Vocabulary'),
+      meta: L(
+        `待复习 ${dueNow} · 新词 ${todayNewWords}/${dailyNewWords} · 推荐词还剩 ${gapNew}`,
+        `${dueNow} due · ${todayNewWords}/${dailyNewWords} new words · ${gapNew} suggested left`,
+      ),
+      done: vocabDone,
+      action: dueNow > 0
+        ? L(`去复习 · ${dueNow}`, `Review · ${dueNow}`)
+        : L('背新词', 'Learn words'),
+      primary: true,
+      onClick: dueNow > 0 ? startReview : startNew,
+    },
+    {
+      key: 'reading',
+      icon: 'reading',
+      title: L('精读', 'Close reading'),
+      meta: L(
+        `今天 ${todayMinutes}/${dailyMinutes} 分钟 · 真题 ${Number(realSummary.readingSections) || 0} 篇`,
+        `${todayMinutes}/${dailyMinutes} min today · ${Number(realSummary.readingSections) || 0} sections`,
+      ),
+      done: readingDone,
+      action: L('每日精读', 'Daily reading'),
+      onClick: function openReading() { go('reading'); },
+    },
+    {
+      key: 'output',
+      icon: 'pen',
+      title: L('输出', 'Output'),
+      meta: outputToday
+        ? L(`今天已批改一次 · 累计 ${outputTotal} 次`, `One graded today · ${outputTotal} total`)
+        : L(`写作 / 翻译 / 口语待练 · 累计 ${outputTotal} 次`, `Writing / translation / speaking pending · ${outputTotal} total`),
+      done: outputToday,
+      action: L('去写作', 'Writing'),
+      onClick: function openWriting() { go('writing'); },
+    },
+  ];
+  const focusLeft = focusTasks.filter(function notDone(task) { return !task.done; }).length;
   const eyebrowNode = h('div', { className: 'ec-hero-eyebrow' },
     h(Icon, { name: 'sparkles', size: 13 }),
     L('今日学习计划', 'Today’s study plan'),
   );
-  return h('div', null,
+  return h('div', { className: 'ec-dash' },
     h('div', { className: 'ec-hero' },
       h('div', { className: 'ec-hero-main' },
         showTrackBadge
@@ -4204,6 +4663,69 @@ function DashboardView(props) {
         ),
       ),
     ),
+    h(Card, {
+      className: 'ec-dash-focus-card',
+      title: L('今日待办', "Today's tasks"),
+      subtitle: focusLeft === 0
+        ? L('三件事都完成了，保持节奏就好。', 'All three done — just keep the rhythm.')
+        : L(
+          `还剩 ${focusLeft} 项 · 复习 ${todayReviews}/${dailyReviewLimit} · 新词 ${todayNewWords}/${dailyNewWords}`,
+          `${focusLeft} left · ${todayReviews}/${dailyReviewLimit} reviews · ${todayNewWords}/${dailyNewWords} new words`,
+        ),
+      right: h(Pill, { tone: focusLeft === 0 ? 'ok' : 'brand' },
+        focusLeft === 0
+          ? L('今日完成', 'All done')
+          : L(`${focusTasks.length - focusLeft} / ${focusTasks.length} 项`, `${focusTasks.length - focusLeft} / ${focusTasks.length} done`)),
+    },
+      h('div', { className: 'ec-dash-focus' },
+        h('div', { className: 'ec-dash-todos' }, focusTasks.map(function renderFocusTask(task) {
+          return h('div', {
+            key: task.key,
+            className: 'ec-dash-todo',
+            'data-done': task.done ? 'true' : 'false',
+          },
+            h('span', { className: 'ec-dash-todo-ico' }, h(Icon, { name: task.icon, size: 15 })),
+            h('div', { className: 'ec-dash-todo-main' },
+              h('div', { className: 'ec-dash-todo-head' },
+                h('span', { className: 'ec-dash-todo-title' }, task.title),
+                task.done
+                  ? h(Icon, { name: 'check', size: 13, style: { color: 'var(--ec-ok)' } })
+                  : null,
+              ),
+              h('div', { className: 'ec-dash-todo-meta' }, task.meta),
+            ),
+            h(Btn, {
+              size: 'sm',
+              variant: task.done ? 'ghost' : task.primary ? 'primary' : 'outline',
+              onClick: task.onClick,
+            }, task.action),
+          );
+        })),
+        h('div', { className: 'ec-dash-tracks' },
+          h('div', { className: 'ec-dash-tracks-head' },
+            h(Icon, { name: 'chart', size: 13 }),
+            h('span', null, L('双轨进度', 'Two-track progress')),
+            h('span', { className: 'ec-dash-tracks-tag' }, L(trackLabel.zh, trackLabel.en)),
+          ),
+          h('div', { className: 'ec-dash-tracks-ring' },
+            h(Ring, {
+              value: Math.min(totalDone, totalTarget),
+              total: totalTarget,
+              label: `${overallPercent}%`,
+              sub: L('今日完成', 'today'),
+              size: 92,
+              stroke: 9,
+              tone: overallPercent >= 100 ? 'ok' : undefined,
+            }),
+          ),
+          h('div', { className: 'ec-dash-tracks-bars' },
+            renderProgressRow(L('复习', 'Reviews'), todayReviews, dailyReviewLimit),
+            renderProgressRow(L('新词', 'New words'), todayNewWords, dailyNewWords),
+            renderProgressRow(L('学习分钟', 'Minutes'), todayMinutes, dailyMinutes),
+          ),
+        ),
+      ),
+    ),
     h('div', { className: 'ec-grid ec-grid-4' }, kpiCards.map(function (item) {
       return h('div', { key: item.key },
         h(Card, { style: { height: '100%' }, className: item.className },
@@ -4215,7 +4737,7 @@ function DashboardView(props) {
               style: {
                 color: item.iconTone
                   ? `var(--ec-${item.iconTone})`
-                  : 'var(--dsw-alias-label-tertiary, #8a8f98)',
+                  : 'var(--ec-text-3)',
               },
             }),
           ),
@@ -4227,79 +4749,118 @@ function DashboardView(props) {
         ),
       );
     })),
-    h(Card, {
-      title: L('今日进度', "Today's progress"),
-      subtitle: L(`复习 + 新词 共 ${totalTarget} 个目标`, `Review + new words: ${totalTarget} cards`),
-    },
-      h('div', {
-        style: {
-          display: 'grid',
-          gridTemplateColumns: 'auto minmax(0, 1fr)',
-          gap: 16,
-          alignItems: 'center',
-        },
+    h('div', { className: 'ec-dash-split' },
+      h(Card, {
+        title: L('能力雷达', 'Ability radar'),
+        subtitle: L('按练习历史折算 0–100', 'Scaled 0–100 from practice history'),
+        right: h(Btn, { size: 'sm', variant: 'outline', icon: 'rotate', onClick: function () { setRadarNonce((n) => n + 1); props.reload(); } }, L('刷新', 'Refresh')),
       },
-        h(Ring, {
-          value: Math.min(totalDone, totalTarget),
-          total: totalTarget,
-          label: `${overallPercent}%`,
-          sub: L('今日', 'today'),
-          size: 82,
-          stroke: 8,
-          tone: overallPercent >= 100 ? 'ok' : undefined,
-        }),
-        h('div', null,
-          renderProgressRow(L('复习', 'Reviews'), todayReviews, dailyReviewLimit),
-          renderProgressRow(L('新词', 'New words'), todayNewWords, dailyNewWords),
-          renderProgressRow(L('学习分钟', 'Minutes'), todayMinutes, dailyMinutes),
-        ),
+        h(DashboardRadar, { axes: abilityAxes }),
+      ),
+      h(Card, {
+        title: L('最近活动', 'Recent activity'),
+        right: h(Btn, {
+          size: 'sm',
+          variant: 'ghost',
+          icon: 'refresh',
+          disabled: activityRequest.loading,
+          onClick: activityRequest.reload,
+        }, L('刷新', 'Refresh')),
+      },
+        activityRequest.loading && !activityRequest.data
+          ? h(Loading, { label: L('加载活动记录…', 'Loading activity…'), rows: 3 })
+          : activityRequest.error
+            ? h(ErrorNotice, { error: activityRequest.error, onRetry: activityRequest.reload })
+            : activityItems.length === 0
+              ? h(Empty, {
+                icon: 'list',
+                title: L('还没有学习记录', 'No activity yet'),
+                desc: L('完成一次复习或练习后，这里会出现记录。', 'Your reviews and practices will show up here.'),
+              })
+              : h('div', null, activityItems.map(function (item, index) {
+                return h('div', { key: (item && item.at) || index, className: 'ec-dash-activity-row' },
+                  h('span', { className: 'ec-dash-activity-ico' },
+                    h(Icon, { name: DashboardIconForKind(item && item.kind), size: 14 }),
+                  ),
+                  h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
+                    h('div', { className: 'ec-small' }, String((item && item.label) || '—')),
+                    item && item.detail
+                      ? h('div', { className: 'ec-tiny ec-faint ec-dash-ellipsis' }, String(item.detail))
+                      : null,
+                  ),
+                  item && item.score !== null && item.score !== undefined
+                    ? h(Pill, { tone: 'brand' }, String(item.score))
+                    : null,
+                  h('span', {
+                    className: 'ec-tiny ec-faint',
+                    title: item && item.at ? fmtDateTime(item.at) : undefined,
+                  }, DashboardRelativeTime(item && item.at)),
+                );
+              })),
       ),
     ),
-    h(Card, {
-      title: L('能力雷达', 'Ability radar'),
-      subtitle: L('按练习历史折算 0–100', 'Scaled 0–100 from practice history'),
-      right: h(Btn, { size: 'sm', variant: 'outline', icon: 'rotate', onClick: function () { setRadarNonce((n) => n + 1); props.reload(); } }, L('刷新', 'Refresh')),
-    },
-      h(DashboardRadar, { axes: abilityAxes }),
-    ),
-    h(Card, {
-      title: L('开始学习', 'Start learning'),
-      subtitle: L('从最需要的地方开始', 'Pick up where you left off'),
-    },
-      h('div', { className: 'ec-row', style: { marginBottom: 12, gap: 10 } },
-        h(Btn, { variant: 'primary', icon: 'book', onClick: startReview },
-          L('复习到期词', 'Review due') + (dueNow > 0 ? ` · ${dueNow}` : ''),
-        ),
-        h(Btn, { variant: dueNow > 0 ? 'outline' : 'primary', icon: 'plus', onClick: startNew },
-          L('背新词', 'New words') + (newAvailable > 0 ? ` · ${newAvailable}` : ''),
-        ),
-      ),
-      newAvailable === 0
-        ? h('div', {
-          className: 'ec-tiny ec-faint',
-          style: { marginBottom: 10 },
-        }, L('词库推荐词已全部加入生词本，先去复习巩固一下吧。', 'All suggested words are in your notebook — review them first.'))
-        : null,
-      h('div', { className: 'ec-grid ec-grid-4' }, skills.map(function (item) {
-        return h('button', {
-          key: item.tab,
-          type: 'button',
-          className: 'ec-dash-skill-card',
-          onClick: function () { go(item.tab); },
-        },
-          h(Icon, {
-            name: item.icon,
-            size: 18,
-            style: { color: 'var(--dsw-alias-brand-primary, #5b6cff)' },
-          }),
-          h('span', { className: 'ec-h3', style: { margin: 0 } }, L(item.zh, item.en)),
-          h('span', { className: 'ec-tiny ec-faint' },
-            item.count > 0
-              ? L(`${item.count} ${item.unitZh}真题`, `${item.count} past ${item.unitEn}`)
-              : L('内容准备中', 'Content coming soon'),
+    h('div', { className: 'ec-dash-split' },
+      h(Card, {
+        title: L('开始学习', 'Start learning'),
+        subtitle: L('从最需要的地方开始', 'Pick up where you left off'),
+      },
+        h('div', { className: 'ec-row', style: { marginBottom: 12, gap: 10 } },
+          h(Btn, { variant: 'primary', icon: 'book', onClick: startReview },
+            L('复习到期词', 'Review due') + (dueNow > 0 ? ` · ${dueNow}` : ''),
           ),
-        );
-      })),
+          h(Btn, { variant: dueNow > 0 ? 'outline' : 'primary', icon: 'plus', onClick: startNew },
+            L('背新词', 'New words') + (newAvailable > 0 ? ` · ${newAvailable}` : ''),
+          ),
+        ),
+        newAvailable === 0
+          ? h('div', {
+            className: 'ec-tiny ec-faint',
+            style: { marginBottom: 10 },
+          }, L('词库推荐词已全部加入生词本，先去复习巩固一下吧。', 'All suggested words are in your notebook — review them first.'))
+          : null,
+        h('div', { className: 'ec-grid ec-grid-4' }, skills.map(function (item) {
+          return h('button', {
+            key: item.tab,
+            type: 'button',
+            className: 'ec-dash-skill-card',
+            onClick: function () { go(item.tab); },
+          },
+            h(Icon, {
+              name: item.icon,
+              size: 18,
+              style: { color: 'var(--ec-brand)' },
+            }),
+            h('span', { className: 'ec-h3', style: { margin: 0 } }, L(item.zh, item.en)),
+            h('span', { className: 'ec-tiny ec-faint' },
+              item.count > 0
+                ? L(`${item.count} ${item.unitZh}真题`, `${item.count} past ${item.unitEn}`)
+                : L('内容准备中', 'Content coming soon'),
+            ),
+          );
+        })),
+      ),
+      h(Card, {
+        title: L('今日建议', "Today's plan"),
+        subtitle: L('根据你的进度自动生成', 'Generated from your progress'),
+      },
+        suggestions.length === 0
+          ? h(Empty, {
+            icon: 'sparkles',
+            title: L('保持节奏就好', 'Just keep going'),
+            desc: L('今天的目标都完成了，休息一下也是学习的一部分。', 'All goals are done — rest is part of learning.'),
+          })
+          : h('div', null, suggestions.map(function (item) {
+            return h('div', { key: item.key, className: 'ec-dash-suggestion' },
+              h('span', { className: 'ec-dash-suggestion-ico' },
+                h(Icon, { name: item.icon, size: 13 }),
+              ),
+              h('div', { className: 'ec-small', style: { flex: '1 1 auto', minWidth: 0 } }, item.text),
+              item.action
+                ? h(Btn, { size: 'sm', variant: 'outline', onClick: item.action.onClick }, item.action.label)
+                : null,
+            );
+          })),
+      ),
     ),
     h(Card, {
       title: L('词汇库', 'Vocabulary'),
@@ -4351,69 +4912,6 @@ function DashboardView(props) {
           `${L('今天', 'Today')} · ${fmtDate(today)}`,
         ),
       ),
-    ),
-    h(Card, {
-      title: L('最近活动', 'Recent activity'),
-      right: h(Btn, {
-        size: 'sm',
-        variant: 'ghost',
-        icon: 'refresh',
-        disabled: activityRequest.loading,
-        onClick: activityRequest.reload,
-      }, L('刷新', 'Refresh')),
-    },
-      activityRequest.loading && !activityRequest.data
-        ? h(Loading, { label: L('加载活动记录…', 'Loading activity…'), rows: 3 })
-        : activityRequest.error
-          ? h(ErrorNotice, { error: activityRequest.error, onRetry: activityRequest.reload })
-          : activityItems.length === 0
-            ? h(Empty, {
-              icon: 'list',
-              title: L('还没有学习记录', 'No activity yet'),
-              desc: L('完成一次复习或练习后，这里会出现记录。', 'Your reviews and practices will show up here.'),
-            })
-            : h('div', null, activityItems.map(function (item, index) {
-              return h('div', { key: (item && item.at) || index, className: 'ec-dash-activity-row' },
-                h('span', { className: 'ec-dash-activity-ico' },
-                  h(Icon, { name: DashboardIconForKind(item && item.kind), size: 14 }),
-                ),
-                h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
-                  h('div', { className: 'ec-small' }, String((item && item.label) || '—')),
-                  item && item.detail
-                    ? h('div', { className: 'ec-tiny ec-faint ec-dash-ellipsis' }, String(item.detail))
-                    : null,
-                ),
-                item && item.score !== null && item.score !== undefined
-                  ? h(Pill, { tone: 'brand' }, String(item.score))
-                  : null,
-                h('span', {
-                  className: 'ec-tiny ec-faint',
-                  title: item && item.at ? fmtDateTime(item.at) : undefined,
-                }, DashboardRelativeTime(item && item.at)),
-              );
-            })),
-    ),
-    h(Card, {
-      title: L('今日建议', "Today's plan"),
-      subtitle: L('根据你的进度自动生成', 'Generated from your progress'),
-    },
-      suggestions.length === 0
-        ? h(Empty, {
-          icon: 'sparkles',
-          title: L('保持节奏就好', 'Just keep going'),
-          desc: L('今天的目标都完成了，休息一下也是学习的一部分。', 'All goals are done — rest is part of learning.'),
-        })
-        : h('div', null, suggestions.map(function (item) {
-          return h('div', { key: item.key, className: 'ec-dash-suggestion' },
-            h('span', { className: 'ec-dash-suggestion-ico' },
-              h(Icon, { name: item.icon, size: 13 }),
-            ),
-            h('div', { className: 'ec-small', style: { flex: '1 1 auto', minWidth: 0 } }, item.text),
-            item.action
-              ? h(Btn, { size: 'sm', variant: 'outline', onClick: item.action.onClick }, item.action.label)
-              : null,
-          );
-        })),
     ),
   );
 }
@@ -5176,22 +5674,22 @@ CSS_CHUNKS.push(`
 .ec-vocab-speak {
   display: inline-flex; align-items: center; justify-content: center;
   width: 28px; height: 28px; border-radius: 50%; border: 1px solid transparent;
-  background: transparent; color: var(--ec-text-2, #5b6474); cursor: pointer;
+  background: transparent; color: var(--ec-text-2); cursor: pointer;
   transition: background .12s ease, color .12s ease, transform .12s ease;
 }
-.ec-vocab-speak:hover { background: color-mix(in srgb, var(--ec-brand, #4e6bff) 10%, transparent); color: var(--ec-brand, #4e6bff); }
+.ec-vocab-speak:hover { background: color-mix(in srgb, var(--ec-brand) 10%, transparent); color: var(--ec-brand); }
 .ec-vocab-speak:active { transform: scale(.92); }
-.ec-vocab-speak:focus-visible { outline: 2px solid var(--ec-brand, #4e6bff); outline-offset: 1px; }
-.ec-vocab-speak.is-speaking { color: var(--ec-brand, #4e6bff); background: color-mix(in srgb, var(--ec-brand, #4e6bff) 10%, transparent); }
+.ec-vocab-speak:focus-visible { outline: 2px solid var(--ec-brand); outline-offset: 1px; }
+.ec-vocab-speak.is-speaking { color: var(--ec-brand); background: color-mix(in srgb, var(--ec-brand) 10%, transparent); }
 .ec-vocab-speak.is-speaking svg { animation: ec-vocab-speak-spin .9s linear infinite; }
 @keyframes ec-vocab-speak-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ec-vocab-speak.is-speaking svg { animation: none; } }
 .ec-vocab-phonetic {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px; color: var(--dsw-alias-label-secondary, #5c6370);
+  font-size: 12.5px; color: var(--ec-text-2);
 }
-.ec-vocab-trans { font-size: 13px; color: var(--dsw-alias-label-secondary, #5c6370); margin-top: 2px; }
-.ec-vocab-front-hint { margin-top: 14px; font-size: 11.5px; color: var(--dsw-alias-label-tertiary, #8a8f98); }
+.ec-vocab-trans { font-size: 13px; color: var(--ec-text-2); margin-top: 2px; }
+.ec-vocab-front-hint { margin-top: 14px; font-size: 11.5px; color: var(--ec-text-3); }
 .ec-vocab-trans-line { font-size: 14.5px; line-height: 1.6; }
 .ec-vocab-grade-row {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -5199,22 +5697,22 @@ CSS_CHUNKS.push(`
 }
 .ec-vocab-grade-btn {
   width: 100%; padding: 10px 6px; border-radius: 10px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
-  color: var(--dsw-alias-label-primary, #1f2329);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface);
+  color: var(--ec-text);
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   transition: border-color .12s ease, background .12s ease;
 }
-.ec-vocab-grade-btn:hover:not([disabled]) { background: var(--dsw-alias-bg-layer-2, #f2f4f7); }
+.ec-vocab-grade-btn:hover:not([disabled]) { background: var(--ec-surface-2); }
 .ec-vocab-grade-btn[disabled] { opacity: .5; cursor: not-allowed; }
-.ec-vocab-kbd { font-size: 10.5px; font-weight: 500; color: var(--dsw-alias-label-tertiary, #8a8f98); }
+.ec-vocab-kbd { font-size: 10.5px; font-weight: 500; color: var(--ec-text-3); }
 .ec-vocab-search-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ec-vocab-search-row > .ec-input { flex: 1 1 220px; }
 .ec-vocab-line-item, .ec-vocab-book-row {
   display: flex; align-items: center; gap: 10px; padding: 9px 12px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec); border-radius: 8px;
-  background: var(--dsw-alias-bg-base, #ffffff);
+  border: 1px solid var(--ec-border); border-radius: 8px;
+  background: var(--ec-bg);
 }
 .ec-vocab-line-item + .ec-vocab-line-item,
 .ec-vocab-book-row + .ec-vocab-book-row { margin-top: 8px; }
@@ -5231,10 +5729,10 @@ CSS_CHUNKS.push(`
 .ec-vocab-ai-section { margin-bottom: 12px; }
 .ec-vocab-ai-label {
   font-size: 12px; font-weight: 600;
-  color: var(--dsw-alias-label-secondary, #5c6370); margin-bottom: 3px;
+  color: var(--ec-text-2); margin-bottom: 3px;
 }
 .ec-vocab-ai-example {
-  padding: 7px 10px; border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  padding: 7px 10px; border: 1px solid var(--ec-border);
   border-radius: 8px;
 }
 .ec-vocab-ai-example + .ec-vocab-ai-example { margin-top: 6px; }
@@ -5254,29 +5752,29 @@ CSS_CHUNKS.push(`
 }
 .ec-vocab-spell-prompt {
   font-size: 15px; line-height: 1.6; font-weight: 560;
-  color: var(--dsw-alias-label-primary, #1f2329);
+  color: var(--ec-text);
 }
 .ec-vocab-spell-speak {
   display: inline-flex; align-items: center; justify-content: center;
   width: 42px; height: 42px; flex: 0 0 auto; border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--ec-brand, #4e6bff) 34%, transparent);
-  background: color-mix(in srgb, var(--ec-brand, #4e6bff) 9%, transparent);
-  color: var(--ec-brand, #4e6bff); cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--ec-brand) 34%, transparent);
+  background: color-mix(in srgb, var(--ec-brand) 9%, transparent);
+  color: var(--ec-brand); cursor: pointer;
   transition: background .12s ease, transform .12s ease;
 }
-.ec-vocab-spell-speak:hover { background: color-mix(in srgb, var(--ec-brand, #4e6bff) 18%, transparent); }
+.ec-vocab-spell-speak:hover { background: color-mix(in srgb, var(--ec-brand) 18%, transparent); }
 .ec-vocab-spell-speak:active { transform: scale(.94); }
-.ec-vocab-spell-speak:focus-visible { outline: 2px solid var(--ec-brand, #4e6bff); outline-offset: 2px; }
+.ec-vocab-spell-speak:focus-visible { outline: 2px solid var(--ec-brand); outline-offset: 2px; }
 .ec-vocab-spell-speak.is-speaking svg { animation: ec-vocab-speak-spin .9s linear infinite; }
 .ec-vocab-spell-context {
   margin-top: 12px; padding: 9px 12px; border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
+  background: var(--ec-surface-2);
   font-size: 13.5px; line-height: 1.8;
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  color: var(--ec-text-2);
 }
 .ec-vocab-spell-blank {
   display: inline-block; min-width: 62px; margin: 0 2px;
-  border-bottom: 2px solid var(--dsw-alias-brand-primary, #5b6cff);
+  border-bottom: 2px solid var(--ec-brand);
   text-align: center; line-height: 1.2;
 }
 .ec-vocab-spell-input {
@@ -5295,41 +5793,41 @@ CSS_CHUNKS.push(`
 }
 .ec-vocab-spell-char {
   min-width: 12px; text-align: center;
-  color: var(--dsw-alias-label-primary, #1f2329);
+  color: var(--ec-text);
 }
 .ec-vocab-spell-char[data-ok="false"] {
-  color: var(--dsw-alias-state-error-primary, #e5484d);
-  text-decoration: underline wavy var(--dsw-alias-state-error-primary, #e5484d);
+  color: var(--ec-bad);
+  text-decoration: underline wavy var(--ec-bad);
   text-underline-offset: 3px;
 }
-.ec-vocab-spell-char.is-missing { color: var(--dsw-alias-label-tertiary, #8a8f98); text-decoration: none; }
+.ec-vocab-spell-char.is-missing { color: var(--ec-text-3); text-decoration: none; }
 .ec-vocab-spell-char.is-extra { text-decoration: line-through; }
 .ec-vocab-spell-caret {
   width: 2px; height: 20px; border-radius: 1px; margin-left: 1px;
-  background: var(--dsw-alias-brand-primary, #5b6cff);
+  background: var(--ec-brand);
   animation: ec-vocab-spell-blink 1s steps(2, start) infinite;
 }
 @keyframes ec-vocab-spell-blink { 50% { opacity: 0; } }
 .ec-vocab-spell-answer {
   display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
   margin-top: 10px; padding: 8px 12px; border-radius: 10px;
-  border: 1px dashed var(--dsw-alias-border-l2, #cfd4da);
+  border: 1px dashed var(--ec-border-strong);
 }
 .ec-vocab-spell-target {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 18px; font-weight: 700; letter-spacing: 1.5px;
 }
 .ec-vocab-spell-target > span[data-ok="false"] {
-  color: var(--dsw-alias-state-error-primary, #e5484d);
-  text-decoration: underline wavy var(--dsw-alias-state-error-primary, #e5484d);
+  color: var(--ec-bad);
+  text-decoration: underline wavy var(--ec-bad);
   text-underline-offset: 3px;
 }
 .ec-vocab-spell-verdict {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   margin-top: 12px; padding: 9px 12px; border-radius: 10px;
   font-size: 13px; font-weight: 560;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface);
 }
 .ec-vocab-spell-verdict[data-tone="ok"] {
   color: var(--ec-ok);
@@ -5348,7 +5846,7 @@ CSS_CHUNKS.push(`
 }
 .ec-vocab-spell-suggest {
   margin-left: auto; font-size: 11.5px; font-weight: 500;
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  color: var(--ec-text-2);
 }
 .ec-vocab-spell-toggles {
   display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap;
@@ -5356,20 +5854,99 @@ CSS_CHUNKS.push(`
 }
 .ec-vocab-spell-toggle {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: 12px; color: var(--dsw-alias-label-secondary, #5c6370);
+  font-size: 12px; color: var(--ec-text-2);
 }
 .ec-vocab-spell-toggle[data-disabled="true"] { opacity: .55; }
 .ec-vocab-spell-grade-btn[data-suggested="true"] {
-  border-color: color-mix(in srgb, var(--ec-brand, #4e6bff) 62%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ec-brand, #4e6bff) 32%, transparent);
+  border-color: color-mix(in srgb, var(--ec-brand) 62%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ec-brand) 32%, transparent);
 }
 .ec-vocab-spell-hint {
   margin-top: 8px; font-size: 11.5px;
-  color: var(--dsw-alias-label-tertiary, #8a8f98);
+  color: var(--ec-text-3);
 }
 @media (prefers-reduced-motion: reduce) {
   .ec-vocab-spell-caret { animation: none; }
   .ec-vocab-spell-speak.is-speaking svg { animation: none; }
+}
+`);
+CSS_CHUNKS.push(`
+.ec-vocab-stage { width: 100%; max-width: 680px; margin-left: auto; margin-right: auto; }
+.ec-vocab-flip, .ec-vocab-spell-card { max-width: 680px; margin-left: auto; margin-right: auto; }
+/* --- review card: word first, phonetic / context secondary --- */
+.ec-vocab-flip .ec-flip-inner { min-height: 272px; }
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) { padding: 30px 24px; }
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-vocab-word {
+  font-size: 38px; font-weight: 780; line-height: 1.14; letter-spacing: -.8px;
+}
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-vocab-phonetic {
+  font-size: 14px; letter-spacing: .2px; color: var(--ec-text-2);
+}
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-small { font-size: 13.5px; line-height: 1.65; }
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-vocab-speak { width: 30px; height: 30px; }
+.ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-vocab-front-hint { margin-top: 18px; }
+.ec-vocab-flip .ec-flip-back .ec-vocab-trans-line { font-size: 15px; line-height: 1.68; }
+/* --- spelling: one verdict colour per character, from theme tokens --- */
+.ec-vocab-stage .ec-vocab-spell-input { font-size: 21px; letter-spacing: 4px; }
+.ec-vocab-spell-input[data-verdict="ok"] {
+  border-color: color-mix(in srgb, var(--ec-ok) 60%, transparent);
+  background: color-mix(in srgb, var(--ec-ok) 7%, var(--ec-surface));
+}
+.ec-vocab-spell-input[data-verdict="warn"] {
+  border-color: color-mix(in srgb, var(--ec-warn) 60%, transparent);
+  background: color-mix(in srgb, var(--ec-warn) 7%, var(--ec-surface));
+}
+.ec-vocab-spell-input[data-verdict="bad"] {
+  border-color: color-mix(in srgb, var(--ec-bad) 60%, transparent);
+  background: color-mix(in srgb, var(--ec-bad) 7%, var(--ec-surface));
+}
+.ec-vocab-spell-char {
+  min-width: 13px; padding: 1px 2px; border-radius: 5px; line-height: 1.35;
+  color: var(--ec-text);
+  transition: color .1s ease, background .1s ease;
+}
+.ec-vocab-spell-char[data-ok="true"] {
+  color: var(--ec-ok);
+  background: color-mix(in srgb, var(--ec-ok) 13%, transparent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ec-ok) 52%, transparent);
+  text-underline-offset: 3px;
+}
+.ec-vocab-spell-char[data-ok="false"] {
+  color: var(--ec-bad);
+  background: color-mix(in srgb, var(--ec-bad) 13%, transparent);
+  text-decoration: underline wavy var(--ec-bad);
+  text-underline-offset: 3px;
+}
+.ec-vocab-spell-char.is-missing {
+  color: var(--ec-text-3);
+  background: var(--ec-surface-2);
+  border-bottom: 1px dashed color-mix(in srgb, var(--ec-text-3) 55%, transparent);
+  text-decoration: none;
+}
+.ec-vocab-spell-char.is-extra {
+  text-decoration: line-through;
+  text-decoration-color: var(--ec-bad);
+}
+.ec-vocab-spell-target > span[data-ok="false"][data-typed="true"] {
+  color: var(--ec-bad);
+  background: color-mix(in srgb, var(--ec-bad) 11%, transparent);
+  border-radius: 4px;
+  text-decoration: underline wavy var(--ec-bad);
+  text-underline-offset: 3px;
+}
+.ec-vocab-spell-target > span[data-ok="false"][data-typed="false"] {
+  color: var(--ec-text-3); text-decoration: none;
+}
+@media (max-width: 720px) {
+  .ec-vocab-stage, .ec-vocab-flip, .ec-vocab-spell-card { max-width: none; }
+  .ec-vocab-flip .ec-flip-inner { min-height: 236px; }
+  .ec-vocab-flip .ec-flip-face:not(.ec-flip-back) { padding: 24px 16px; }
+  .ec-vocab-flip .ec-flip-face:not(.ec-flip-back) .ec-vocab-word {
+    font-size: 30px; letter-spacing: -.4px;
+  }
+  .ec-vocab-stage .ec-vocab-spell-input { font-size: 19px; letter-spacing: 3px; }
+  .ec-vocab-spell-chars { font-size: 16px; }
 }
 `);
 const VocabPageSize = 50;
@@ -5575,7 +6152,7 @@ function VocabStars(count) {
       key: index,
       name: 'star',
       size: 11,
-      style: { color: 'var(--dsw-alias-state-warn-primary, #d98a00)' },
+      style: { color: 'var(--ec-warn)' },
     }));
   }
   return h('span', {
@@ -6398,7 +6975,7 @@ function VocabularyView(props) {
     const collins = Number(entry.collins) || 0;
     const isNew = Boolean(card && card.isNew);
     const isSuggested = Boolean(card && card.suggested);
-    return h('div', null,
+    return h('div', { className: 'ec-vocab-stage' },
       h('div', { className: 'ec-row-between', style: { marginBottom: 10 } },
         h('div', { className: 'ec-row', style: { gap: 6 } },
           h(Pill, { tone: 'brand' }, `${L('进度', 'Progress')} ${reviewIndex + 1} / ${queue.length}`),
@@ -6543,15 +7120,15 @@ function VocabularyView(props) {
             marginTop: 12,
             padding: '12px 14px',
             borderRadius: 10,
-            border: '1px dashed color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d98a00) 45%, transparent)',
-            background: 'color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d98a00) 6%, transparent)',
+            border: '1px dashed color-mix(in srgb, var(--ec-warn) 45%, transparent)',
+            background: 'color-mix(in srgb, var(--ec-warn) 6%, transparent)',
           },
         },
-          h('div', { className: 'ec-small', style: { color: 'var(--dsw-alias-state-warn-primary, #d98a00)', marginBottom: 8 } },
+          h('div', { className: 'ec-small', style: { color: 'var(--ec-warn)', marginBottom: 8 } },
             L('当前后端是旧版本，还不能从词库按词频推荐新词；重启一次 dsh web 后会自动启用。先用内置 CET-6 词表开始背吧：', 'The running backend is an older build, so frequency-ranked suggestions are not available yet. Restart dsh web to enable them. Meanwhile you can start with the built-in CET-6 list:')),
           h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 6, marginBottom: 10 } },
             offlineBatch.slice(0, 6).map(function renderOfflineWord(item) {
-              return h('div', { key: item[0], style: { padding: '6px 8px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-2, #eef1f7)' } },
+              return h('div', { key: item[0], style: { padding: '6px 8px', borderRadius: 8, background: 'var(--ec-surface-2)' } },
                 h('div', { className: 'ec-mono', style: { fontWeight: 640, fontSize: 13 } }, item[0]),
                 h('div', { className: 'ec-tiny ec-muted' }, item[2]),
               );
@@ -6640,6 +7217,7 @@ function VocabularyView(props) {
       nodes.push(h('span', {
         key: `spell-target-${index}`,
         'data-ok': ok ? 'true' : 'false',
+        'data-typed': typedChar ? 'true' : 'false',
       }, goal.charAt(index)));
     }
     return nodes;
@@ -6836,7 +7414,7 @@ function VocabularyView(props) {
           },
         }, L('跳过', 'Skip')),
       });
-    return h('div', null,
+    return h('div', { className: 'ec-vocab-stage' },
       h('div', { className: 'ec-row-between', style: { marginBottom: 10 } },
         h('div', { className: 'ec-row', style: { gap: 6 } },
           h(Pill, { tone: 'brand' }, `${L('进度', 'Progress')} ${spellIndex + 1} / ${queue.length}`),
@@ -7353,26 +7931,26 @@ CSS_CHUNKS.push(`
   cursor: pointer;
   transition: background .15s, color .15s;
 }
-.ec-listening-line:hover { background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #f2f4f7) 72%, transparent); }
+.ec-listening-line:hover { background: color-mix(in srgb, var(--ec-surface-2) 72%, transparent); }
 .ec-listening-line[data-active="true"] {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 12%, transparent);
+  background: color-mix(in srgb, var(--ec-brand) 12%, transparent);
 }
 .ec-listening-line[data-active="true"] .ec-script-text {
-  color: var(--dsw-alias-brand-primary, #5b6cff);
+  color: var(--ec-brand);
   font-weight: 560;
 }
-.ec-listening-line[data-active="true"] .ec-speaker { color: var(--dsw-alias-brand-primary, #5b6cff); }
+.ec-listening-line[data-active="true"] .ec-speaker { color: var(--ec-brand); }
 .ec-listening-now {
   margin-top: 8px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
   font-size: 12.5px;
   line-height: 1.6;
 }
 .ec-listening-translation {
-  border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-top: 1px dashed var(--ec-border);
   margin-top: 10px;
   padding-top: 10px;
 }
@@ -7380,8 +7958,8 @@ CSS_CHUNKS.push(`
   margin-top: 8px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
   font-size: 12.5px;
   line-height: 1.65;
 }
@@ -7395,16 +7973,16 @@ CSS_CHUNKS.push(`
   margin-top: 10px;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  background: var(--dsw-alias-bg-layer-1, #fff);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface);
 }
-.ec-dictation-ok { border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, #2f9e63) 45%, transparent); }
-.ec-dictation-bad { border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #c98a1b) 45%, transparent); }
+.ec-dictation-ok { border-color: color-mix(in srgb, var(--ec-ok) 45%, transparent); }
+.ec-dictation-bad { border-color: color-mix(in srgb, var(--ec-warn) 45%, transparent); }
 .ec-dictation-text {
   margin-top: 4px;
   font-size: 13.5px;
   line-height: 1.7;
-  color: var(--dsw-alias-label-primary, #23252b);
+  color: var(--ec-text);
 }
 `);
 CSS_CHUNKS.push(`
@@ -7416,11 +7994,11 @@ CSS_CHUNKS.push(`
 .ec-listening-paper-q {
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-top: 1px dashed var(--ec-border);
 }
 .ec-listening-paper-review {
   padding: 10px 0;
-  border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-top: 1px dashed var(--ec-border);
 }
 .ec-listening-paper-review:first-child { border-top: 0; }
 `);
@@ -7597,7 +8175,7 @@ CSS_CHUNKS.push(`
   .ec-listening-real-error { margin-top: 8px; color: var(--ec-bad); font-size: 12px; line-height: 1.6; }
   .ec-listening-real-audio { width: 100%; margin-top: 12px; }
   .ec-listening-drill { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-  .ec-listening-shadow-text { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2, #f2f4f7); font-size: 13.5px; line-height: 1.75; }
+  .ec-listening-shadow-text { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--ec-surface-2); font-size: 13.5px; line-height: 1.75; }
   .ec-listening-lookup-results { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
   .ec-listening-daily-done { display: inline-flex; align-items: center; gap: 6px; color: var(--ec-ok); font-size: 12.5px; }
 `);
@@ -7926,7 +8504,7 @@ function ListeningView(props) {
             className: 'ec-list-item',
             onClick: () => realStart(paperId),
           },
-            h('span', { style: { flex: '0 0 auto', color: 'var(--dsw-alias-brand-primary, #5b6cff)' } },
+            h('span', { style: { flex: '0 0 auto', color: 'var(--ec-brand)' } },
               h(Icon, { name: 'headphones', size: 18 })),
             h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
               h('div', { className: 'ec-h3', style: { margin: 0 } }, ListeningRealPaperTitle(paper)),
@@ -7939,7 +8517,7 @@ function ListeningView(props) {
               : progressCount > 0
                 ? h(Pill, { tone: 'brand' }, L('继续 ', 'Resume ') + String(progressCount) + '/25')
                 : h(Pill, {}, L('未做', 'New')),
-            h(Icon, { name: 'chevron-right', size: 15, style: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)' } }),
+            h(Icon, { name: 'chevron-right', size: 15, style: { color: 'var(--ec-text-3)' } }),
           );
         })),
     );
@@ -8158,12 +8736,12 @@ CSS_CHUNKS.push(`
   cursor: pointer;
 }
 .ec-reading-card:hover {
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 55%, var(--dsw-alias-border-l1, #e5e8ec));
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 10%, transparent);
+  border-color: color-mix(in srgb, var(--ec-brand) 55%, var(--ec-border));
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--ec-brand) 10%, transparent);
   transform: translateY(-1px);
 }
 .ec-reading-card:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary, #5b6cff);
+  outline: 2px solid var(--ec-brand);
   outline-offset: 2px;
 }
 .ec-reading-card:active { transform: none; }
@@ -8171,7 +8749,7 @@ CSS_CHUNKS.push(`
   white-space: pre-wrap;
   font-size: 14px;
   line-height: 1.95;
-  color: var(--dsw-alias-label-primary, #1f2329);
+  color: var(--ec-text);
 }
 .ec-reading-blank {
   display: inline-flex;
@@ -8181,10 +8759,10 @@ CSS_CHUNKS.push(`
   min-height: 24px;
   margin: 0 3px;
   padding: 0 7px;
-  border: 1px dashed var(--dsw-alias-border-l2, #cfd4da);
+  border: 1px dashed var(--ec-border-strong);
   border-radius: 6px;
-  background: var(--dsw-alias-bg-base, #fff);
-  color: var(--dsw-alias-brand-primary, #5b6cff);
+  background: var(--ec-bg);
+  color: var(--ec-brand);
   font: inherit;
   font-size: 12.5px;
   line-height: 1.4;
@@ -8193,31 +8771,31 @@ CSS_CHUNKS.push(`
   transition: border-color .12s, background .12s, box-shadow .12s;
 }
 .ec-reading-blank:hover {
-  border-color: var(--dsw-alias-brand-primary, #5b6cff);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 8%, transparent);
+  border-color: var(--ec-brand);
+  background: color-mix(in srgb, var(--ec-brand) 8%, transparent);
 }
 .ec-reading-blank[data-active="true"] {
   border-style: solid;
-  border-color: var(--dsw-alias-brand-primary, #5b6cff);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 18%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 10%, transparent);
+  border-color: var(--ec-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ec-brand) 18%, transparent);
+  background: color-mix(in srgb, var(--ec-brand) 10%, transparent);
 }
 .ec-reading-blank[data-filled="true"] {
   border-style: solid;
-  border-color: var(--dsw-alias-border-l2, #cfd4da);
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-primary, #1f2329);
+  border-color: var(--ec-border-strong);
+  background: var(--ec-surface-2);
+  color: var(--ec-text);
   font-weight: 560;
 }
 .ec-reading-blank[data-state="ok"] {
-  border-color: var(--dsw-alias-state-success-primary, #22a06b);
-  color: var(--dsw-alias-state-success-primary, #22a06b);
-  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #22a06b) 9%, transparent);
+  border-color: var(--ec-ok);
+  color: var(--ec-ok);
+  background: color-mix(in srgb, var(--ec-ok) 9%, transparent);
 }
 .ec-reading-blank[data-state="bad"] {
-  border-color: var(--dsw-alias-state-error-primary, #e5484d);
-  color: var(--dsw-alias-state-error-primary, #e5484d);
-  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 8%, transparent);
+  border-color: var(--ec-bad);
+  color: var(--ec-bad);
+  background: color-mix(in srgb, var(--ec-bad) 8%, transparent);
 }
 .ec-reading-blank.is-skip {
   border-style: dotted;
@@ -8230,36 +8808,36 @@ CSS_CHUNKS.push(`
   gap: 7px;
   width: 100%;
   padding: 7px 9px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  border: 1px solid var(--ec-border);
   border-radius: 8px;
-  background: var(--dsw-alias-bg-base, #fff);
+  background: var(--ec-surface-2);
   font: inherit;
   font-size: 13px;
-  color: var(--dsw-alias-label-primary, #1f2329);
+  color: var(--ec-text);
   text-align: left;
   cursor: pointer;
   transition: border-color .12s, background .12s, opacity .12s;
 }
 .ec-reading-word:hover {
-  border-color: var(--dsw-alias-brand-primary, #5b6cff);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 6%, transparent);
+  border-color: var(--ec-brand);
+  background: color-mix(in srgb, var(--ec-brand) 6%, transparent);
 }
 .ec-reading-word[data-used="true"] {
   opacity: .55;
   border-style: dashed;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
+  background: var(--ec-surface-2);
 }
 .ec-reading-word[data-correct="true"] {
   opacity: 1;
-  border-color: var(--dsw-alias-state-success-primary, #22a06b);
-  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #22a06b) 10%, transparent);
+  border-color: var(--ec-ok);
+  background: color-mix(in srgb, var(--ec-ok) 10%, transparent);
 }
 .ec-reading-word:disabled { cursor: default; }
 .ec-reading-word-key {
   flex: 0 0 16px;
   font-size: 11px;
   font-weight: 700;
-  color: var(--dsw-alias-label-tertiary, #8a8f98);
+  color: var(--ec-text-3);
 }
 .ec-reading-nav { display: flex; flex-wrap: wrap; gap: 6px; }
 .ec-reading-nav-btn {
@@ -8269,23 +8847,23 @@ CSS_CHUNKS.push(`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  border: 1px solid var(--ec-border);
   border-radius: 8px;
-  background: var(--dsw-alias-bg-base, #fff);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-bg);
+  color: var(--ec-text-2);
   font: inherit;
   font-size: 12.5px;
   cursor: pointer;
   transition: border-color .12s, background .12s, color .12s;
 }
 .ec-reading-nav-btn:hover {
-  border-color: var(--dsw-alias-brand-primary, #5b6cff);
-  color: var(--dsw-alias-brand-primary, #5b6cff);
+  border-color: var(--ec-brand);
+  color: var(--ec-brand);
 }
 .ec-reading-nav-btn[data-answered="true"] {
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 45%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 12%, transparent);
-  color: var(--dsw-alias-brand-primary, #5b6cff);
+  border-color: color-mix(in srgb, var(--ec-brand) 45%, transparent);
+  background: color-mix(in srgb, var(--ec-brand) 12%, transparent);
+  color: var(--ec-brand);
   font-weight: 660;
 }
 .ec-reading-nav-btn[data-flagged="true"]::after {
@@ -8296,17 +8874,17 @@ CSS_CHUNKS.push(`
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--dsw-alias-state-warn-primary, #f5a623);
+  background: var(--ec-warn);
 }
 .ec-reading-nav-btn[data-result="ok"] {
-  border-color: var(--dsw-alias-state-success-primary, #22a06b);
-  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #22a06b) 12%, transparent);
-  color: var(--dsw-alias-state-success-primary, #22a06b);
+  border-color: var(--ec-ok);
+  background: color-mix(in srgb, var(--ec-ok) 12%, transparent);
+  color: var(--ec-ok);
 }
 .ec-reading-nav-btn[data-result="bad"] {
-  border-color: var(--dsw-alias-state-error-primary, #e5484d);
-  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 10%, transparent);
-  color: var(--dsw-alias-state-error-primary, #e5484d);
+  border-color: var(--ec-bad);
+  background: color-mix(in srgb, var(--ec-bad) 10%, transparent);
+  color: var(--ec-bad);
 }
 .ec-reading-flag {
   display: inline-flex;
@@ -8317,18 +8895,18 @@ CSS_CHUNKS.push(`
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
-  color: var(--dsw-alias-label-tertiary, #8a8f98);
+  color: var(--ec-text-3);
   cursor: pointer;
   transition: color .12s, background .12s, border-color .12s;
 }
 .ec-reading-flag:hover {
-  color: var(--dsw-alias-state-warn-primary, #f5a623);
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
+  color: var(--ec-warn);
+  background: var(--ec-surface-2);
 }
 .ec-reading-flag[data-active="true"] {
-  color: var(--dsw-alias-state-warn-primary, #f5a623);
-  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f5a623) 40%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f5a623) 10%, transparent);
+  color: var(--ec-warn);
+  border-color: color-mix(in srgb, var(--ec-warn) 40%, transparent);
+  background: color-mix(in srgb, var(--ec-warn) 10%, transparent);
 }
 .ec-reading-slotgrid {
   display: grid;
@@ -8339,19 +8917,19 @@ CSS_CHUNKS.push(`
   display: flex;
   align-items: center;
   gap: 4px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  border: 1px solid var(--ec-border);
   border-radius: 8px;
   padding: 3px 4px 3px 3px;
-  background: var(--dsw-alias-bg-base, #fff);
+  background: var(--ec-bg);
   transition: border-color .12s, background .12s;
 }
 .ec-reading-slot-row[data-active="true"] {
-  border-color: var(--dsw-alias-brand-primary, #5b6cff);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 6%, transparent);
+  border-color: var(--ec-brand);
+  background: color-mix(in srgb, var(--ec-brand) 6%, transparent);
 }
 .ec-reading-slot-row[data-filled="true"] .ec-reading-slot-no {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b6cff) 14%, transparent);
-  color: var(--dsw-alias-brand-primary, #5b6cff);
+  background: color-mix(in srgb, var(--ec-brand) 14%, transparent);
+  color: var(--ec-brand);
 }
 .ec-reading-slot {
   flex: 1 1 auto;
@@ -8365,11 +8943,11 @@ CSS_CHUNKS.push(`
   border-radius: 6px;
   font: inherit;
   font-size: 12.5px;
-  color: var(--dsw-alias-label-primary, #1f2329);
+  color: var(--ec-text);
   text-align: left;
   cursor: pointer;
 }
-.ec-reading-slot:hover { background: var(--dsw-alias-bg-layer-2, #f2f4f7); }
+.ec-reading-slot:hover { background: var(--ec-surface-2); }
 .ec-reading-slot-no {
   flex: 0 0 20px;
   height: 20px;
@@ -8379,22 +8957,22 @@ CSS_CHUNKS.push(`
   justify-content: center;
   font-size: 11px;
   font-weight: 700;
-  color: var(--dsw-alias-label-secondary, #5c6370);
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
+  color: var(--ec-text-2);
+  background: var(--ec-surface-2);
 }
 .ec-reading-detail {
   padding: 9px 0 9px 10px;
-  border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
-  border-left: 3px solid var(--dsw-alias-border-l2, #cfd4da);
+  border-top: 1px dashed var(--ec-border);
+  border-left: 3px solid var(--ec-border-strong);
   margin-left: 2px;
 }
-.ec-reading-detail[data-correct="true"] { border-left-color: var(--dsw-alias-state-success-primary, #22a06b); }
-.ec-reading-detail[data-correct="false"] { border-left-color: var(--dsw-alias-state-error-primary, #e5484d); }
+.ec-reading-detail[data-correct="true"] { border-left-color: var(--ec-ok); }
+.ec-reading-detail[data-correct="false"] { border-left-color: var(--ec-bad); }
 .ec-reading-translation {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  border-top: 1px dashed var(--ec-border);
+  color: var(--ec-text-2);
   line-height: 1.85;
 }
 .ec-reading-timerbox {
@@ -8402,12 +8980,12 @@ CSS_CHUNKS.push(`
   align-items: center;
   gap: 6px;
   padding: 3px 9px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  border: 1px solid var(--ec-border);
   border-radius: 999px;
-  background: var(--dsw-alias-bg-base, #fff);
+  background: var(--ec-bg);
 }
 .ec-reading-timerbox[data-urgent="true"] {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 45%, transparent);
+  border-color: color-mix(in srgb, var(--ec-bad) 45%, transparent);
 }
 .ec-reading-para {
   display: flex;
@@ -8418,7 +8996,7 @@ CSS_CHUNKS.push(`
   transition: background .12s;
 }
 .ec-reading-para + .ec-reading-para { margin-top: 4px; }
-.ec-reading-para:hover { background: var(--dsw-alias-bg-layer-2, #f2f4f7); }
+.ec-reading-para:hover { background: var(--ec-surface-2); }
 @media (max-width: 700px) {
   .ec-reading-article-text { font-size: 13.5px; line-height: 1.9; }
 }
@@ -8651,24 +9229,24 @@ function ReadingRealAiMerge(results) {
 CSS_CHUNKS.push(`
 .ec-reading-ai-translation {
   white-space: pre-wrap; font-size: 13.5px; line-height: 1.9;
-  color: var(--dsw-alias-label-primary, #1f2329);
+  color: var(--ec-text);
 }
 .ec-reading-ai-section { margin-top: 12px; }
 .ec-reading-ai-heading {
-  font-size: 12.5px; font-weight: 660; color: var(--dsw-alias-label-secondary, #5b6474);
+  font-size: 12.5px; font-weight: 660; color: var(--ec-text-2);
   margin-bottom: 6px; letter-spacing: .01em;
 }
 .ec-reading-ai-points { display: grid; gap: 10px; max-height: 360px; overflow: auto; padding-right: 4px; }
 .ec-reading-ai-point {
   padding: 8px 10px; border-radius: 10px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #f2f4f7) 55%, transparent);
+  border: 1px solid var(--ec-border);
+  background: color-mix(in srgb, var(--ec-surface-2) 55%, transparent);
 }
 .ec-reading-ai-sentence {
   font-size: 13px; line-height: 1.7; font-style: italic;
-  color: var(--dsw-alias-label-primary, #1f2329);
+  color: var(--ec-text);
 }
-.ec-reading-ai-word { padding: 5px 0; border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec); }
+.ec-reading-ai-word { padding: 5px 0; border-top: 1px dashed var(--ec-border); }
 .ec-reading-ai-word:first-child { border-top: 0; }
 .ec-reading-ai-phrase-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ec-reading-ai-phrase-main .ec-btn { margin-left: auto; }
@@ -8720,15 +9298,15 @@ CSS_CHUNKS.push(`
 .ec-reading-plan { display: grid; gap: 8px; }
 .ec-reading-plan-row {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
-  border-radius: 12px; background: var(--dsw-alias-bg-layer-1, #fff);
+  padding: 10px 12px; border: 1px solid var(--ec-border);
+  border-radius: 12px; background: var(--ec-surface);
 }
 .ec-reading-plan-row[data-done="true"] {
   background: color-mix(in srgb, var(--ec-ok, #12a06b) 6%, transparent);
 }
 .ec-reading-plan-main { flex: 1 1 190px; min-width: 0; }
 .ec-reading-plan-title { font-size: 14px; font-weight: 640; }
-.ec-reading-word-item { padding: 8px 0; border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec); }
+.ec-reading-word-item { padding: 8px 0; border-top: 1px dashed var(--ec-border); }
 .ec-reading-word-item:first-child { border-top: 0; }
 .ec-reading-cloze-bank { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 `);
@@ -8741,8 +9319,8 @@ CSS_CHUNKS.push(`
 .ec-reading-real-blank {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 42px; height: 26px; margin: 0 3px; padding: 0 8px;
-  border-radius: 8px; border: 1px dashed var(--dsw-alias-border-l2, #cbd2dc);
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7); color: var(--dsw-alias-label-secondary, #5b6474);
+  border-radius: 8px; border: 1px dashed var(--ec-border-strong);
+  background: var(--ec-surface-2); color: var(--ec-text-2);
   font-size: 12.5px; font-weight: 640; cursor: pointer; vertical-align: middle;
 }
 .ec-reading-real-blank[data-filled="true"] {
@@ -8751,13 +9329,13 @@ CSS_CHUNKS.push(`
   color: var(--ec-brand, #4e6bff);
 }
 .ec-reading-real-statement {
-  padding: 10px 0; border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  padding: 10px 0; border-top: 1px dashed var(--ec-border);
 }
 .ec-reading-real-statement:first-child { border-top: 0; }
 .ec-reading-real-letter {
   width: 30px; height: 28px; border-radius: 8px; cursor: pointer;
-  border: 1px solid var(--dsw-alias-border-l1, #e0e4ea);
-  background: var(--dsw-alias-bg-layer-1, #fff); color: var(--dsw-alias-label-secondary, #5b6474);
+  border: 1px solid var(--ec-border);
+  background: var(--ec-surface); color: var(--ec-text-2);
   font-size: 12.5px; font-weight: 640;
 }
 .ec-reading-real-letter[data-active="true"] {
@@ -8767,7 +9345,7 @@ CSS_CHUNKS.push(`
 }
 .ec-reading-real-submit {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--ec-border);
 }
 `);
 function ReadingView(props) {
@@ -9303,7 +9881,7 @@ function ReadingView(props) {
                 return h('div', {
                   key: entry.section.id,
                   className: 'ec-row-between',
-                  style: { gap: 10, flexWrap: 'wrap', padding: '8px 0', borderTop: '1px dashed var(--dsw-alias-border-l1, #e5e8ec)' },
+                  style: { gap: 10, flexWrap: 'wrap', padding: '8px 0', borderTop: '1px dashed var(--ec-border)' },
                 },
                   h('div', { className: 'ec-row', style: { gap: 8, flexWrap: 'wrap' } },
                     h(Pill, { tone: 'brand' }, ReadingRealKindLabel(entry.section.kind)),
@@ -9704,6 +10282,7 @@ function WritingView(props) {
   const [historyKey, setHistoryKey] = React.useState(0);
   const timer = useTimer(minutes * 60);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=writing'), []);
+  const outFocus = useOutReviewFocus(attempt);
   const words = OutWordCount(essay);
   const minWords = mode === 'ielts' ? (taskType === 'task1' ? 150 : 250) : 150;
   const maxWords = mode === 'ielts' ? 0 : 200;
@@ -9772,7 +10351,7 @@ function WritingView(props) {
       .finally(() => setBusy(false));
   }
   function renderConfig() {
-    return h(Card, null,
+    return h(Card, { title: L('题目与设置', 'Prompt & settings') },
       h('div', { className: 'ec-out-config' },
         h('div', { className: 'ec-out-config-row' },
           h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('评分标准', 'Standard')),
@@ -9794,7 +10373,7 @@ function WritingView(props) {
             : null,
         ),
         h(OutputBankSelect, { bank, exam: mode, value: bankId, onChange: applyPrompt }),
-        h('div', { className: 'ec-grid ec-grid-2', style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 } },
+        h('div', { className: 'ec-grid ec-grid-2' },
           h(Field, { label: L('英文题干', 'Question (English)') },
             h(Input, { value: prompt, onChange: setPrompt, placeholder: L('从上方真题题库选择，或粘贴任意真题题干', 'Pick a verified prompt above or paste your own') }),
           ),
@@ -9847,19 +10426,43 @@ function WritingView(props) {
       ),
     );
   }
-  function renderFeedback() {
-    if (!attempt) {
-      return h(Card, { title: L('评分结果', 'Score sheet') },
-        h(Empty, {
-          icon: 'pen',
-          title: L('交卷后显示评分', 'Your score appears here'),
-          desc: mode === 'ielts'
-            ? L('四维分数、离 6.5/7.0 的差距、逐句病句与 6.5→7.0 升格。', 'Four criteria, the 6.5/7.0 gap, sentence fixes and band-7 upgrades.')
-            : L('三维分数、逐句病句与升格表达。', 'Three dimensions, sentence fixes and upgrades.'),
-        }),
-      );
-    }
-    return h(OutputFeedback, { attempt });
+  function backToEditor() {
+    setAttempt(null);
+  }
+  /** 对照复盘左栏：本次题目 + 我的原文（sticky，长文可滚动）。 */
+  function renderReviewSource() {
+    const source = attempt || {};
+    const text = String(source.text || '');
+    const words = Number(source.wordCount) || OutWordCount(text);
+    const taskLabel = source.taskType === 'task1' ? 'Task 1' : source.taskType === 'task2' ? 'Task 2' : L('作文', 'Essay');
+    return h('div', { className: 'ec-out-col ec-out-col-source' },
+      h(Card, { title: L('本次题目', 'Prompt'), right: OutModeBadge(source) },
+        source.prompt
+          ? h('div', { className: 'ec-out-prompt' }, source.prompt)
+          : h('div', { className: 'ec-small ec-muted' }, L('本次没有记录题目', 'No prompt was recorded')),
+        source.promptCn ? h('div', { className: 'ec-out-prompt ec-out-prompt-cn' }, source.promptCn) : null,
+        h('div', { className: 'ec-out-meta' },
+          h(Pill, { tone: 'brand' }, taskLabel),
+          source.minutes ? h('span', { className: 'ec-tiny ec-faint' }, source.minutes + ' ' + L('分钟', 'min')) : null,
+        ),
+      ),
+      h(Card, {
+        title: L('我的原文', 'Your answer'),
+        subtitle: words + ' ' + L('词', 'words'),
+        right: h(Btn, { size: 'sm', variant: 'outline', icon: 'pen', onClick: backToEditor }, L('返回作答', 'Edit again')),
+      },
+      h('div', { className: 'ec-out-attempt-text' }, text || L('（无原文记录）', '(no text recorded)'))),
+    );
+  }
+  function renderReview() {
+    return h('div', {
+      className: 'ec-out-workbench ec-out-review',
+      id: 'ec-out-review-writing',
+      ref: outFocus.reviewRef,
+    },
+    renderReviewSource(),
+    h('div', { className: 'ec-out-col ec-out-col-main' }, h(OutputFeedback, { attempt })),
+    );
   }
   return h('div', { className: 'ec-out' },
     h('div', { className: 'ec-out-head' },
@@ -9867,9 +10470,12 @@ function WritingView(props) {
       h('div', { className: 'ec-out-title' }, L('写作批改台', 'Writing grader')),
       h('div', { className: 'ec-out-sub' }, L('六级作文按 15 分制，雅思按 TR/CC/LR/GRA 四维 0–9 分；只收录可核验的真题题干，也可粘贴自备题目。', 'CET-6 on a 15-point scale, IELTS on TR/CC/LR/GRA bands 0–9; verified past prompts or your own.')),
     ),
-    renderConfig(),
-    renderEditor(),
-    renderFeedback(),
+    attempt
+      ? renderReview()
+      : h('div', { className: 'ec-out-workbench', ref: outFocus.workbenchRef },
+        h('div', { className: 'ec-out-col ec-out-col-source' }, renderConfig()),
+        h('div', { className: 'ec-out-col ec-out-col-main' }, renderEditor()),
+      ),
     h(OutputHistoryPanel, {
       kind: 'writing',
       reloadKey: historyKey,
@@ -9896,6 +10502,7 @@ function TranslationView(props) {
   const [showReference, setShowReference] = React.useState(false);
   const timer = useTimer(30 * 60);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=translation'), []);
+  const outFocus = useOutReviewFocus(attempt);
   const words = OutWordCount(candidate);
   const sourceWords = String(sourceCn || '').replace(/\s+/g, '').length;
   function applyPrompt(id) {
@@ -9942,7 +10549,7 @@ function TranslationView(props) {
       .finally(() => setBusy(false));
   }
   function renderConfig() {
-    return h(Card, null,
+    return h(Card, { title: L('原文与参考译文', 'Source & reference') },
       h('div', { className: 'ec-out-config' },
         h('div', { className: 'ec-out-config-row' },
           h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('评分标准', 'Standard')),
@@ -9999,17 +10606,42 @@ function TranslationView(props) {
       ),
     );
   }
-  function renderFeedback() {
-    if (!attempt) {
-      return h(Card, { title: L('评分结果', 'Score sheet') },
-        h(Empty, {
-          icon: 'languages',
-          title: L('交卷后显示评分', 'Your score appears here'),
-          desc: L('15 分制总分、逐句修改、更好表达与参考译文对比。', 'A 15-point score, sentence fixes, better phrasings and reference comparison.'),
-        }),
-      );
-    }
-    return h(OutputFeedback, { attempt });
+  function backToEditor() {
+    setAttempt(null);
+  }
+  /** 对照复盘左栏：中文原文（+ 参考译文）与我的译文，sticky。 */
+  function renderReviewSource() {
+    const source = attempt || {};
+    const text = String(source.candidateEn || '');
+    const words = OutWordCount(text);
+    return h('div', { className: 'ec-out-col ec-out-col-source' },
+      h(Card, { title: L('中文原文', 'Chinese source'), right: OutModeBadge(source) },
+        source.sourceCn
+          ? h('div', { className: 'ec-out-prompt' }, source.sourceCn)
+          : h('div', { className: 'ec-small ec-muted' }, L('本次没有记录原文', 'No source was recorded')),
+        source.referenceEn
+          ? h('div', { className: 'ec-out-source-ref' },
+            h('div', { className: 'ec-tiny ec-faint' }, L('参考译文', 'Reference')),
+            h('div', { className: 'ec-out-prompt ec-out-prompt-cn' }, source.referenceEn))
+          : null,
+      ),
+      h(Card, {
+        title: L('我的译文', 'Your translation'),
+        subtitle: words + ' ' + L('词', 'words'),
+        right: h(Btn, { size: 'sm', variant: 'outline', icon: 'pen', onClick: backToEditor }, L('返回作答', 'Edit again')),
+      },
+      h('div', { className: 'ec-out-attempt-text' }, text || L('（无译文记录）', '(no text recorded)'))),
+    );
+  }
+  function renderReview() {
+    return h('div', {
+      className: 'ec-out-workbench ec-out-review',
+      id: 'ec-out-review-translation',
+      ref: outFocus.reviewRef,
+    },
+    renderReviewSource(),
+    h('div', { className: 'ec-out-col ec-out-col-main' }, h(OutputFeedback, { attempt })),
+    );
   }
   return h('div', { className: 'ec-out' },
     h('div', { className: 'ec-out-head' },
@@ -10017,9 +10649,12 @@ function TranslationView(props) {
       h('div', { className: 'ec-out-title' }, L('汉译英批改台', 'Translation grader')),
       h('div', { className: 'ec-out-sub' }, L('六级汉译英 15 分制；按句给出更好译法与中文原因，避免只给一个分数。', 'CET-6 Chinese→English, 15-point scale, with sentence-level fixes and reasons.')),
     ),
-    renderConfig(),
-    renderEditor(),
-    renderFeedback(),
+    attempt
+      ? renderReview()
+      : h('div', { className: 'ec-out-workbench', ref: outFocus.workbenchRef },
+        h('div', { className: 'ec-out-col ec-out-col-source' }, renderConfig()),
+        h('div', { className: 'ec-out-col ec-out-col-main' }, renderEditor()),
+      ),
     h(OutputHistoryPanel, {
       kind: 'translation',
       reloadKey: historyKey,
@@ -10048,6 +10683,7 @@ function SpeakingView(props) {
   const prepTimer = useTimer(60);
   const speakTimer = useTimer(speakSeconds);
   const bank = useAsync(() => api.get('/data/open-prompts?kind=speaking'), []);
+  const outFocus = useOutReviewFocus(attempt);
   const words = OutWordCount(transcript);
   const targetBand = roundHalf(clampNumber(Number(profile.ieltsTargetBand) || 6.5, 4, 9));
   function stopRecognition() {
@@ -10149,6 +10785,7 @@ function SpeakingView(props) {
       durationSec,
     })
       .then((data) => {
+        stopRecognition();
         setAttempt(data && data.attempt ? data.attempt : null);
         setHistoryKey((value) => value + 1);
         toast(L('批改完成', 'Graded'), 'ok');
@@ -10157,7 +10794,7 @@ function SpeakingView(props) {
       .finally(() => setBusy(false));
   }
   function renderConfig() {
-    return h(Card, null,
+    return h(Card, { title: L('题目与设置', 'Topic & settings') },
       h('div', { className: 'ec-out-config' },
         h('div', { className: 'ec-out-config-row' },
           h('span', { className: 'ec-small', style: { fontWeight: 560 } }, L('评分标准', 'Standard')),
@@ -10186,6 +10823,10 @@ function SpeakingView(props) {
               ? L('如：Describe a place you like to visit.（可选 Part 2 话题卡）', 'e.g. Describe a place you like to visit.')
               : L('粘贴任意六级口语话题，或自己拟定题目', 'Paste any CET-6 speaking topic or write your own'),
           }),
+        ),
+        h('div', { className: 'ec-out-config-row' },
+          h(Btn, { size: 'sm', variant: 'ghost', icon: 'volume', onClick: readPrompt }, L('朗读题目', 'Read topic')),
+          h('span', { className: 'ec-tiny ec-faint' }, L('用浏览器朗读题目，方便跟读', 'Read the topic aloud in your browser')),
         ),
         h('div', { className: 'ec-small ec-muted' },
           mode === 'ielts'
@@ -10221,7 +10862,6 @@ function SpeakingView(props) {
           }),
           h('span', { className: 'ec-out-counter' }, L('目标时长约 ' + Math.round(speakSeconds / 60) + ' 分钟', 'about ' + Math.round(speakSeconds / 60) + ' min')),
         ),
-        h(Btn, { size: 'sm', variant: 'ghost', icon: 'volume', onClick: readPrompt }, L('朗读题目', 'Read topic')),
       ),
     );
   }
@@ -10253,19 +10893,45 @@ function SpeakingView(props) {
       ),
     );
   }
-  function renderFeedback() {
-    if (!attempt) {
-      return h(Card, { title: L('评分结果', 'Score sheet') },
-        h(Empty, {
-          icon: 'mic',
-          title: L('交卷后显示评分', 'Your score appears here'),
-          desc: mode === 'ielts'
-            ? L('FC/LR/GRA/P 四维分数、中式表达改写与 Part 3 追问。', 'FC/LR/GRA/P bands, Chinglish rewrites and follow-up questions.')
-            : L('四维分数、逐句病句与改进建议。', 'Four dimensions, sentence fixes and next steps.'),
-        }),
-      );
-    }
-    return h(OutputFeedback, { attempt });
+  function backToEditor() {
+    stopRecognition();
+    setAttempt(null);
+  }
+  /** 对照复盘左栏：本次题目与我的转写稿，sticky。 */
+  function renderReviewSource() {
+    const source = attempt || {};
+    const text = String(source.transcript || '');
+    const words = OutWordCount(text);
+    const partLabel = source.mode === 'ielts'
+      ? String(source.part || 'part2').replace('part', 'Part ')
+      : L('六级口语', 'CET-6 speaking');
+    return h('div', { className: 'ec-out-col ec-out-col-source' },
+      h(Card, { title: L('本次题目', 'Prompt'), right: OutModeBadge(source) },
+        source.prompt
+          ? h('div', { className: 'ec-out-prompt' }, source.prompt)
+          : h('div', { className: 'ec-small ec-muted' }, L('本次没有记录题目', 'No prompt was recorded')),
+        h('div', { className: 'ec-out-meta' },
+          h(Pill, { tone: 'brand' }, partLabel),
+          source.minutes ? h('span', { className: 'ec-tiny ec-faint' }, source.minutes + ' ' + L('分钟', 'min')) : null,
+        ),
+      ),
+      h(Card, {
+        title: L('我的转写', 'Your transcript'),
+        subtitle: words + ' ' + L('词', 'words'),
+        right: h(Btn, { size: 'sm', variant: 'outline', icon: 'pen', onClick: backToEditor }, L('返回作答', 'Edit again')),
+      },
+      h('div', { className: 'ec-out-attempt-text' }, text || L('（无转写记录）', '(no transcript recorded)'))),
+    );
+  }
+  function renderReview() {
+    return h('div', {
+      className: 'ec-out-workbench ec-out-review',
+      id: 'ec-out-review-speaking',
+      ref: outFocus.reviewRef,
+    },
+    renderReviewSource(),
+    h('div', { className: 'ec-out-col ec-out-col-main' }, h(OutputFeedback, { attempt })),
+    );
   }
   return h('div', { className: 'ec-out' },
     h('div', { className: 'ec-out-head' },
@@ -10273,10 +10939,12 @@ function SpeakingView(props) {
       h('div', { className: 'ec-out-title' }, L('口语模拟与批改', 'Speaking studio')),
       h('div', { className: 'ec-out-sub' }, L('六级口语按 15 分制，雅思按 FC/LR/GRA/P 四维；支持浏览器语音转写，也可手输转写稿。', 'CET-6 / IELTS speaking, dictate live or paste a transcript.')),
     ),
-    renderConfig(),
-    renderTimer(),
-    renderTranscript(),
-    renderFeedback(),
+    attempt
+      ? renderReview()
+      : h('div', { className: 'ec-out-workbench', ref: outFocus.workbenchRef },
+        h('div', { className: 'ec-out-col ec-out-col-source' }, renderConfig()),
+        h('div', { className: 'ec-out-col ec-out-col-main' }, renderTimer(), renderTranscript()),
+      ),
     h(OutputHistoryPanel, {
       kind: 'speaking',
       reloadKey: historyKey,
@@ -11229,7 +11897,7 @@ CSS_CHUNKS.push(`
 .ec-shadow { display: flex; flex-direction: column; gap: 16px; }
 .ec-shadow-head { background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ec-brand) 9%, transparent), transparent 60%), var(--ec-surface); }
 .ec-shadow-head-main { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
-.ec-shadow-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .04em; color: var(--dsw-alias-brand-primary, #3f5ae8); font-weight: 600; }
+.ec-shadow-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .04em; color: var(--ec-brand); font-weight: 600; }
 .ec-shadow-title { font-size: 20px; font-weight: 780; line-height: 1.35; color: var(--ec-text); }
 .ec-shadow-sub { font-size: 12.5px; color: var(--ec-text-2); }
 .ec-shadow-progress-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
@@ -11241,9 +11909,9 @@ CSS_CHUNKS.push(`
 .ec-shadow-current-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ec-shadow-en { font-size: 21px; line-height: 1.65; font-weight: 600; letter-spacing: .01em; color: var(--ec-text); margin: 6px 0 8px; }
 .ec-shadow-cues { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.ec-shadow-shared { margin-left: 6px; font-size: 11.5px; color: var(--dsw-alias-label-tertiary, #8a8f98); }
+.ec-shadow-shared { margin-left: 6px; font-size: 11.5px; color: var(--ec-text-3); }
   .ec-shadow-notes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .ec-shadow-note { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l1, #d8dae0); color: var(--dsw-alias-label-secondary, #5b6472); }
+  .ec-shadow-note { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--ec-border); color: var(--ec-text-2); }
   .ec-shadow-cue { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ec-warn) 12%, transparent); color: var(--ec-warn); border: 1px solid color-mix(in srgb, var(--ec-warn) 28%, transparent); }
 .ec-shadow-zh { font-size: 14px; line-height: 1.75; color: var(--ec-text-2); margin-bottom: 10px; }
 .ec-shadow-controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 10px; }
@@ -11296,7 +11964,7 @@ CSS_CHUNKS.push(`
 }
 .ec-settings-row:first-child { padding-top: 0; }
 .ec-settings-row + .ec-settings-row {
-  border-top: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border-top: 1px dashed var(--ec-border);
 }
 .ec-settings-toggle { flex: 1 1 auto; min-width: 0; }
 .ec-settings-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -11306,10 +11974,10 @@ CSS_CHUNKS.push(`
   display: block;
   margin-top: 6px;
   padding: 8px 10px;
-  border: 1px solid var(--dsw-alias-border-l1, #e5e8ec);
+  border: 1px solid var(--ec-border);
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
   font-size: 12px;
   line-height: 1.6;
   word-break: break-all;
@@ -11317,16 +11985,16 @@ CSS_CHUNKS.push(`
 .ec-settings-save-hint {
   margin-top: 10px;
   font-size: 12px;
-  color: var(--dsw-alias-state-warn-primary, #b26a00);
+  color: var(--ec-warn);
 }
 .ec-settings-about-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ec-settings-danger-box {
   margin-top: 10px;
   padding: 10px 12px;
-  border: 1px dashed color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 45%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--ec-bad) 45%, transparent);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 6%, transparent);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: color-mix(in srgb, var(--ec-bad) 6%, transparent);
+  color: var(--ec-text-2);
   font-size: 12.5px;
   line-height: 1.7;
 }
@@ -11334,8 +12002,8 @@ CSS_CHUNKS.push(`
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2, #f2f4f7);
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  background: var(--ec-surface-2);
+  color: var(--ec-text-2);
   font-size: 12.5px;
   line-height: 1.8;
 }
@@ -11346,24 +12014,24 @@ CSS_CHUNKS.push(`
   gap: 8px;
   margin-top: 12px;
   padding: 9px 12px;
-  border: 1px dashed var(--dsw-alias-border-l1, #e5e8ec);
+  border: 1px dashed var(--ec-border);
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1, #fafbfc);
-  color: var(--dsw-alias-label-primary, #1f2329);
+  background: var(--ec-surface);
+  color: var(--ec-text);
   font-size: 13px;
   line-height: 1.6;
   font-variant-numeric: tabular-nums;
 }
 .ec-settings-track-label {
   font-size: 12px;
-  color: var(--dsw-alias-label-secondary, #5c6370);
+  color: var(--ec-text-2);
 }
 .ec-settings-track-item { font-weight: 560; }
 .ec-settings-track-item[data-empty="true"] {
   font-weight: 500;
-  color: var(--dsw-alias-label-tertiary, #9aa0a6);
+  color: var(--ec-text-3);
 }
-.ec-settings-track-sep { color: var(--dsw-alias-label-tertiary, #9aa0a6); }
+.ec-settings-track-sep { color: var(--ec-text-3); }
 `);
 const SettingsVersion = '0.1.0';
 /** Human-readable client bundle build id (injected by scripts/build-client.mjs). */
@@ -11858,7 +12526,7 @@ function SettingsView(props) {
   }
   function renderSaveBadge(dirty) {
     return dirty
-      ? h('span', { className: 'ec-tiny', style: { color: 'var(--dsw-alias-state-warn-primary, #b26a00)' } },
+      ? h('span', { className: 'ec-tiny', style: { color: 'var(--ec-warn)' } },
         L('未保存', 'Unsaved'))
       : h('span', { className: 'ec-tiny ec-faint' }, L('已同步', 'Saved'));
   }
@@ -11872,6 +12540,35 @@ function SettingsView(props) {
         checked: Boolean(draftSettings[key]),
         onChange: (value) => updateSettings({ [key]: value === true }),
       }),
+    );
+  }
+  function renderAppearanceCard() {
+    const themeOptions = [
+      { value: 'system', label: L('跟随系统', 'System') },
+      { value: 'light', label: L('浅色', 'Light') },
+      { value: 'dark', label: L('深色', 'Dark') },
+    ];
+    const current = ['system', 'light', 'dark'].indexOf(props.appearance) >= 0 ? props.appearance : 'system';
+    const resolved = props.effectiveAppearance === 'dark' ? L('深色', 'Dark') : L('浅色', 'Light');
+    return h(Card, {
+      title: L('外观主题', 'Appearance'),
+      subtitle: L('默认跟随系统；也可固定浅色或深色。与顶栏切换同步，点击立即生效并保存在本机。',
+        'Follow the system by default, or pin light/dark. Synced with the header toggle and saved locally.'),
+    },
+      h(Field, {
+        label: L('主题', 'Theme'),
+        hint: current === 'system'
+          ? L(`跟随系统：当前解析为${resolved}`, `System: currently ${resolved}`)
+          : L('已固定，不随系统变化', 'Pinned — ignores system changes'),
+      },
+        h(Segmented, {
+          options: themeOptions,
+          value: current,
+          onChange: function onTheme(next) {
+            if (typeof props.onAppearanceChange === 'function') props.onAppearanceChange(next);
+          },
+        }),
+      ),
     );
   }
   function renderLearningCard() {
@@ -12326,6 +13023,7 @@ function SettingsView(props) {
         ? h(Pill, { tone: 'warn' }, `${L('距考试', 'Days to exam')} ${examDaysLeft} ${L('天', 'day(s)')}`)
         : null,
     }),
+    renderAppearanceCard(),
     renderLearningCard(),
     renderProfileCard(),
     renderGuideCard(),

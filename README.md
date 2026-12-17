@@ -40,7 +40,7 @@ node scripts/build-shadowing-audio.mjs  # 124 句跟读标准发音（约 3.2MB�
 - **口语**：六级口语 15 分制（流利/发音/词汇/语法）或雅思 Part 1/2/3（**FC/LR/GRA/P** 四维 + 0–9 总分）；Part 2 带 1 分钟准备 + 2 分钟作答计时；支持浏览器**语音转写**或手输转写稿；批改给中式表达地道改写与 Part 3 追问。批改历史与分项趋势写入本地统计。
 - **跟读（影子练习）**：把中英对照演讲稿按句拆开，逐句「听标准发音 → 录音跟读 → 回放自己的录音 → 对比 → 重新录制」，支持 0.8x 慢速、自动标记完成、本地保存进度；**124 句标准发音已提前生成并缓存到本地（约 3.2MB），点开就播、不再等浏览器 TTS**；**支持导入自定义素材**（粘贴英文或 `English || 中文`，一行一句，Host 自动切分，跟读时回退 TTS 朗读）。浏览器支持语音识别时还会给出词级「识别相似度」，不支持也不影响录音。
 - **设置**：双轨备考（六级 / 雅思 / 双轨，雅思目标分 0.5 步长 + 雅思考试日期）、六级考试日期、每日目标、推荐时跳过基础词、TTS 语速/音色、数据导出导入与重置。
-- **导航**：总览、统计、词汇、听力、阅读、写作、翻译、口语、跟读、设置（10 个 tab）。
+- **导航**：总览、统计、词汇、听力、阅读、写作、翻译、口语、跟读（9 个主 tab，分三组），设置从顶栏齿轮进入。
 
 ## 交互细节
 
@@ -63,8 +63,11 @@ node scripts/build-shadowing-audio.mjs  # 124 句跟读标准发音（约 3.2MB�
 
 ## 视觉设计
 
-- **浅色优先、深色自适应**：面板内置两套调色板（浅色 = 蓝白调，深色 = 暗面 + 低亮描边），通过面板内 `<div class="ec-root" data-appearance="light|dark">` 切换；不依赖宿主 `--dsw-alias-brand-primary`（DSH 默认主题的品牌色是近黑白单色，直接跟随会让面板变成黑白灰），因此预览里的蓝色品牌调在真实页面中也能保持一致。
-- **面板外观开关**：头部工具栏的小图标按钮在三档之间循环 —— 跟随宿主 / 浅色 / 深色（默认浅色，选择记在本机 localStorage），不改变 DSH 全局外观。
+- **默认跟随系统，可固定浅色 / 深色**：三态「跟随系统 / 浅色 / 深色」在顶栏右侧分段按钮与设置页「外观主题」同步，点击立即生效并写入本机 localStorage；默认 `system`，旧版本手动选过的 light/dark 会保留。面板输出 `<div class="ec-root" data-appearance="light|dark">`（解析后的主题），`system` 会实时跟随 `prefers-color-scheme` 与宿主的 `data-ds-dark-theme` / `data-theme="dark"` / `.dark` 变化，无需刷新。
+- **两套主题统一收口到 `--ec-*` 语义变量**：浅色为蓝白调（卡片描边 `#e3e8f1`、正文 `#182033`）；深色为四层暗面（底面 `#0c1017` → 卡片 `#141923` → 输入框 `#1b2230` → 浮层 `#202838`），1px `rgba(255,255,255,.08)` 描边与 `rgba(0,0,0,.45)` 投影，品牌/状态色提亮到 `#7c93ff / #34d399 / #fbbf24 / #f87171`。完整对照表与收口规则见 [`docs/THEME-POLISH.md`](docs/THEME-POLISH.md)。
+- **深色细节**：Segmented / Toggle / 输入框 / 下拉框 / 滚动条 / 原生 `<audio>`（`color-scheme: dark`）/ Modal / 查词浮层 / 跟读动作提示 / 阅读生词高亮都随主题适配；激活 Tab 徽章与主按钮渐变不再混 `#000`/`#fff`。
+- **顶栏双轨与导航**：按 `profile.examTrack` 显示「六级备考 · 听说读写」「雅思 6.5 备考 · 听说读写」或「六级 + 雅思 6.5 双轨备考」，倒计时取最近一场考试；设置从主 Tab 栏移到顶栏齿轮（主栏 9 个 Tab，分「概览 / 词汇·听力·阅读 / 写作·翻译·口语·跟读」三组，带左右溢出渐变并支持滚轮横滚）。
+- **宽屏工作台**：写作 / 翻译 / 口语在 ≥980px 时左栏固定题干（sticky）、右栏作答与批改对照，窄屏回落单栏；词汇复习卡限制 680px 居中，拼写逐字符对错高亮在深浅主题下都清晰。
 - **共享层升级**：面板外壳（玻璃质感 header、渐变品牌徽标、倒计时徽章、胶囊 tab、内容居中最大 1200px）、卡片 / 按钮 / 输入 / 标签 / 进度条 / 选项 / 弹窗 / Toast / 划词卡都在 `src/client/parts/40-ui.js` 的视觉刷新 CSS 中统一升级，全部 tab 同步生效。
 - **总览 Hero**：问候 + 今日计划 + 4 个今日指标 + 主 CTA + 今日完成度圆环，打开面板先看到「今天该干什么」。
 
@@ -92,7 +95,7 @@ node scripts/build-shadowing-audio.mjs # 为跟读每句预生成标准发音 mp
 node scripts/build-client.mjs     # 由 src/client/parts/*.js + views/*.js 拼装 client.js
 node scripts/validate-content.mjs # 校验 data/*.json 练习题结构
 node scripts/test-host.mjs        # Host 半（store/srs/content/ai/routes/tools）离线单测
-node scripts/verify-client.mjs    # 离线校验 client.js 的 slot/locale/渲染（--strict 严格模式）
+node scripts/verify-client.mjs    # 离线校验 client.js 的 slot/locale/主题/渲染（--strict 严格模式；主题契约见 docs/THEME-POLISH.md）
 node scripts/smoke.mjs            # 对「已安装且正在运行」的插件跑 HTTP API 冒烟
                                   #   --no-ai 跳过 AI 调用；--write 额外跑写操作（会写入学习数据）
 ```
